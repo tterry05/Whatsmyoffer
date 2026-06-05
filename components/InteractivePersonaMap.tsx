@@ -1,0 +1,323 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useMemo, useState } from "react";
+import {
+  ArrowRight,
+  Briefcase,
+  Landmark,
+  MapPin,
+  MapPinned,
+  Sparkles,
+} from "lucide-react";
+
+import { personas, type PersonaPin } from "@/lib/data";
+import { cn } from "@/lib/utils";
+import { mapPinProfiles, type MetricTone } from "@/lib/map-data";
+import { buildPinEntries } from "@/components/UsOfferMap";
+
+const UsOfferMap = dynamic(
+  () => import("@/components/UsOfferMap").then((mod) => mod.UsOfferMap),
+  {
+    ssr: false,
+    loading: () => (
+      <div className="flex h-full min-h-[420px] items-center justify-center rounded-[20px] border border-white/10 bg-[#071017] text-sm text-white/40">
+        Loading map…
+      </div>
+    ),
+  },
+);
+
+const toneClasses: Record<MetricTone, string> = {
+  gold: "border-brand-gold/20 bg-brand-gold/8 text-brand-gold",
+  teal: "border-brand-teal/20 bg-brand-teal/8 text-brand-teal",
+  rose: "border-brand-rose/20 bg-brand-rose/8 text-brand-rose",
+  slate: "border-white/10 bg-white/[0.04] text-white/65",
+};
+
+function parseCurrencyValue(value: string) {
+  const normalized = value.trim().toLowerCase();
+  const multiplier = normalized.includes("k") ? 1000 : 1;
+  const numeric = Number(normalized.replace(/[^0-9.-]/g, ""));
+  return Number.isFinite(numeric) ? numeric * multiplier : 0;
+}
+
+function formatCurrency(value: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0 }).format(value);
+}
+
+function formatSignedCurrency(value: number) {
+  return new Intl.NumberFormat("en-US", { style: "currency", currency: "USD", maximumFractionDigits: 0, signDisplay: "exceptZero" }).format(value);
+}
+
+function sortPinsByValue(pins: PersonaPin[], stackValues: Record<string, string>) {
+  return [...pins].sort(
+    (a, b) =>
+      parseCurrencyValue(stackValues[b.label] ?? b.value) -
+      parseCurrencyValue(stackValues[a.label] ?? a.value),
+  );
+}
+
+function getRankTheme(rankIndex: number) {
+  if (rankIndex === 0) return { badge: "border-brand-teal/25 bg-brand-teal/10 text-brand-teal", glow: "text-brand-teal", rankText: "#1 best adjusted value", icon: "text-brand-teal" };
+  if (rankIndex === 1) return { badge: "border-brand-gold/25 bg-brand-gold/10 text-brand-gold", glow: "text-brand-gold", rankText: "#2 strong contender", icon: "text-brand-gold" };
+  if (rankIndex === 2) return { badge: "border-white/12 bg-white/6 text-white/72", glow: "text-white/70", rankText: "#3 competitive option", icon: "text-brand-text" };
+  return { badge: "border-brand-rose/25 bg-brand-rose/10 text-brand-rose", glow: "text-brand-rose", rankText: `#${rankIndex + 1} trailing option`, icon: "text-brand-rose" };
+}
+
+function getSignalTone(signal: string): MetricTone {
+  const n = signal.toLowerCase();
+  if (/(pressure|drag|tax|trap|illusion|crush|floor|loss|heavy|tight|weak|lag)/.test(n)) return "rose";
+  if (/(best|premium|upside|growth|strong|lower|good|avoided|flex|win|wins|spread|remote|boost|cleaner)/.test(n)) return n.includes("best") || n.includes("upside") || n.includes("spread") ? "gold" : "teal";
+  return "slate";
+}
+
+function getValueColor(value: number) {
+  if (value > 0) return "text-brand-teal";
+  if (value < 0) return "text-brand-rose";
+  return "text-white/65";
+}
+
+function getPinProfile(personaId: string, pinLabel: string) {
+  return mapPinProfiles[personaId]?.[pinLabel] ?? { summary: "", signals: [], sourceNotes: [], adjustments: [] };
+}
+
+function MetricRow({ label, value, signed = true }: { label: string; value: number; signed?: boolean }) {
+  return (
+    <div className="flex min-h-[44px] flex-col justify-center rounded-xl border border-white/10 bg-[#0a1219] px-3 py-2.5">
+      <span className="text-[9px] font-medium uppercase tracking-[0.2em] text-white/42">{label}</span>
+      <span className={cn("mt-0.5 font-mono text-[12px] font-medium", getValueColor(value))}>
+        {signed ? formatSignedCurrency(value) : formatCurrency(value)}
+      </span>
+    </div>
+  );
+}
+
+function SignalBadge({ label, tone }: { label: string; tone?: MetricTone }) {
+  return (
+    <span className={cn("inline-flex min-h-[26px] items-center rounded-full border px-2.5 py-0.5 text-[9px] font-medium uppercase tracking-[0.14em]", toneClasses[tone ?? getSignalTone(label)])}>
+      {label}
+    </span>
+  );
+}
+
+interface InteractivePersonaMapProps {
+  activePersonaId: string;
+  setActivePersonaId: (id: string) => void;
+}
+
+export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: InteractivePersonaMapProps) {
+  const active = personas.find((p) => p.id === activePersonaId) ?? personas[0];
+  const stackValues = useMemo(
+    () => Object.fromEntries(active.stack.map((entry) => [entry.label, entry.value])),
+    [active.stack],
+  );
+  const sortedPins = useMemo(() => sortPinsByValue(active.pins, stackValues), [active.pins, stackValues]);
+  const [selectedPinLabel, setSelectedPinLabel] = useState<string | null>(null);
+  const effectiveSelectedLabel =
+    selectedPinLabel && active.pins.some((pin) => pin.label === selectedPinLabel)
+      ? selectedPinLabel
+      : (sortedPins[0]?.label ?? null);
+
+  const pinEntries = useMemo(
+    () => buildPinEntries(active.pins, sortedPins, getRankTheme, stackValues),
+    [active.pins, sortedPins, stackValues],
+  );
+
+  const selectedPin = effectiveSelectedLabel
+    ? (active.pins.find((p) => p.label === effectiveSelectedLabel) ?? null)
+    : null;
+  const selectedRankIndex = selectedPin ? sortedPins.findIndex((p) => p.label === selectedPin.label && p.location === selectedPin.location) : -1;
+  const selectedTheme = selectedRankIndex >= 0 ? getRankTheme(selectedRankIndex) : null;
+  const selectedProfile = selectedPin ? getPinProfile(active.id, selectedPin.label) : null;
+  const selectedTotal = selectedPin ? parseCurrencyValue(stackValues[selectedPin.label] ?? selectedPin.value) : 0;
+  const selectedAdjustments = selectedProfile?.adjustments ?? [];
+  const selectedAdjustmentTotal = selectedAdjustments.reduce((s, r) => s + r.value, 0);
+  const grossPackage = selectedTotal - selectedAdjustmentTotal;
+  const spread =
+    sortedPins.length >= 2
+      ? parseCurrencyValue(stackValues[sortedPins[0].label] ?? sortedPins[0].value) -
+        parseCurrencyValue(stackValues[sortedPins[sortedPins.length - 1].label] ?? sortedPins[sortedPins.length - 1].value)
+      : 0;
+
+  return (
+    <section id="personamap" className="border-t border-white/8 py-12 lg:py-16">
+      <div className="mx-auto max-w-7xl px-6 lg:px-8">
+        <div className="surface relative overflow-hidden rounded-[36px] p-5 lg:p-6">
+          <div className="pointer-events-none absolute inset-0">
+            <div className="absolute inset-x-0 top-0 h-px bg-gradient-to-r from-transparent via-white/12 to-transparent" />
+            <div className="absolute -right-20 -top-12 h-44 w-44 rounded-full bg-brand-gold/10 blur-3xl" />
+            <div className="absolute -bottom-16 left-10 h-48 w-48 rounded-full bg-brand-teal/10 blur-3xl" />
+          </div>
+
+          {/* Header */}
+          <div className="relative max-w-2xl">
+            <p className="text-xs uppercase tracking-[0.34em] text-white/42">Offer map</p>
+            <h3 className="mt-1.5 font-display text-2xl tracking-tight text-balance text-brand-text sm:text-3xl">
+              See how far apart your offers really are.
+            </h3>
+            <p className="mt-2 text-sm leading-6 text-white/55">
+              Pick a scenario below, click a pin.{" "}
+              <span className="text-brand-gold">{formatCurrency(spread)} spread</span>{" "}
+              between best and worst in this set.
+            </p>
+          </div>
+
+          {/* Scenario picker */}
+          <div className="relative mt-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-5">
+            {personas.map((persona) => {
+              const isActive = persona.id === active.id;
+              return (
+                <button
+                  key={persona.id}
+                  type="button"
+                  aria-pressed={isActive}
+                  onClick={() => {
+                    setActivePersonaId(persona.id);
+                    setSelectedPinLabel(
+                      sortPinsByValue(
+                        persona.pins,
+                        Object.fromEntries(persona.stack.map((entry) => [entry.label, entry.value])),
+                      )[0]?.label ?? null,
+                    );
+                  }}
+                  className={cn(
+                    "group flex shrink-0 min-w-[160px] flex-col rounded-[22px] border p-3.5 text-left transition-all duration-300 md:min-w-0",
+                    isActive
+                      ? "border-brand-gold/40 bg-brand-gold/10 shadow-[0_20px_60px_rgba(217,175,77,0.12)]"
+                      : "border-white/10 bg-white/4 hover:border-white/18 hover:bg-white/7",
+                  )}
+                >
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <p className="font-semibold text-sm text-brand-text">{persona.name}</p>
+                      <p className="mt-1 text-[11px] text-white/55">{persona.title}</p>
+                      <p className="mt-1.5 text-[10px] text-white/40">
+                        {persona.offerCount} {persona.offerCount === 1 ? "offer" : "offers"}
+                      </p>
+                    </div>
+                    <ArrowRight className={cn("size-3.5 mt-0.5 transition-transform", isActive ? "text-brand-gold" : "text-white/25 group-hover:translate-x-0.5")} />
+                  </div>
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Map area */}
+          <div className="relative mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-[#071017]">
+            <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_60%_20%,rgba(84,231,216,0.05),transparent_40%)]" />
+
+            <div className="relative z-10 grid gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(256px,300px)_1fr] lg:gap-4 lg:p-4">
+              {/* Breakdown panel */}
+              <div className="flex min-h-[420px] flex-col rounded-[20px] border border-white/10 bg-[#0a1219]/95 p-4 backdrop-blur-sm">
+                {selectedPin && selectedProfile && selectedTheme ? (
+                  <div key={`${active.id}-${selectedPin.label}`} className="flex h-full flex-col transition-opacity duration-300">
+                    <div className="flex items-start justify-between gap-3 border-b border-white/8 pb-3">
+                      <div className="min-w-0">
+                        <span className={cn("inline-flex rounded-full border px-2 py-0.5 text-[8px] font-semibold uppercase tracking-[0.12em]", selectedTheme.badge)}>
+                          {selectedTheme.rankText}
+                        </span>
+                        <h4 className="mt-1.5 flex items-center gap-1.5 text-sm font-semibold text-brand-text">
+                          {selectedPin.kind === "current" ? (
+                            <Briefcase className="size-3.5 shrink-0 text-brand-gold" />
+                          ) : selectedPin.location === "Remote" ? (
+                            <Sparkles className="size-3.5 shrink-0 text-brand-teal" />
+                          ) : (
+                            <MapPin className="size-3.5 shrink-0 text-brand-teal" />
+                          )}
+                          {selectedPin.label}
+                        </h4>
+                        <p className="text-[11px] text-white/45">{selectedPin.location}</p>
+                      </div>
+                      <div className="shrink-0 rounded-xl border border-brand-gold/25 bg-brand-gold/10 px-2.5 py-1.5 text-right">
+                        <p className="text-[8px] uppercase tracking-[0.14em] text-brand-gold/75">Adjusted</p>
+                        <p className="font-display text-base tracking-tight text-brand-gold">{formatCurrency(selectedTotal)}</p>
+                      </div>
+                    </div>
+
+                    <p className="mt-3 text-[11px] leading-5 text-white/52">{selectedProfile.summary}</p>
+
+                    <div className="mt-3 grid grid-cols-2 gap-2">
+                      <MetricRow label="Gross package" value={grossPackage} signed={false} />
+                      {selectedAdjustments.map((adj) => (
+                        <MetricRow key={adj.label} label={adj.label} value={adj.value} />
+                      ))}
+                    </div>
+
+                    <div className="mt-3 flex flex-wrap gap-1.5">
+                      {selectedProfile.signals.map((s) => <SignalBadge key={s} label={s} />)}
+                    </div>
+
+                    <div className="mt-auto border-t border-white/6 pt-3">
+                      <p className="text-[8px] uppercase tracking-[0.18em] text-white/30">Key drivers</p>
+                      <ul className="mt-1.5 space-y-1">
+                        {selectedProfile.sourceNotes.map((note) => (
+                          <li key={note} className="flex gap-2 text-[10px] leading-4 text-white/42">
+                            <span className="mt-0.5 h-1 w-1 shrink-0 rounded-full bg-brand-gold" />
+                            {note}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  </div>
+                ) : (
+                  <div className="flex flex-1 items-center justify-center text-center">
+                    <div>
+                      <MapPinned className="mx-auto size-8 text-white/20" />
+                      <p className="mt-3 text-sm text-white/42">Click a pin to inspect the breakdown.</p>
+                    </div>
+                  </div>
+                )}
+              </div>
+
+              {/* Map */}
+              <div className="flex min-h-[420px] flex-col lg:min-h-0">
+                <div className="flex-1">
+                  <UsOfferMap
+                    pinEntries={pinEntries}
+                    selectedPinLabel={effectiveSelectedLabel}
+                    onSelectPin={setSelectedPinLabel}
+                    formatCurrency={formatCurrency}
+                    parseCurrencyValue={parseCurrencyValue}
+                  />
+                </div>
+                {/* Pin switcher */}
+                <div className="mt-2 flex shrink-0 flex-wrap gap-1.5">
+                  {sortedPins.map((pin) => {
+                    const isSelected = effectiveSelectedLabel === pin.label;
+                    const theme = getRankTheme(sortedPins.indexOf(pin));
+                    return (
+                      <button
+                        key={pin.label}
+                        type="button"
+                        aria-pressed={isSelected}
+                        onClick={() => setSelectedPinLabel(pin.label)}
+                        className={cn(
+                          "rounded-full border px-2.5 py-1 text-[10px] font-medium transition-all duration-200",
+                          isSelected ? theme.badge : "border-white/10 text-white/45 hover:text-white/70",
+                        )}
+                      >
+                        {pin.label} · {stackValues[pin.label] ?? pin.value}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {/* Source disclosures */}
+          <div className="relative mt-4 border-t border-white/6 pt-4">
+            <div className="flex items-center gap-2">
+              <Landmark className="size-3.5 text-brand-gold" />
+              <p className="text-[9px] uppercase tracking-[0.22em] text-white/35">Source disclosures</p>
+            </div>
+            <p className="mt-1.5 max-w-3xl text-[11px] leading-4 text-white/35">
+              Tax Foundation 2026 progressive schedules · C2ER COLI quarterly benchmarks · BLS employer benefit surveys · Role schedule and location friction signals
+            </p>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}

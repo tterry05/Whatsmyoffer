@@ -39,3 +39,10 @@ yarn-error.log*
 # typescript
 *.tsbuildinfo
 next-env.d.ts
+
+# local tooling / QA artifacts
+.antigravitycli/
+diagnose_out.txt
+landing_*.png
+qa-*.png
+qa-audit.mjs
