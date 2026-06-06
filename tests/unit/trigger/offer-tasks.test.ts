@@ -1,0 +1,87 @@
+import { describe, it, expect } from "vitest";
+import {
+  generateFullReportSnapshot,
+  buildNegotiationPrompt,
+  runFullEnrichment,
+} from "@/trigger/offer-tasks";
+import { StubEnrichmentProvider } from "@/lib/enrichment/providers";
+
+describe("trigger offer task wrappers", () => {
+  it("continues with degraded enrichment categories", async () => {
+    const result = await runFullEnrichment({
+      companyName: "Acme Corp",
+      city: "Austin",
+      state: "TX",
+      enrichmentProvider: new StubEnrichmentProvider(),
+    });
+
+    expect(result.categories.length).toBeGreaterThan(0);
+    expect(result.degraded).toBe(true);
+  });
+
+  it("does not consume quota when enrichment hard-fails", async () => {
+    const result = await generateFullReportSnapshot({
+      workspaceId: "ws-1",
+      reportRunId: "run-1",
+      companyName: "fail-scrape",
+      reportRun: {
+        id: "run-1",
+        status: "running",
+        runKind: "full_report",
+        consumedQuota: false,
+        quotaConsumedAt: null,
+        decisionPassId: "pass-1",
+        reportSnapshot: {},
+      },
+      decisionPass: {
+        status: "active",
+        startsAt: "2026-06-01T00:00:00Z",
+        expiresAt: "2026-09-01T00:00:00Z",
+        reportLimit: 5,
+        reportRunsUsed: 2,
+      },
+      enrichmentProvider: new StubEnrichmentProvider(),
+    });
+
+    expect(result.status).toBe("failed");
+    expect(result.decisionPass?.reportRunsUsed).toBe(2);
+    expect(result.reportRun.consumedQuota).toBe(false);
+  });
+
+  it("consumes quota only after successful snapshot persistence", async () => {
+    const result = await generateFullReportSnapshot({
+      workspaceId: "ws-1",
+      reportRunId: "run-2",
+      companyName: "Acme Corp",
+      reportRun: {
+        id: "run-2",
+        status: "running",
+        runKind: "full_report",
+        consumedQuota: false,
+        quotaConsumedAt: null,
+        decisionPassId: "pass-1",
+        reportSnapshot: {},
+      },
+      decisionPass: {
+        status: "active",
+        startsAt: "2026-06-01T00:00:00Z",
+        expiresAt: "2026-09-01T00:00:00Z",
+        reportLimit: 5,
+        reportRunsUsed: 2,
+      },
+      enrichmentProvider: new StubEnrichmentProvider(),
+    });
+
+    expect(result.status).toBe("completed");
+    expect(result.reportRun.reportSnapshot.narrative).toBeTruthy();
+    expect(result.reportRun.consumedQuota).toBe(true);
+    expect(result.decisionPass?.reportRunsUsed).toBe(3);
+  });
+
+  it("preserves competitor anonymity in negotiation prompts", () => {
+    const prompt = buildNegotiationPrompt(["Google", "Meta", "Stripe"]);
+    expect(prompt).not.toContain("Google");
+    expect(prompt).toContain("Offer 1");
+    expect(prompt).toContain("without naming employers");
+  });
+});
