@@ -2,10 +2,11 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient as createSupabaseClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { env } from "@/lib/env";
+import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/url";
 
 export function createClient() {
-  const supabaseUrl = env.SUPABASE_URL;
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "dummy-anon-key";
+  const supabaseUrl = env.SUPABASE_URL || getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
 
   // Fallback to standard client during test execution to bypass cookie context checks
   if (process.env.NODE_ENV === "test") {

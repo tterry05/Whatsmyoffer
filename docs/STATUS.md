@@ -9,6 +9,7 @@
 | Waitlist | Supabase via `/api/waitlist` |
 | Pricing | `$29` one-time Decision Pass, 90 days, quota-limited paid full reports |
 | Full app | Tasks 1–12 complete — authenticated workspace foundation, billing, parsing, reports, trigger wrappers, deletion |
+| Database | `supabase/` migrations pushed; setup guide at `docs/implementation/DATABASE_SETUP.md` |
 
 ## Implementation
 

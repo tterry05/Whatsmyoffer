@@ -24,7 +24,11 @@ All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 
 ## Local development
 
-Copy `.env.example` (create during Task 5) with placeholder values. Use Supabase local or a dev project. Stripe CLI forwards webhooks:
+Copy `.env.example` → `.env` and follow [`DATABASE_SETUP.md`](DATABASE_SETUP.md) for migrations, seed data, and cron setup.
+
+`NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_URL` should be the same project URL. `SUPABASE_URL` is an optional server alias; if omitted, the app falls back to `NEXT_PUBLIC_SUPABASE_URL`.
+
+Stripe CLI forwards webhooks:
 
 ```bash
 stripe listen --forward-to localhost:3000/api/stripe/webhook

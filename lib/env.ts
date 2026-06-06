@@ -10,7 +10,7 @@ export const env = {
     return siteUrlSchema.parse(val);
   },
   get SUPABASE_URL(): string {
-    const val = process.env.SUPABASE_URL;
+    const val = process.env.SUPABASE_URL || process.env.NEXT_PUBLIC_SUPABASE_URL;
     return supabaseUrlSchema.parse(val);
   },
   get SUPABASE_SERVICE_ROLE_KEY(): string {

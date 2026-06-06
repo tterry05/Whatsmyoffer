@@ -8,7 +8,10 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const supabaseUrl = process.env.SUPABASE_URL || "https://dummy-supabase-url.supabase.co";
+  const supabaseUrl =
+    process.env.SUPABASE_URL ||
+    process.env.NEXT_PUBLIC_SUPABASE_URL ||
+    "https://dummy-supabase-url.supabase.co";
   const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "dummy-anon-key";
 
   const supabase = createServerClient(supabaseUrl, anonKey, {
