@@ -17,8 +17,11 @@ This folder is the single source of truth for implementation. Read this file fir
 | [`ARCHITECTURE.md`](ARCHITECTURE.md) | Routes, data access, report lifecycle |
 | [`CONVENTIONS.md`](CONVENTIONS.md) | Coding rules, Adjusted Value math, field metadata |
 | [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md) | Master technical design and diagrams |
-| [`TESTING_FRAMEWORK.md`](TESTING_FRAMEWORK.md) | Vitest, MSW, Playwright, TDD gates |
-| [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts) | Trigger.dev task blueprint |
+| [`TESTING_FRAMEWORK.md`](TESTING_FRAMEWORK.md) | Vitest, MSW, TDD gates (unit + integration only; no E2E in MVP) |
+| [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) | **Enrichment sources, cache vs live APIs, tiers, costs** |
+| [`SKILLS.md`](SKILLS.md) | **All agent skills** mapped to implementation work |
+| [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts) | Trigger.dev task blueprint (aligned to 6 trigger skills) |
+| [`trigger.config.blueprint.ts`](trigger.config.blueprint.ts) | Trigger.dev project config blueprint |
 | [`schema/supabase-schema-migration.sql`](schema/supabase-schema-migration.sql) | Hybrid Postgres schema + RLS |
 | [`schema/supabase-waitlist.sql`](schema/supabase-waitlist.sql) | Existing waitlist table (already in prod path) |
 | [`archive/`](archive/) | Superseded drafts and completed architecture handoff |
@@ -31,6 +34,10 @@ Repo-wide agent rules (marketing site, demo math, commands): [`../../AGENTS.md`]
 
 - **Monetization:** `$29` one-time Decision Pass, 90 days, 5 paid full-report generations; top-ups for extra reruns.
 - **Paywall:** Teaser uses cheap cached enrichment; full live enrichment only after payment + user-initiated generation.
+- **Enrichment cache:** `enrichment_cache` is backend-only (service role). Users never read it directly.
+- **Company sentiment:** Apify scrapers (Glassdoor, Blind, Levels.fyi) — not Gemini web fetch. See `ENRICHMENT_DATA.md` §11.
+- **Marketing/demo:** Landing page and interactive demo map are **frozen forever** — build product under `app/(app)/`; do not modify demo files.
+- **Testing MVP:** Unit + integration only — no Playwright/E2E in CI.
 - **Data access:** Server Actions / API routes for mutations. **Normal CRUD → user-scoped Supabase server client under RLS.** **Service role only** for Stripe webhooks, Trigger.dev, entitlements, hard delete.
 - **Privacy:** No app persistence of offer letter files or raw extracted text.
 - **Reports:** User-initiated paid snapshots; stale banner after edits; failed runs do not consume quota.
@@ -48,7 +55,7 @@ Repo-wide agent rules (marketing site, demo math, commands): [`../../AGENTS.md`]
 4. [`CONVENTIONS.md`](CONVENTIONS.md) — data access and math rules
 5. [`TESTING_FRAMEWORK.md`](TESTING_FRAMEWORK.md) — before writing any tests
 
-Keep [`ARCHITECTURE.md`](ARCHITECTURE.md), [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md), [`schema/supabase-schema-migration.sql`](schema/supabase-schema-migration.sql), and [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts) as **lookup references** — open the relevant section when a task needs it.
+Keep [`ARCHITECTURE.md`](ARCHITECTURE.md), [`TECHNICAL_DESIGN.md`](TECHNICAL_DESIGN.md), [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md), [`schema/supabase-schema-migration.sql`](schema/supabase-schema-migration.sql), and [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts) as **lookup references** — open the relevant section when a task needs it.
 
 ---
 
@@ -56,19 +63,24 @@ Keep [`ARCHITECTURE.md`](ARCHITECTURE.md), [`TECHNICAL_DESIGN.md`](TECHNICAL_DES
 
 ### Required skills
 
-Invoke these from `.agents/skills/` before acting:
+**Full catalog:** [`SKILLS.md`](SKILLS.md) — every installed skill, recommended installs, and task mapping.
+
+Invoke from `.agents/skills/` before acting:
 
 | Skill | When |
 |-------|------|
+| `using-superpowers` | Session start |
 | `subagent-driven-development` | **Default** — one fresh subagent per plan task |
 | `test-driven-development` | Every task that adds behavior |
 | `verification-before-completion` | Before claiming any task or milestone is done |
 | `requesting-code-review` | After each task (via review subagents) |
 | `systematic-debugging` | On any test failure or unexpected behavior |
-| `supabase` | Schema, RLS, auth integration |
+| `supabase` + `supabase-postgres-best-practices` | Schema, RLS, auth, queries |
 | `stripe-best-practices` | Checkout, webhooks, entitlements |
-| `trigger-tasks` | Background jobs |
+| **All 6 `trigger-*` skills** | Task 10 — read setup, config, tasks, agents, realtime, cost-savings together |
+| `gemini-api-dev` | Parse, narrative, structured output |
 | `vercel-react-best-practices` | React/Next.js components and data fetching |
+| `ENRICHMENT_DATA.md` | Enrichment providers and cache strategy (not a skill — required reading for Task 10) |
 
 ### Per-task loop (subagent-driven development)
 
@@ -93,7 +105,7 @@ Execute tasks **in order** unless the plan notes a safe parallel split. Do not s
 - **One task in working memory** — coordinator holds the plan index; implementers get one task only.
 - **Precise subagent briefs** — include file paths, types, and test commands; exclude narrative from prior tasks.
 - **Lookup, don't preload** — schema and Trigger blueprint are large; grep or read sections on demand.
-- **Preserve marketing site** — extend the repo; do not break existing routes, demo math, or SEO. Run `node scripts/verify-demo-math.mjs` if compensation data changes.
+- **Frozen marketing/demo** — do not edit homepage, demo map, or `lib/data.ts` / `lib/map-data.ts`. Product is additive under `app/(app)/`.
 - **Minimize diff scope** — match existing code style; no drive-by refactors.
 
 ### Verification gates (every task)
@@ -122,7 +134,7 @@ Do not stop for routine progress check-ins between tasks.
 
 **Start at Task 1: Test Harness** in [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md).
 
-Progress through Tasks 1–12 in order. After all tasks pass verification, use `finishing-a-development-branch` skill for merge/PR options.
+Progress through Tasks 1–12 in order (Task 12 = unit/integration verification gate, not E2E). After all tasks pass verification, use `finishing-a-development-branch` skill for merge/PR options.
 
 ---
 
@@ -143,7 +155,7 @@ Rules:
 - Normal CRUD via user-scoped Supabase + RLS; service role only for privileged paths.
 - Verify with tests/build before claiming done.
 - Do not git commit unless I ask.
-- Preserve the existing marketing site and demo math.
+- Do not modify the marketing homepage or demo (frozen forever).
 ```
 
 ---

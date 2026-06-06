@@ -44,6 +44,19 @@ app/
 
 Public marketing pages remain mostly Server Components. Workspace pages use Server Components for initial data and client islands only for forms, sliders, maps, and other browser-only interactions.
 
+## Frozen marketing surface
+
+The existing homepage and persona demo map are a **permanent** public showcase. They do not evolve with the authenticated product.
+
+| Frozen (do not change for product work) | Product (build new) |
+|----------------------------------------|---------------------|
+| `app/(marketing)/` homepage, legal pages | `app/(app)/` workspace, report, negotiate |
+| `components/` demo sections, `UsOfferMap` | New workspace components |
+| `lib/data.ts`, `lib/map-data.ts` demo personas | `lib/` product modules (offers, billing, enrichment) |
+| Waitlist API (keep working) | Stripe, parse, reports, delete APIs |
+
+Users may land on the unchanged demo, then sign in to the separate authenticated app.
+
 ## Data Access Boundary
 
 The app uses **server-mediated mutations**. Browser components do not write directly to Supabase for product data.
@@ -162,15 +175,20 @@ Provider failures should mark the report run failed or retryable without consumi
 
 ## Trigger.dev Responsibilities
 
+Blueprint: [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts). Config: [`trigger.config.blueprint.ts`](trigger.config.blueprint.ts). Skills: [`SKILLS.md`](SKILLS.md) (all six `trigger-*` skills).
+
 Trigger.dev handles durable, expensive, or retryable work:
 
-- Full report generation orchestration.
-- Enrichment fan-out/fan-in.
-- Negotiation script generation.
-- AI export generation.
-- Scheduled dataset/cache refreshes.
+- Ephemeral offer parsing (`parse-offer-ephemeral`).
+- Enrichment fan-out/fan-in (`run-full-enrichment` → `fetch-enrichment-category` × 10).
+- Paid full report orchestration (`generate-full-report` — idempotent per report run).
+- Negotiation script generation (`generate-negotiation-script`).
+- AI export generation (`generate-ai-export`).
+- Scheduled enrichment cache refresh (`refresh-enrichment-cache` — monthly Tier 1).
+- Weekly company sentiment scrapes (`refresh-company-scrapes` — Apify Glassdoor/Blind/Levels/Layoffs).
+- `enrichment_cache` is not user-readable; only service role + Trigger.dev.
 
-Trigger.dev tests should mock the SDK and external APIs. A dev tunnel is useful for manual smoke tests but is not the primary local testing path.
+Report progress UI uses `trigger-realtime` (metadata + tags on runs). Trigger.dev tests mock the SDK and providers. Dev tunnel is manual smoke only.
 
 ## Rendering and Performance
 

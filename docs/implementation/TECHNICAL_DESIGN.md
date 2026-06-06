@@ -82,7 +82,7 @@ Examples:
 
 - Stripe webhook updates entitlement ledger.
 - Trigger.dev writes report snapshots.
-- Trigger.dev writes enrichment cache records.
+- Trigger.dev writes `enrichment_cache` via service role (users cannot read this table).
 - Permanent account deletion.
 
 These may use the service role key, but each path must be narrow, auditable, and protected from arbitrary client-directed writes.
@@ -201,7 +201,7 @@ Core table groups:
 - `decision_pass_topups`
 - `stripe_checkout_sessions`
 - `report_runs`
-- `enrichment_cache`
+- `enrichment_cache` (backend-only; no user RLS access — service role via Trigger.dev)
 - `audit_events`
 - `waitlist_signups`
 
@@ -244,24 +244,34 @@ Use structured output schemas rather than manual JSON parsing.
 
 ## 11. Trigger.dev Tasks
 
-Trigger.dev owns durable background work:
+Blueprint: [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts) and [`trigger.config.blueprint.ts`](trigger.config.blueprint.ts).
 
-- `generate-full-report`
-- `run-enrichment`
-- `generate-negotiation-script`
-- `refresh-enrichment-cache`
-- `generate-ai-export`
+**Agent skills (read all six before Task 10):** `trigger-setup`, `trigger-config`, `trigger-tasks`, `trigger-agents`, `trigger-realtime`, `trigger-cost-savings` — see [`SKILLS.md`](SKILLS.md).
 
-Task requirements:
+| Task ID | Pattern | Purpose |
+|---------|---------|---------|
+| `parse-offer-ephemeral` | Prompt chaining (`trigger-agents`) | Ephemeral PDF/text → structured fields; no raw persistence |
+| `fetch-enrichment-category` | Parallel worker | One enrichment category; delegates to `lib/enrichment/providers.ts` |
+| `run-full-enrichment` | Orchestrator-workers | `batch.triggerByTaskAndWait` across 10 categories |
+| `generate-full-report` | Orchestrator + gates | Validate pass/quota → enrichment → math → narrative → persist; idempotent per `reportRunId` |
+| `generate-negotiation-script` | AI generation | Negotiation email draft |
+| `generate-ai-export` | AI export | PDF/table/brief from completed snapshot |
+| `refresh-enrichment-cache` | `schedules.task` cron | Monthly Tier 1 government/bulk refresh |
+| `refresh-company-scrapes` | `schedules.task` cron | Weekly Apify Glassdoor/Blind/Levels/Layoffs |
 
-- Use `@trigger.dev/sdk`.
-- Tasks must be idempotent.
-- Check result objects before accessing output.
-- Avoid `Promise.all` with Trigger wait primitives.
-- Use retries for provider failures.
-- Do not consume report quota until the final snapshot is persisted.
+Realtime UX: `metadata` progress + `tags` (`user_{id}`, `report_{id}`) on report tasks; frontend subscribes per `trigger-realtime` (`runs.subscribeToRun`, public access tokens).
 
-Local automated tests should mock Trigger.dev SDK and external APIs. Dev tunnel smoke tests are optional/manual.
+Task requirements (from `trigger-tasks` + `CONVENTIONS.md`):
+
+- Use `@trigger.dev/sdk` with `schemaTask` for validated payloads.
+- Use `idempotencyKeys` on `generate-full-report` triggers.
+- Set `maxDuration` on long-running tasks (`trigger-cost-savings`).
+- Check `result.ok` before accessing `result.output`.
+- Never use `Promise.all` with `triggerAndWait()` or `wait.*`.
+- Use `AbortTaskRunError` when enrichment fails — do not consume quota.
+- Do not consume report quota until snapshot persistence succeeds.
+
+Local automated tests mock Trigger.dev SDK and external providers. Dev tunnel smoke tests are optional/manual.
 
 ## 12. Testing Strategy
 
@@ -278,7 +288,7 @@ Required test categories:
 - Report run success/failure quota tests.
 - Trigger task tests with mocked SDK/providers.
 - Deletion flow tests for hard delete and Auth user deletion boundary.
-- E2E smoke tests for teaser -> paywall -> paid report -> stale banner.
+- Integration tests for report lifecycle and stale banner state (no Playwright/E2E in MVP).
 
 ## 13. Security and Audit
 

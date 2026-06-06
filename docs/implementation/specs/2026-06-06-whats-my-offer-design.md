@@ -62,7 +62,7 @@ Core tables:
 - `decision_passes`
 - `decision_pass_topups`
 - `report_runs`
-- `enrichment_cache`
+- `enrichment_cache` (backend-only; service role — users never SELECT)
 - `audit_events`
 - `waitlist_signups`
 
@@ -157,16 +157,24 @@ AI output must be framed as educational decision support, not tax, legal, or fin
 
 ## Trigger.dev
 
-Trigger.dev handles durable work:
+Blueprint: [`../TRIGGER_TASKS.ts`](../TRIGGER_TASKS.ts), config: [`../trigger.config.blueprint.ts`](../trigger.config.blueprint.ts).
 
-- Ephemeral parse orchestration.
-- Full live enrichment.
-- Paid full report generation.
-- Negotiation script generation.
-- AI export generation.
-- Scheduled enrichment cache refresh.
+Skills: read all six Trigger.dev skills in [`../SKILLS.md`](../SKILLS.md) before implementation.
 
-Automated tests mock Trigger.dev SDK and external APIs. Dev tunnel testing is manual smoke testing only.
+| Task | Role |
+|------|------|
+| `parse-offer-ephemeral` | Ephemeral parse; structured output only |
+| `fetch-enrichment-category` | Per-category enrichment worker |
+| `run-full-enrichment` | Fan-out/fan-in across 10 categories |
+| `generate-full-report` | Paid snapshot orchestration; idempotent per report run |
+| `generate-negotiation-script` | Negotiation draft |
+| `generate-ai-export` | Export artifacts from snapshot |
+| `refresh-enrichment-cache` | Monthly cron for Tier 1 government/bulk seeds |
+| `refresh-company-scrapes` | Weekly Apify Glassdoor/Blind/Levels/Layoffs |
+
+Report UI progress uses `trigger-realtime` (metadata + tags on runs). Cost tuning uses `trigger-cost-savings` before scale.
+
+Automated tests mock Trigger.dev SDK and external providers. Dev tunnel testing is manual smoke testing only.
 
 ## Testing
 
@@ -187,6 +195,8 @@ Required coverage:
 
 ## Non-Goals
 
+- Playwright or E2E test suite in MVP (unit + integration only).
+- Modifying the public marketing homepage or interactive demo map after the product ships — frozen forever.
 - Direct browser writes to product tables.
 - Subscription billing in v1.
 - App-side storage of raw offer letters or raw extracted text.

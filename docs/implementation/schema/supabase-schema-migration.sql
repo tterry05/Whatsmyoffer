@@ -167,6 +167,9 @@ create table if not exists public.report_runs (
   constraint report_runs_quota_check check ((run_kind = 'full_report') or consumed_quota = false)
 );
 
+-- Backend-only reference data. No authenticated/anon RLS policies — service role only
+-- (Trigger.dev tasks + privileged server paths). Users read derived enrichment via
+-- report_runs snapshots and server-computed teaser responses, never this table directly.
 create table if not exists public.enrichment_cache (
   id uuid primary key default gen_random_uuid(),
   cache_key text not null,
@@ -373,8 +376,7 @@ create policy "Users can select their decision pass topups" on public.decision_p
   for select using ((select auth.uid()) = user_id);
 create policy "Users can select their report runs" on public.report_runs
   for select using ((select auth.uid()) = user_id);
-create policy "Users can select public enrichment cache" on public.enrichment_cache
-  for select using (true);
+-- enrichment_cache: no user-facing policies (service role bypasses RLS for Trigger.dev)
 create policy "Users can select their audit events" on public.audit_events
   for select using ((select auth.uid()) = user_id);
 
@@ -391,7 +393,7 @@ grant select on public.stripe_checkout_sessions to authenticated;
 grant select on public.decision_passes to authenticated;
 grant select on public.decision_pass_topups to authenticated;
 grant select on public.report_runs to authenticated;
-grant select on public.enrichment_cache to authenticated, anon;
+-- enrichment_cache: intentionally no grants to authenticated/anon
 grant select on public.audit_events to authenticated;
 
 --------------------------------------------------------------------------------

@@ -21,6 +21,7 @@
 | Architecture | `docs/implementation/ARCHITECTURE.md` |
 | Conventions | `docs/implementation/CONVENTIONS.md` |
 | Technical design | `docs/implementation/TECHNICAL_DESIGN.md` |
+| Enrichment data | `docs/implementation/ENRICHMENT_DATA.md` |
 | Schema | `docs/implementation/schema/supabase-schema-migration.sql` |
 | Trigger blueprint | `docs/implementation/TRIGGER_TASKS.ts` |
 | Test strategy | `docs/implementation/TESTING_FRAMEWORK.md` |

@@ -24,7 +24,6 @@ Recommended stack:
 - Vitest for unit and integration tests.
 - React Testing Library for client components.
 - MSW for external HTTP mocks.
-- Playwright for end-to-end smoke tests.
 - Supabase local or mocked Supabase client boundaries for RLS and service-role tests.
 - Trigger.dev SDK mocks for task tests.
 
@@ -278,20 +277,11 @@ Required behaviors:
 
 Use mocked model responses in tests. Live model tests are optional smoke checks and should not run in default CI.
 
-## 8. E2E Smoke Tests
+## 8. E2E / Playwright (out of MVP scope)
 
-Playwright should cover the happy-path product loop:
+**MVP uses unit + integration tests only.** Do not add `playwright.config.ts`, `tests/e2e/`, or Playwright dependencies until explicitly requested post-MVP.
 
-1. User signs in.
-2. User creates workspace.
-3. User enters current job and one offer.
-4. User generates teaser.
-5. User sees paywall.
-6. Mocked Stripe unlocks Decision Pass.
-7. User starts full report.
-8. Mocked report completes.
-9. User edits input.
-10. Report screen shows stale-input banner and rerun CTA.
+Manual browser smoke (optional): sign-in → workspace → teaser → paywall → mocked checkout → report → stale banner. Use `agent-browser` skill only for ad-hoc QA, not CI.
 
 ## 9. CI Gate
 
@@ -302,12 +292,6 @@ npm run lint
 npx tsc --noEmit
 npx vitest run
 npm run build
-```
-
-Add Playwright once the authenticated workspace exists:
-
-```bash
-npx playwright test
 ```
 
 ## 10. Completion Rule

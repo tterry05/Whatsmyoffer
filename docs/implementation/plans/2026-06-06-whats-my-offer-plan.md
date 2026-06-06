@@ -6,7 +6,7 @@
 
 **Architecture:** Next.js Server Actions/API routes own product mutations. Normal user CRUD uses user-scoped Supabase server clients under RLS; service role is reserved for Stripe webhooks, Trigger.dev tasks, entitlement reconciliation, and hard deletion. Reports are user-initiated snapshots with quota consumed only after successful completion.
 
-**Tech Stack:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, Supabase Auth/Postgres, Stripe Checkout Sessions, Trigger.dev v3, AI SDK/Gemini provider abstraction, Vitest, MSW, Playwright.
+**Tech Stack:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, Supabase Auth/Postgres, Stripe Checkout Sessions, Trigger.dev v3, AI SDK/Gemini provider abstraction, Vitest, MSW. **No Playwright/E2E in MVP** — unit + integration only.
 
 ---
 
@@ -28,7 +28,7 @@
 - Create `app/api/account/delete/route.ts` - permanent account deletion.
 - Create `trigger/offer-tasks.ts` - Trigger.dev task wrappers.
 - Modify `docs/implementation/schema/supabase-schema-migration.sql` into executable migrations when applying DB work.
-- Create tests under `tests/unit`, `tests/integration`, and `tests/e2e`.
+- Create tests under `tests/unit` and `tests/integration` only (no `tests/e2e` in MVP).
 
 ---
 
@@ -505,51 +505,31 @@ git commit -m "feat: add hard account deletion flow"
 
 ---
 
-## Task 12: E2E Smoke
+## Task 12: MVP Verification Gate (unit + integration only)
 
-**Files:**
-- Create: `playwright.config.ts`
-- Create: `tests/e2e/decision-pass-report.spec.ts`
+**No Playwright or E2E tests in MVP.** Browser smoke testing is manual/optional post-ship.
 
-- [ ] **Step 1: Write E2E smoke test**
+- [ ] **Step 1: Confirm test coverage map**
 
-Cover sign-in, workspace creation, offer entry, teaser, mocked checkout unlock, full report completion, input edit, and stale banner.
+Verify unit/integration tests exist for: adjusted value math, field metadata, entitlements/quota, RLS CRUD, service-role boundaries, Stripe webhooks, report lifecycle, Trigger task wrappers (mocked), hard delete.
 
-- [ ] **Step 2: Verify red or skipped with documented missing UI**
-
-Run: `npx playwright test tests/e2e/decision-pass-report.spec.ts`
-
-Expected before UI exists: FAIL on missing routes/components or SKIP with explicit annotations for not-yet-built UI.
-
-- [ ] **Step 3: Implement required UI routes/components incrementally**
-
-Add only UI needed to satisfy the smoke flow.
-
-- [ ] **Step 4: Verify green**
-
-Run: `npx playwright test tests/e2e/decision-pass-report.spec.ts`
-
-Expected: PASS.
-
-- [ ] **Step 5: Final verification**
-
-Run:
+- [ ] **Step 2: Run full verification**
 
 ```bash
 npm run lint
 npx tsc --noEmit
 npx vitest run
 npm run build
+node scripts/verify-demo-math.mjs
 ```
 
-Expected: all commands exit 0.
+Expected: all commands exit 0; demo math outputs `All 23 pins reconcile. ✅`.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 3: Confirm marketing/demo untouched**
 
-```bash
-git add playwright.config.ts tests/e2e/decision-pass-report.spec.ts
-git commit -m "test: add decision pass report e2e smoke"
-```
+`git diff` shows no changes under marketing routes, `components/` demo sections, `lib/data.ts`, `lib/map-data.ts`, or `UsOfferMap.tsx` unless the task explicitly required a bugfix — **marketing/demo is frozen forever** (see `CONVENTIONS.md`).
+
+- [ ] **Step 4: Commit** (only if user requests)
 
 ---
 

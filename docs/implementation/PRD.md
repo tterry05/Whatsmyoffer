@@ -301,7 +301,7 @@ Security commitments:
 
 ## 10. Open Implementation Items
 
-- Exact provider list and licensing for full enrichment.
+- Enrichment providers **locked** — see [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) §11 (Apify for Glassdoor/Blind/Levels; backend-only `enrichment_cache`).
 - Final Gemini model routing after cost and quality tests.
 - Exact paid report quota reset/top-up mechanics.
 - UX copy for stale report warnings.

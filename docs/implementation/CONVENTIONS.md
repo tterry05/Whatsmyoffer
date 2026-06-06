@@ -27,6 +27,8 @@ Use the service role only for privileged workflows:
 - Stripe webhook reconciliation.
 - Decision Pass entitlement ledger maintenance.
 - Trigger.dev report/enrichment tasks.
+- Reads and writes to `enrichment_cache` (users never query this table).
+- Teaser enrichment lookups (server computes derived metrics; do not expose raw cache rows to the client).
 - Permanent account deletion.
 - Operational jobs that cannot run under a user session.
 
@@ -98,11 +100,14 @@ Full reports are user-initiated snapshots.
 
 ## Enrichment
 
-- Teaser uses cheap cached/basic enrichment.
-- Paid full report uses live enrichment.
+- `enrichment_cache` is **backend-only** (service role). Users access only their own rows (`users`, `workspaces`, `offers`, `report_runs`, etc.) plus enrichment **derived** in API responses and report snapshots.
+- Teaser uses cheap cached/basic enrichment via server-side service-role reads.
+- Paid full report uses live enrichment orchestrated by Trigger.dev.
+- Company sentiment (Glassdoor, Blind, Levels.fyi) comes from **Apify scrapers** on a schedule and on cache miss — not Gemini web fetch.
 - Provider failures should not consume report quota.
 - Capture provider name, version, fetched timestamp, and confidence/quality metadata where available.
 - Keep provider integrations behind narrow interfaces so sources can change without rewriting report logic.
+- Locked provider registry: [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) §11.
 
 ## AI
 
@@ -148,10 +153,18 @@ When changing offer math:
 - Nudges must stay on land.
 - Pins show adjusted value from stack, not headline gross.
 
+## Frozen marketing and demo (forever)
+
+The public landing page and interactive demo map are **immutable** after product launch:
+
+- Do not edit `app/(marketing)/` homepage flow, demo components, `lib/data.ts`, `lib/map-data.ts`, `lib/city-coordinates.ts` (for demo pins), `components/UsOfferMap.tsx`, or demo copy/SEO for the homepage.
+- Product routes (`app/(app)/`, workspace APIs, enrichment, billing) are separate — build new UI there.
+- Exception: explicit user request to change marketing, or a critical security/legal fix on legal pages only.
+
 ## Content
 
-- FAQ content lives in `faqItems` in `lib/data.ts`.
-- Demo negotiation and AI sections remain static until the workspace exists.
+- FAQ content lives in `faqItems` in `lib/data.ts` (frozen — do not edit for product work).
+- Demo negotiation and AI preview sections remain static forever.
 - Persona picker shows name, role, and offer count; no dollar amounts in picker.
 
 ## SEO
