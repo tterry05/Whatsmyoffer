@@ -7,7 +7,7 @@
 | Build / lint | Passing (`npm run build`, `npm run lint`, `npx vitest run`) |
 | Deploy | Vercel-ready once env vars and `NEXT_PUBLIC_SITE_URL` are configured |
 | Waitlist | Supabase via `/api/waitlist` |
-| Pricing | `$29` one-time Decision Pass, 90 days, quota-limited paid full reports |
+| Pricing | `$15` one-time Decision Pass (launch), 90 days, 10 paid full reports per pass |
 | Full app | Tasks 1–12 complete — authenticated workspace foundation, billing, parsing, reports, trigger wrappers, deletion |
 | Database | `supabase/` migrations pushed; setup guide at `docs/implementation/DATABASE_SETUP.md` |
 

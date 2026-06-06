@@ -33,7 +33,7 @@ const softwareApplicationJsonLd = {
     "@type": "Offer",
     price: "15",
     priceCurrency: "USD",
-    description: "90-day Decision Pass with 5 full report runs (50% launch discount from $30)",
+    description: "90-day Decision Pass with 10 full report runs (50% launch discount from $30)",
   },
   featureList: [
     "Adjusted Value offer comparison",

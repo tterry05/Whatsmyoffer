@@ -86,9 +86,6 @@ export const env = {
   get STRIPE_DECISION_PASS_PRICE_ID(): string | undefined {
     return optionalValue(process.env.STRIPE_DECISION_PASS_PRICE_ID);
   },
-  get STRIPE_TOPUP_PRICE_ID(): string | undefined {
-    return optionalValue(process.env.STRIPE_TOPUP_PRICE_ID);
-  },
   get GOOGLE_MAPS_API_KEY(): string | undefined {
     return optionalValue(process.env.GOOGLE_MAPS_API_KEY);
   },

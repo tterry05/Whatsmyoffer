@@ -73,7 +73,7 @@ function buildSupabaseMock() {
       status: "active",
       starts_at: "2026-06-01T00:00:00Z",
       expires_at: "2026-09-01T00:00:00Z",
-      report_limit: 5,
+      report_limit: 10,
       report_runs_used: 4,
     },
   ];
@@ -228,7 +228,7 @@ describe("report run lifecycle", () => {
       status: "active" as const,
       startsAt: "2026-06-01T00:00:00Z",
       expiresAt: "2026-09-01T00:00:00Z",
-      reportLimit: 5,
+      reportLimit: 10,
       reportRunsUsed: 2,
     };
 
@@ -253,7 +253,7 @@ describe("report run lifecycle", () => {
       status: "active" as const,
       startsAt: "2026-06-01T00:00:00Z",
       expiresAt: "2026-09-01T00:00:00Z",
-      reportLimit: 5,
+      reportLimit: 10,
       reportRunsUsed: 2,
     };
 

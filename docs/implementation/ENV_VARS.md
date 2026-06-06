@@ -13,8 +13,7 @@ All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 | `SUPABASE_SERVICE_ROLE_KEY` | Server only | Yes | Supabase project settings | Webhooks, Trigger.dev, `enrichment_cache`, hard delete |
 | `STRIPE_SECRET_KEY` | Server only | Yes | [Stripe Dashboard](https://dashboard.stripe.com/acct_1TWP6SKFBNAOpMA0/apikeys) | Checkout session creation |
 | `STRIPE_WEBHOOK_SECRET` | Server only | Yes | Stripe webhook endpoint | `api/stripe/webhook` signature verification |
-| `STRIPE_DECISION_PASS_PRICE_ID` | Server only | Yes | [`STRIPE_SETUP.md`](STRIPE_SETUP.md) | $15 Decision Pass Checkout |
-| `STRIPE_TOPUP_PRICE_ID` | Server only | Yes | [`STRIPE_SETUP.md`](STRIPE_SETUP.md) | $4.50 top-up (3 extra full reports) |
+| `STRIPE_DECISION_PASS_PRICE_ID` | Server only | Yes | [`STRIPE_SETUP.md`](STRIPE_SETUP.md) | $15 Decision Pass Checkout (10 full reports) |
 | `TRIGGER_SECRET_KEY` | Server only | Yes | Trigger.dev project | Task triggers from API routes |
 | `TRIGGER_PROJECT_REF` | Server only | Yes | Trigger.dev project | `trigger.config.ts` |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Server only | Yes | Google AI Studio | Gemini offer parsing |

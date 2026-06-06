@@ -67,17 +67,13 @@ function buildAdminMock() {
   const processedEvents: ProcessedEventRow[] = [];
   const checkoutSessions: CheckoutSessionRow[] = [];
   const decisionPasses: DecisionPassRow[] = [];
-  const topups: Record<string, unknown>[] = [];
-
   const mockFrom = vi.fn().mockImplementation((table: string) => {
     const store =
       table === "processed_stripe_events"
         ? processedEvents
         : table === "stripe_checkout_sessions"
           ? checkoutSessions
-          : table === "decision_passes"
-            ? decisionPasses
-            : topups;
+          : decisionPasses;
 
     let currentFilter: (row: Record<string, unknown>) => boolean = () => true;
     let terminalOnEq = false;
@@ -159,7 +155,6 @@ function buildAdminMock() {
     processedEvents,
     checkoutSessions,
     decisionPasses,
-    topups,
     client: { from: mockFrom },
   };
 }
@@ -216,7 +211,7 @@ describe("Stripe Decision Pass ledger", () => {
     expect(adminMock.decisionPasses[0]).toMatchObject({
       user_id: "user-1",
       status: "active",
-      report_limit: 5,
+      report_limit: 10,
       report_runs_used: 0,
       amount_paid_cents: 1500,
       checkout_session_id: "local-cs-1",
@@ -242,6 +237,33 @@ describe("Stripe Decision Pass ledger", () => {
 
     expect(result).toEqual({ success: true, status: "already_processed" });
     expect(adminMock.decisionPasses).toHaveLength(0);
+  });
+
+  it("checkout route rejects top-up purpose", async () => {
+    const mockSupabase = {
+      auth: {
+        getUser: vi.fn().mockResolvedValue({
+          data: { user: { id: "user-1", email: "user-1@example.com" } },
+          error: null,
+        }),
+      },
+    };
+
+    vi.mocked(createClient).mockReturnValue(
+      mockSupabase as unknown as ReturnType<typeof createClient>
+    );
+
+    const { POST } = await import("@/app/api/stripe/checkout/route");
+    const response = await POST(
+      new Request("http://localhost/api/stripe/checkout", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ purpose: "topup", workspaceId: "ws-1" }),
+      })
+    );
+
+    expect(response.status).toBe(400);
+    expect(mockStripeCreate).not.toHaveBeenCalled();
   });
 
   it("checkout route creates a pending local record before returning Stripe URL", async () => {

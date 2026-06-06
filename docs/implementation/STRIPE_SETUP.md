@@ -6,15 +6,15 @@ Products and prices were created via Stripe MCP on account **whatsmyoffer** (`ac
 
 | Item | Product ID | Price ID | Amount |
 |------|------------|----------|--------|
-| Decision Pass (90 days, 5 reports) | `prod_UejmW6IJGvSNRL` | `price_1TfQIgKFBNAOpMA0GJfONfRt` | **$15.00** (launch; 50% off $30) |
-| Report top-up (3 extra runs) | `prod_UejmUU3C9XoHfx` | `price_1TfQIgKFBNAOpMA0ZQF0ufK2` | **$4.50** (50% off $9) |
+| Decision Pass (90 days, 10 reports) | `prod_UejmW6IJGvSNRL` | `price_1TfQIgKFBNAOpMA0GJfONfRt` | **$15.00** (launch; 50% off $30) |
 
-Set these in `.env`:
+Set in `.env`:
 
 ```env
 STRIPE_DECISION_PASS_PRICE_ID=price_1TfQIgKFBNAOpMA0GJfONfRt
-STRIPE_TOPUP_PRICE_ID=price_1TfQIgKFBNAOpMA0ZQF0ufK2
 ```
+
+Each pass includes **10** full report runs. When quota is exhausted, the user purchases another Decision Pass — there is no separate top-up SKU.
 
 Checkout uses the Price IDs when set; otherwise it falls back to inline `price_data` from `lib/billing/pricing.ts`.
 

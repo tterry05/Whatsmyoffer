@@ -87,7 +87,7 @@ Get these into `.env` (local) and Vercel (production). **All listed keys are req
 
 ### Stripe
 
-1. Decision Pass is **$15** (launch; 50% off $30) and top-up is **$4.50** — see [`STRIPE_SETUP.md`](STRIPE_SETUP.md) for configured Price IDs.
+1. Decision Pass is **$15** (launch; 50% off $30) with **10** full report runs per purchase — see [`STRIPE_SETUP.md`](STRIPE_SETUP.md) for the configured Price ID.
 2. Set `STRIPE_SECRET_KEY` (test or live).
 3. Add webhook endpoint: `https://YOUR_DOMAIN/api/stripe/webhook` → events: `checkout.session.completed`.
 4. Set `STRIPE_WEBHOOK_SECRET` from the webhook signing secret.

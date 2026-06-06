@@ -101,7 +101,7 @@ create table if not exists public.stripe_checkout_sessions (
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint stripe_checkout_mode_check check (mode in ('payment')),
-  constraint stripe_checkout_purpose_check check (purpose in ('decision_pass', 'rerun_topup')),
+  constraint stripe_checkout_purpose_check check (purpose in ('decision_pass')),
   constraint stripe_checkout_status_check check (status in ('pending', 'completed', 'expired', 'cancelled', 'failed')),
   constraint stripe_checkout_amount_check check (amount_cents > 0)
 );
@@ -114,9 +114,9 @@ create table if not exists public.decision_passes (
   status text not null default 'pending',
   starts_at timestamptz,
   expires_at timestamptz,
-  report_limit integer not null default 5,
+  report_limit integer not null default 10,
   report_runs_used integer not null default 0,
-  amount_paid_cents integer not null default 2900,
+  amount_paid_cents integer not null default 1500,
   created_at timestamptz not null default now(),
   updated_at timestamptz not null default now(),
   constraint decision_pass_status_check check (status in ('pending', 'active', 'expired', 'refunded', 'cancelled')),
@@ -125,22 +125,7 @@ create table if not exists public.decision_passes (
 );
 
 comment on table public.decision_passes is
-  'Entitlement ledger for the $29 90-day Decision Pass.';
-
-create table if not exists public.decision_pass_topups (
-  id uuid primary key default gen_random_uuid(),
-  user_id uuid not null references public.users(id) on delete cascade,
-  decision_pass_id uuid not null references public.decision_passes(id) on delete cascade,
-  checkout_session_id uuid references public.stripe_checkout_sessions(id) on delete set null,
-  additional_report_runs integer not null,
-  amount_paid_cents integer not null,
-  status text not null default 'pending',
-  created_at timestamptz not null default now(),
-  updated_at timestamptz not null default now(),
-  constraint decision_pass_topups_count_check check (additional_report_runs > 0),
-  constraint decision_pass_topups_amount_check check (amount_paid_cents > 0),
-  constraint decision_pass_topups_status_check check (status in ('pending', 'active', 'refunded', 'cancelled'))
-);
+  'Entitlement ledger for the 90-day Decision Pass (10 full report runs per purchase).';
 
 create table if not exists public.report_runs (
   id uuid primary key default gen_random_uuid(),
@@ -313,8 +298,6 @@ create trigger set_stripe_checkout_sessions_updated_at before update on public.s
   for each row execute procedure public.set_current_timestamp_updated_at();
 create trigger set_decision_passes_updated_at before update on public.decision_passes
   for each row execute procedure public.set_current_timestamp_updated_at();
-create trigger set_decision_pass_topups_updated_at before update on public.decision_pass_topups
-  for each row execute procedure public.set_current_timestamp_updated_at();
 create trigger set_report_runs_updated_at before update on public.report_runs
   for each row execute procedure public.set_current_timestamp_updated_at();
 create trigger set_enrichment_cache_updated_at before update on public.enrichment_cache
@@ -364,7 +347,6 @@ create index if not exists offers_field_values_gin_idx on public.offers using gi
 create index if not exists stripe_checkout_user_id_idx on public.stripe_checkout_sessions (user_id);
 create index if not exists stripe_checkout_status_idx on public.stripe_checkout_sessions (status);
 create index if not exists decision_passes_user_status_idx on public.decision_passes (user_id, status, expires_at desc);
-create index if not exists decision_pass_topups_pass_idx on public.decision_pass_topups (decision_pass_id);
 create index if not exists report_runs_user_workspace_idx on public.report_runs (user_id, workspace_id, created_at desc);
 create index if not exists report_runs_status_idx on public.report_runs (status);
 create index if not exists enrichment_cache_lookup_idx on public.enrichment_cache (category, cache_key, provider);
@@ -381,7 +363,6 @@ alter table public.workspaces enable row level security;
 alter table public.offers enable row level security;
 alter table public.stripe_checkout_sessions enable row level security;
 alter table public.decision_passes enable row level security;
-alter table public.decision_pass_topups enable row level security;
 alter table public.report_runs enable row level security;
 alter table public.enrichment_cache enable row level security;
 alter table public.company_entities enable row level security;
@@ -444,8 +425,6 @@ create policy "Users can insert their report runs" on public.report_runs
   );
 create policy "Users can select their decision passes" on public.decision_passes
   for select using ((select auth.uid()) = user_id);
-create policy "Users can select their decision pass topups" on public.decision_pass_topups
-  for select using ((select auth.uid()) = user_id);
 -- enrichment_cache, company_entities, processed_stripe_events: no user policies (service role only)
 create policy "Users can select their audit events" on public.audit_events
   for select using ((select auth.uid()) = user_id);
@@ -461,29 +440,7 @@ grant select, insert, update, delete on public.workspaces to authenticated;
 grant select, insert, update, delete on public.offers to authenticated;
 grant select, insert on public.stripe_checkout_sessions to authenticated;
 grant select on public.decision_passes to authenticated;
-grant select on public.decision_pass_topups to authenticated;
 grant select, insert on public.report_runs to authenticated;
 -- enrichment_cache: intentionally no grants to authenticated/anon
 grant select on public.audit_events to authenticated;
-
---------------------------------------------------------------------------------
--- RPC Functions
---------------------------------------------------------------------------------
-
-create or replace function public.increment_report_limit(pass_id uuid, increment_by integer)
-returns void
-language plpgsql
-security definer
-set search_path = ''
-as $$
-begin
-  update public.decision_passes
-  set report_limit = report_limit + increment_by
-  where id = pass_id;
-end;
-$$;
-
-revoke all on function public.increment_report_limit(uuid, integer) from public;
-grant execute on function public.increment_report_limit(uuid, integer) to postgres;
-grant execute on function public.increment_report_limit(uuid, integer) to service_role;
 

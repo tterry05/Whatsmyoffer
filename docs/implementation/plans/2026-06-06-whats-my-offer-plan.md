@@ -175,8 +175,8 @@ const activePass = {
   status: "active" as const,
   startsAt: new Date("2026-06-01T00:00:00Z"),
   expiresAt: new Date("2026-08-30T00:00:00Z"),
-  reportLimit: 5,
-  reportRunsUsed: 4,
+  reportLimit: 10,
+  reportRunsUsed: 9,
 };
 
 describe("Decision Pass entitlements", () => {

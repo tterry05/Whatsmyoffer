@@ -82,14 +82,14 @@ The teaser is not counted against paid report-generation quota.
 
 ### Stage 5 - Decision Pass Paywall
 
-Monetization is a one-time **$29 Decision Pass**.
+Monetization is a one-time **$15 Decision Pass** (launch pricing; 50% off the $30 standard price).
 
 Decision Pass rules:
 
 - Grants 90 days of access.
 - Includes a fixed quota of paid full-report generations per user pass.
-- Default quota: 5 paid full-report generations per pass.
-- Extra reruns can be purchased as a top-up without extending the pass duration: **$9 for 3 additional full report generations**.
+- Default quota: **10** paid full-report generations per pass.
+- When quota is exhausted before the pass expires, the user purchases a **new Decision Pass** — there is no separate top-up product.
 - When the pass expires, the product prompts the user to export or delete their data.
 
 The paywall appears after offer input and teaser ranking, before full insights, full live enrichment, negotiation mode, AI export, and paid full report generation.
@@ -304,6 +304,6 @@ Security commitments:
 
 - Enrichment providers **locked** — see [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) §11 (Apify for Glassdoor/Blind/Levels; backend-only `enrichment_cache`).
 - Final Gemini model routing after cost and quality tests.
-- UX copy for stale report warnings and top-up purchase confirmation.
+- UX copy for stale report warnings and new Decision Pass purchase when quota is exhausted.
 - UX copy for stale report warnings.
 - Privacy copy for provider-side AI processing.

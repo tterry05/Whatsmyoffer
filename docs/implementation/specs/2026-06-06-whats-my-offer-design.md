@@ -12,13 +12,13 @@ Build What's My Offer as a desktop-first decision workspace where a user compare
 
 ## Product Contract
 
-The paid product is a `$29` one-time Decision Pass:
+The paid product is a `$15` one-time Decision Pass (launch; 50% off $30):
 
 - 90-day access window.
-- 5 completed paid full-report generations per pass.
+- **10** completed paid full-report generations per pass.
 - Failed generations do not consume quota.
 - Free teaser reports do not consume quota.
-- Extra reruns can be sold as top-ups: **$9 for 3 additional full report generations**.
+- When quota is exhausted, purchase a new Decision Pass — no separate top-up product.
 - Pass expiry prompts the user to export or delete data.
 
 The report is not automatically regenerated on every edit. A completed report remains visible after input edits with a clear stale-input banner and rerun CTA.
@@ -60,7 +60,6 @@ Core tables:
 - `offers`
 - `stripe_checkout_sessions`
 - `decision_passes`
-- `decision_pass_topups`
 - `report_runs`
 - `enrichment_cache` (backend-only; service role — users never SELECT)
 - `audit_events`

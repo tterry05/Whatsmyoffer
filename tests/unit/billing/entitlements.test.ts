@@ -5,8 +5,8 @@ const activePass = {
   status: "active" as const,
   startsAt: new Date("2026-06-01T00:00:00Z"),
   expiresAt: new Date("2026-08-30T00:00:00Z"),
-  reportLimit: 5,
-  reportRunsUsed: 4,
+  reportLimit: 10,
+  reportRunsUsed: 9,
 };
 
 describe("Decision Pass entitlements", () => {
@@ -23,7 +23,7 @@ describe("Decision Pass entitlements", () => {
   });
 
   it("consumes quota after successful full report", () => {
-    expect(consumeReportRun(activePass, { status: "completed" }).reportRunsUsed).toBe(5);
+    expect(consumeReportRun(activePass, { status: "completed" }).reportRunsUsed).toBe(10);
   });
 
   describe("isDecisionPassActive date bounds and status", () => {
@@ -78,7 +78,7 @@ describe("Decision Pass entitlements", () => {
 
   describe("report limit and quota checks", () => {
     it("does not allow full report when reportRunsUsed equals reportLimit", () => {
-      const fullPass = { ...activePass, reportRunsUsed: 5, reportLimit: 5 };
+      const fullPass = { ...activePass, reportRunsUsed: 10, reportLimit: 10 };
       expect(canStartFullReport(fullPass, new Date("2026-06-06T00:00:00Z"))).toEqual({
         ok: false,
         error: "Report quota has been reached",
@@ -87,7 +87,7 @@ describe("Decision Pass entitlements", () => {
     });
 
     it("does not allow full report when reportRunsUsed exceeds reportLimit", () => {
-      const overLimitPass = { ...activePass, reportRunsUsed: 6, reportLimit: 5 };
+      const overLimitPass = { ...activePass, reportRunsUsed: 11, reportLimit: 10 };
       expect(canStartFullReport(overLimitPass, new Date("2026-06-06T00:00:00Z"))).toEqual({
         ok: false,
         error: "Report quota has been reached",
@@ -117,19 +117,19 @@ describe("Decision Pass entitlements", () => {
 
   describe("consumeReportRun kinds", () => {
     it("consumes quota when runKind is undefined", () => {
-      expect(consumeReportRun(activePass, { status: "completed" }).reportRunsUsed).toBe(5);
+      expect(consumeReportRun(activePass, { status: "completed" }).reportRunsUsed).toBe(10);
     });
 
     it("consumes quota when runKind is full_report", () => {
-      expect(consumeReportRun(activePass, { status: "completed", runKind: "full_report" }).reportRunsUsed).toBe(5);
+      expect(consumeReportRun(activePass, { status: "completed", runKind: "full_report" }).reportRunsUsed).toBe(10);
     });
 
     it("does not consume quota when runKind is ai_export", () => {
-      expect(consumeReportRun(activePass, { status: "completed", runKind: "ai_export" }).reportRunsUsed).toBe(4);
+      expect(consumeReportRun(activePass, { status: "completed", runKind: "ai_export" }).reportRunsUsed).toBe(9);
     });
 
     it("does not consume quota when runKind is negotiation", () => {
-      expect(consumeReportRun(activePass, { status: "completed", runKind: "negotiation" }).reportRunsUsed).toBe(4);
+      expect(consumeReportRun(activePass, { status: "completed", runKind: "negotiation" }).reportRunsUsed).toBe(9);
     });
   });
 });

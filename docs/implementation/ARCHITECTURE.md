@@ -117,13 +117,13 @@ Key domain groups:
 
 ## Monetization and Entitlements
 
-The product uses a one-time `$29` Decision Pass.
+The product uses a one-time `$15` Decision Pass (launch; 50% off $30).
 
 - Pass duration: 90 days.
-- Default paid full-report generations: 5 per user pass.
+- Default paid full-report generations: **10** per user pass.
 - Teaser report does not consume quota.
 - Failed full report generation does not consume quota.
-- Extra reruns are sold as top-ups: **$9 for 3 additional full report generations** (pass duration unchanged).
+- When quota is exhausted, the user purchases a new Decision Pass — no separate top-up product.
 
 Stripe Checkout creates a local pending entitlement/checkout record before redirect. Signed webhooks reconcile the ledger and activate access. Access should be derived from active entitlements rather than a single mutable boolean on `users`.
 

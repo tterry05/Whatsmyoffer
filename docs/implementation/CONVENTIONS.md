@@ -82,13 +82,13 @@ Provider-side temporary processing and standard provider retention are acceptabl
 
 ## Decision Pass and Report Quota
 
-- The paid product is a `$29` one-time Decision Pass.
+- The paid product is a `$15` one-time Decision Pass (launch; 50% off $30).
 - Pass duration is 90 days.
 - Paid full-report generation quota is tracked per user pass.
-- Default quota is 5 completed full reports per pass.
+- Default quota is **10** completed full reports per pass.
 - Free teaser reports do not count.
 - Failed full-report attempts do not count.
-- Extra reruns are top-ups: **$9 for 3 additional full report generations**.
+- When quota is exhausted, purchase a new Decision Pass — no separate top-up product.
 - AI export (`run_kind = 'ai_export'`) and negotiation drafts do **not** consume full-report quota.
 - Access should be derived from entitlement records, not a single user boolean.
 

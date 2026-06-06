@@ -1,8 +1,5 @@
 import { createClient } from "@/lib/supabase/server";
-import {
-  DECISION_PASS_PRICE_CENTS,
-  TOPUP_PRICE_CENTS,
-} from "@/lib/billing/pricing";
+import { DECISION_PASS_PRICE_CENTS } from "@/lib/billing/pricing";
 import { env } from "@/lib/env";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
@@ -32,20 +29,18 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid JSON body" }, { status: 400 });
     }
 
-    const { purpose, workspaceId } = body;
+    const { purpose = "decision_pass", workspaceId } = body;
 
-    if (!purpose || !["decision_pass", "topup"].includes(purpose)) {
-      return NextResponse.json({ error: "Invalid or missing purpose" }, { status: 400 });
+    if (purpose !== "decision_pass") {
+      return NextResponse.json(
+        { error: "Only Decision Pass checkout is supported. Purchase a new pass when quota is exhausted." },
+        { status: 400 }
+      );
     }
-
-    const isDecisionPass = purpose === "decision_pass";
-    const priceCents = isDecisionPass ? DECISION_PASS_PRICE_CENTS : TOPUP_PRICE_CENTS;
-    const priceId = isDecisionPass
-      ? env.STRIPE_DECISION_PASS_PRICE_ID
-      : env.STRIPE_TOPUP_PRICE_ID;
 
     const siteUrl = env.NEXT_PUBLIC_SITE_URL;
     const stripe = getStripeClient();
+    const priceId = env.STRIPE_DECISION_PASS_PRICE_ID;
 
     const lineItem: Stripe.Checkout.SessionCreateParams.LineItem = priceId
       ? { price: priceId, quantity: 1 }
@@ -53,11 +48,9 @@ export async function POST(request: Request) {
           price_data: {
             currency: "usd",
             product_data: {
-              name: isDecisionPass
-                ? "What's My Offer - Decision Pass"
-                : "What's My Offer - 3 Report Run Top-up",
+              name: "What's My Offer - Decision Pass",
             },
-            unit_amount: priceCents,
+            unit_amount: DECISION_PASS_PRICE_CENTS,
           },
           quantity: 1,
         };
@@ -69,29 +62,27 @@ export async function POST(request: Request) {
       cancel_url: `${siteUrl}/workspace`,
       metadata: {
         user_id: user.id,
-        purpose,
+        purpose: "decision_pass",
         workspace_id: workspaceId || "",
       },
       customer_email: user.email ?? undefined,
     });
 
-    const { error: dbError } = await supabase
-      .from("stripe_checkout_sessions")
-      .insert({
+    const { error: dbError } = await supabase.from("stripe_checkout_sessions").insert({
+      user_id: user.id,
+      stripe_checkout_session_id: session.id,
+      stripe_customer_id: (session.customer as string) || null,
+      mode: "payment",
+      purpose: "decision_pass",
+      status: "pending",
+      amount_cents: DECISION_PASS_PRICE_CENTS,
+      currency: "usd",
+      metadata: {
         user_id: user.id,
-        stripe_checkout_session_id: session.id,
-        stripe_customer_id: (session.customer as string) || null,
-        mode: "payment",
-        purpose: purpose === "topup" ? "rerun_topup" : purpose,
-        status: "pending",
-        amount_cents: priceCents,
-        currency: "usd",
-        metadata: {
-          user_id: user.id,
-          purpose,
-          workspace_id: workspaceId || null,
-        },
-      });
+        purpose: "decision_pass",
+        workspace_id: workspaceId || null,
+      },
+    });
 
     if (dbError) {
       return NextResponse.json({ error: dbError.message }, { status: 500 });

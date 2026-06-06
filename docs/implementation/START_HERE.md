@@ -36,7 +36,7 @@ Repo-wide agent rules (marketing site, demo math, commands): [`../../AGENTS.md`]
 
 ## Locked decisions (do not change without user approval)
 
-- **Monetization:** `$29` one-time Decision Pass, 90 days, 5 paid full-report generations; **$9 top-up for 3 extra runs**.
+- **Monetization:** `$15` one-time Decision Pass (launch; 50% off $30), 90 days, **10** paid full-report generations per pass. When quota is exhausted, purchase a new Decision Pass — no separate top-up product.
 - **Paywall:** Teaser uses cheap cached enrichment; full live enrichment only after payment + user-initiated generation.
 - **Enrichment cache:** `enrichment_cache` is backend-only (service role). Users never read it directly.
 - **Company sentiment:** Apify scrapers (Glassdoor, Blind, Levels.fyi) — not Gemini web fetch. See `ENRICHMENT_DATA.md` §11.
