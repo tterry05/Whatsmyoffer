@@ -1,0 +1,565 @@
+# What's My Offer Implementation Plan
+
+> **For agentic workers:** Read `docs/implementation/START_HERE.md` first. REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+
+**Goal:** Build the authenticated What's My Offer workspace with server-mediated Supabase data access, Decision Pass entitlements, ephemeral offer parsing, paid report snapshots, live enrichment, and TDD verification.
+
+**Architecture:** Next.js Server Actions/API routes own product mutations. Normal user CRUD uses user-scoped Supabase server clients under RLS; service role is reserved for Stripe webhooks, Trigger.dev tasks, entitlement reconciliation, and hard deletion. Reports are user-initiated snapshots with quota consumed only after successful completion.
+
+**Tech Stack:** Next.js 16, React 19, TypeScript, Tailwind CSS 4, Supabase Auth/Postgres, Stripe Checkout Sessions, Trigger.dev v3, AI SDK/Gemini provider abstraction, Vitest, MSW, Playwright.
+
+---
+
+## File Structure Map
+
+- Create `lib/supabase/server.ts` - user-scoped Supabase server client.
+- Create `lib/supabase/admin.ts` - service-role client for privileged workflows only.
+- Create `lib/offers/field-values.ts` - offer field metadata normalization and validation.
+- Create `lib/billing/entitlements.ts` - Decision Pass and quota rules.
+- Create `lib/reports/report-state.ts` - input version and stale report rules.
+- Create `lib/math/adjusted-value.ts` - deterministic adjusted value engine.
+- Create `lib/ai/provider.ts` - AI provider abstraction and model routing.
+- Create `lib/enrichment/providers.ts` - enrichment provider interface.
+- Create `app/(app)/workspace/actions.ts` - server-mediated workspace/offer actions.
+- Create `app/api/stripe/checkout/route.ts` - pending checkout creation and Stripe session redirect.
+- Create `app/api/stripe/webhook/route.ts` - signed webhook reconciliation.
+- Create `app/api/parse-offer/route.ts` - ephemeral offer parsing endpoint.
+- Create `app/api/reports/generate/route.ts` - paid report run creation.
+- Create `app/api/account/delete/route.ts` - permanent account deletion.
+- Create `trigger/offer-tasks.ts` - Trigger.dev task wrappers.
+- Modify `docs/implementation/schema/supabase-schema-migration.sql` into executable migrations when applying DB work.
+- Create tests under `tests/unit`, `tests/integration`, and `tests/e2e`.
+
+---
+
+## Task 1: Test Harness
+
+**Files:**
+- Create: `vitest.config.ts`
+- Create: `tests/unit/setup.ts`
+- Create: `tests/helpers/test-users.ts`
+
+- [ ] **Step 1: Write failing smoke test for test setup**
+
+Create `tests/unit/setup-smoke.test.ts`:
+
+```typescript
+import { describe, expect, it } from "vitest";
+
+describe("test setup", () => {
+  it("provides browser matchMedia polyfill", () => {
+    expect(window.matchMedia("(min-width: 768px)").matches).toBe(false);
+  });
+});
+```
+
+- [ ] **Step 2: Run test and verify failure**
+
+Run: `npx vitest run tests/unit/setup-smoke.test.ts`
+
+Expected before setup exists: FAIL because Vitest config/setup is missing.
+
+- [ ] **Step 3: Add test config and setup**
+
+Create `vitest.config.ts` and `tests/unit/setup.ts` using `docs/implementation/TESTING_FRAMEWORK.md` section 3.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/unit/setup-smoke.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add vitest.config.ts tests/unit/setup.ts tests/unit/setup-smoke.test.ts
+git commit -m "test: initialize vitest harness"
+```
+
+---
+
+## Task 2: Offer Field Metadata
+
+**Files:**
+- Create: `lib/offers/field-values.ts`
+- Test: `tests/unit/offers/field-values.test.ts`
+
+- [ ] **Step 1: Write failing tests**
+
+```typescript
+import { describe, expect, it } from "vitest";
+import { confirmOfferField, normalizeOfferField } from "@/lib/offers/field-values";
+
+describe("offer field metadata", () => {
+  it("keeps unknown numeric fields distinct from zero", () => {
+    const field = normalizeOfferField({
+      value: null,
+      state: "unknown",
+      source: "parsed",
+      confidence: 0.2,
+    });
+
+    expect(field.value).toBeNull();
+    expect(field.state).toBe("unknown");
+  });
+
+  it("allows explicit zero as a known value", () => {
+    const field = normalizeOfferField({
+      value: 0,
+      state: "known",
+      source: "manual",
+    });
+
+    expect(field.value).toBe(0);
+    expect(field.state).toBe("known");
+  });
+
+  it("confirms a needs_review field with manual provenance", () => {
+    const field = confirmOfferField({
+      value: 120000,
+      state: "needs_review",
+      source: "parsed",
+      confidence: 0.61,
+    });
+
+    expect(field.state).toBe("known");
+    expect(field.source).toBe("manual");
+    expect(field.reviewedAt).toEqual(expect.any(String));
+  });
+});
+```
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/unit/offers/field-values.test.ts`
+
+Expected: FAIL because module does not exist.
+
+- [ ] **Step 3: Implement minimal module**
+
+Define `OfferFieldState`, `OfferFieldSource`, `OfferFieldValue`, `normalizeOfferField`, and `confirmOfferField`.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/unit/offers/field-values.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add lib/offers/field-values.ts tests/unit/offers/field-values.test.ts
+git commit -m "feat: add offer field metadata helpers"
+```
+
+---
+
+## Task 3: Entitlement and Quota Rules
+
+**Files:**
+- Create: `lib/billing/entitlements.ts`
+- Test: `tests/unit/billing/entitlements.test.ts`
+
+- [ ] **Step 1: Write failing tests**
+
+```typescript
+import { describe, expect, it } from "vitest";
+import { canStartFullReport, consumeReportRun, isDecisionPassActive } from "@/lib/billing/entitlements";
+
+const activePass = {
+  status: "active" as const,
+  startsAt: new Date("2026-06-01T00:00:00Z"),
+  expiresAt: new Date("2026-08-30T00:00:00Z"),
+  reportLimit: 5,
+  reportRunsUsed: 4,
+};
+
+describe("Decision Pass entitlements", () => {
+  it("treats an in-window active pass as active", () => {
+    expect(isDecisionPassActive(activePass, new Date("2026-06-06T00:00:00Z"))).toBe(true);
+  });
+
+  it("allows full report when quota remains", () => {
+    expect(canStartFullReport(activePass, new Date("2026-06-06T00:00:00Z"))).toEqual({ ok: true });
+  });
+
+  it("does not consume quota on failed full report", () => {
+    expect(consumeReportRun(activePass, { status: "failed" })).toEqual(activePass);
+  });
+
+  it("consumes quota after successful full report", () => {
+    expect(consumeReportRun(activePass, { status: "completed" }).reportRunsUsed).toBe(5);
+  });
+});
+```
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/unit/billing/entitlements.test.ts`
+
+Expected: FAIL because module does not exist.
+
+- [ ] **Step 3: Implement minimal entitlement helpers**
+
+Implement `isDecisionPassActive`, `canStartFullReport`, and `consumeReportRun`.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/unit/billing/entitlements.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add lib/billing/entitlements.ts tests/unit/billing/entitlements.test.ts
+git commit -m "feat: add decision pass entitlement rules"
+```
+
+---
+
+## Task 4: Adjusted Value Engine
+
+**Files:**
+- Create: `lib/math/adjusted-value.ts`
+- Test: `tests/unit/math/adjusted-value.test.ts`
+
+- [ ] **Step 1: Write failing reconciliation tests**
+
+Cover gross package, COL, benefits, commute, and tax drag reconciliation as described in `docs/implementation/TESTING_FRAMEWORK.md`.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/unit/math/adjusted-value.test.ts`
+
+Expected: FAIL because module does not exist.
+
+- [ ] **Step 3: Implement pure math functions**
+
+Implement pure functions only. Do not read from Supabase or external providers in this module.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/unit/math/adjusted-value.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add lib/math/adjusted-value.ts tests/unit/math/adjusted-value.test.ts
+git commit -m "feat: add adjusted value math engine"
+```
+
+---
+
+## Task 5: Supabase Client Boundaries
+
+**Files:**
+- Create: `lib/supabase/server.ts`
+- Create: `lib/supabase/admin.ts`
+- Test: `tests/unit/supabase/client-boundaries.test.ts`
+
+- [ ] **Step 1: Write failing boundary tests**
+
+Assert that normal server client creation does not read `SUPABASE_SERVICE_ROLE_KEY`, while admin client creation does.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/unit/supabase/client-boundaries.test.ts`
+
+Expected: FAIL because modules do not exist.
+
+- [ ] **Step 3: Implement clients**
+
+Use user-scoped server client for normal actions and a separate admin client for privileged workflows.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/unit/supabase/client-boundaries.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add lib/supabase/server.ts lib/supabase/admin.ts tests/unit/supabase/client-boundaries.test.ts
+git commit -m "feat: define supabase server client boundaries"
+```
+
+---
+
+## Task 6: Server-Mediated Workspace Actions
+
+**Files:**
+- Create: `app/(app)/workspace/actions.ts`
+- Test: `tests/integration/workspace/actions.test.ts`
+
+- [ ] **Step 1: Write failing tests**
+
+Cover workspace creation, offer creation, max 6 offers, and cross-user rejection.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/integration/workspace/actions.test.ts`
+
+Expected: FAIL because actions do not exist.
+
+- [ ] **Step 3: Implement actions**
+
+Use user-scoped Supabase client and validate input before writing.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/integration/workspace/actions.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add "app/(app)/workspace/actions.ts" tests/integration/workspace/actions.test.ts
+git commit -m "feat: add server-mediated workspace actions"
+```
+
+---
+
+## Task 7: Stripe Decision Pass Ledger
+
+**Files:**
+- Create: `app/api/stripe/checkout/route.ts`
+- Create: `app/api/stripe/webhook/route.ts`
+- Create: `lib/billing/stripe-ledger.ts`
+- Test: `tests/integration/billing/stripe-ledger.test.ts`
+
+- [ ] **Step 1: Write failing tests**
+
+Cover pending checkout creation, signed webhook reconciliation, duplicate webhook idempotency, and active pass creation.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/integration/billing/stripe-ledger.test.ts`
+
+Expected: FAIL because routes/ledger do not exist.
+
+- [ ] **Step 3: Implement ledger and routes**
+
+Use Checkout Sessions. Omit `payment_method_types`. Verify webhook signatures. Use service role only in webhook reconciliation.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/integration/billing/stripe-ledger.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add app/api/stripe/checkout/route.ts app/api/stripe/webhook/route.ts lib/billing/stripe-ledger.ts tests/integration/billing/stripe-ledger.test.ts
+git commit -m "feat: add decision pass stripe ledger"
+```
+
+---
+
+## Task 8: Ephemeral Offer Parsing
+
+**Files:**
+- Create: `app/api/parse-offer/route.ts`
+- Create: `lib/ai/provider.ts`
+- Test: `tests/integration/ai/parse-offer.test.ts`
+
+- [ ] **Step 1: Write failing tests**
+
+Cover no raw source persistence, unknown fields staying unknown, and structured output validation.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/integration/ai/parse-offer.test.ts`
+
+Expected: FAIL because route/provider do not exist.
+
+- [ ] **Step 3: Implement AI provider abstraction and route**
+
+Use provider abstraction with Gemini model routing. Do not persist raw file/text in app storage.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/integration/ai/parse-offer.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add app/api/parse-offer/route.ts lib/ai/provider.ts tests/integration/ai/parse-offer.test.ts
+git commit -m "feat: add ephemeral offer parsing"
+```
+
+---
+
+## Task 9: Report Run Lifecycle
+
+**Files:**
+- Create: `app/api/reports/generate/route.ts`
+- Create: `lib/reports/report-state.ts`
+- Test: `tests/integration/reports/report-runs.test.ts`
+
+- [ ] **Step 1: Write failing tests**
+
+Cover active pass validation, quota check, run creation, no quota on failure, quota on success, and stale banner state after input edit.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/integration/reports/report-runs.test.ts`
+
+Expected: FAIL because report modules do not exist.
+
+- [ ] **Step 3: Implement report lifecycle**
+
+Create report run records from API route and delegate durable work to Trigger.dev.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/integration/reports/report-runs.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add app/api/reports/generate/route.ts lib/reports/report-state.ts tests/integration/reports/report-runs.test.ts
+git commit -m "feat: add paid report run lifecycle"
+```
+
+---
+
+## Task 10: Trigger.dev Task Wrappers
+
+**Files:**
+- Create: `trigger/offer-tasks.ts`
+- Create: `lib/enrichment/providers.ts`
+- Test: `tests/unit/trigger/offer-tasks.test.ts`
+
+- [ ] **Step 1: Write failing tests with mocked SDK/providers**
+
+Cover enrichment failure, quota preservation, successful snapshot payload, and negotiation anonymity constraints.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/unit/trigger/offer-tasks.test.ts`
+
+Expected: FAIL because task wrappers do not exist.
+
+- [ ] **Step 3: Implement task wrappers**
+
+Keep tasks thin and delegate core logic to testable services.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/unit/trigger/offer-tasks.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add trigger/offer-tasks.ts lib/enrichment/providers.ts tests/unit/trigger/offer-tasks.test.ts
+git commit -m "feat: add trigger report task wrappers"
+```
+
+---
+
+## Task 11: Hard Deletion
+
+**Files:**
+- Create: `app/api/account/delete/route.ts`
+- Create: `lib/account/delete-account.ts`
+- Test: `tests/integration/account/delete-account.test.ts`
+
+- [ ] **Step 1: Write failing tests**
+
+Cover workspace data cascade, Auth user deletion call, and payload-free audit event.
+
+- [ ] **Step 2: Verify red**
+
+Run: `npx vitest run tests/integration/account/delete-account.test.ts`
+
+Expected: FAIL because deletion route/service do not exist.
+
+- [ ] **Step 3: Implement deletion service**
+
+Use service role only after verifying the authenticated user is deleting their own account.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx vitest run tests/integration/account/delete-account.test.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add app/api/account/delete/route.ts lib/account/delete-account.ts tests/integration/account/delete-account.test.ts
+git commit -m "feat: add hard account deletion flow"
+```
+
+---
+
+## Task 12: E2E Smoke
+
+**Files:**
+- Create: `playwright.config.ts`
+- Create: `tests/e2e/decision-pass-report.spec.ts`
+
+- [ ] **Step 1: Write E2E smoke test**
+
+Cover sign-in, workspace creation, offer entry, teaser, mocked checkout unlock, full report completion, input edit, and stale banner.
+
+- [ ] **Step 2: Verify red or skipped with documented missing UI**
+
+Run: `npx playwright test tests/e2e/decision-pass-report.spec.ts`
+
+Expected before UI exists: FAIL on missing routes/components or SKIP with explicit annotations for not-yet-built UI.
+
+- [ ] **Step 3: Implement required UI routes/components incrementally**
+
+Add only UI needed to satisfy the smoke flow.
+
+- [ ] **Step 4: Verify green**
+
+Run: `npx playwright test tests/e2e/decision-pass-report.spec.ts`
+
+Expected: PASS.
+
+- [ ] **Step 5: Final verification**
+
+Run:
+
+```bash
+npm run lint
+npx tsc --noEmit
+npx vitest run
+npm run build
+```
+
+Expected: all commands exit 0.
+
+- [ ] **Step 6: Commit**
+
+```bash
+git add playwright.config.ts tests/e2e/decision-pass-report.spec.ts
+git commit -m "test: add decision pass report e2e smoke"
+```
+
+---
+
+## Execution Choice Handoff
+
+Plan complete and saved to `docs/implementation/plans/2026-06-06-whats-my-offer-plan.md`.
+
+Two execution options:
+
+1. **Subagent-Driven (recommended)** - dispatch a fresh subagent per task, review between tasks, fastest iteration.
+2. **Inline Execution** - execute tasks in this session using executing-plans with checkpoints.
+
+Choose one before implementation begins.

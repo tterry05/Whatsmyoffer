@@ -10,7 +10,8 @@ Agent-agnostic guide for any coding assistant working in this repository.
 |---|---|
 | **Repo** | This folder (`prototypes/landing`) is the git root and will grow into the full application |
 | **Phase** | Public marketing site today → authenticated workspace, offer input, live report, negotiation loop per PRD |
-| **PRD** | `../docs/PRD.md` — source of truth for product scope and flows |
+| **PRD** | `docs/implementation/PRD.md` — source of truth for product scope and flows |
+| **Implementation** | `docs/implementation/START_HERE.md` — full app build guide and execution plan |
 | **Stack** | Next.js 16 App Router, React 19, TypeScript, Tailwind 4, Vercel |
 | **Domain** | `whatsmyoffer.app` (`NEXT_PUBLIC_SITE_URL`) |
 
@@ -18,10 +19,11 @@ Do not treat this as a throwaway landing-only repo. Preserve patterns that will 
 
 ## Read first
 
-1. `../docs/PRD.md` — what we are building toward
-2. `docs/ARCHITECTURE.md` — current layout and planned evolution
-3. `docs/CONVENTIONS.md` — coding, data, and SEO rules
-4. `docs/DEMO_DATA_AUDIT.md` — demo number credibility audit (required before marketing)
+1. `docs/implementation/START_HERE.md` — how to build the full app (if implementing product features)
+2. `docs/implementation/PRD.md` — what we are building toward
+3. `docs/implementation/ARCHITECTURE.md` — layout and planned evolution
+4. `docs/implementation/CONVENTIONS.md` — coding, data, and SEO rules
+5. `docs/DEMO_DATA_AUDIT.md` — demo number credibility audit (required before marketing)
 
 ## Current codebase (phase 1)
 
@@ -41,7 +43,7 @@ Phase 2+ (per PRD) will add auth, persistent workspace, offer parsing, weighted 
 ## Persistent product rules
 
 - **Brand:** "What's My Offer" in user-facing copy (domain may be `whatsmyoffer.app`)
-- **Adjusted Value:** `gross + tax + COL + benefits + flex` — see `docs/CONVENTIONS.md`
+- **Adjusted Value:** `gross + tax + COL + benefits + flex` — see `docs/implementation/CONVENTIONS.md`
 - **US-only** in v1
 - **Not financial advice** — modeled estimates; say so in copy
 - **No scroll-snap / full-viewport section layouts**
@@ -77,7 +79,7 @@ npx vercel --prod
 ## Before finishing work
 
 - `npm run build` and `npm run lint` pass
-- If offer/map/copy numbers changed: reconcile per `docs/CONVENTIONS.md` and verify math passes
+- If offer/map/copy numbers changed: reconcile per `docs/implementation/CONVENTIONS.md` and verify math passes
 - If routes or metadata changed: update sitemap and `public/llms.txt`
 
 ## Status

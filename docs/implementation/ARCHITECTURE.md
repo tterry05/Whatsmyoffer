@@ -1,0 +1,196 @@
+# Architecture
+
+## Trajectory
+
+This repository starts as the public marketing site and evolves into the full What's My Offer application. Product work should extend this repo rather than move the application into a separate codebase.
+
+| Phase | Scope |
+|-------|-------|
+| Now | Marketing homepage, demo personas, static negotiation/AI previews, waitlist, legal pages |
+| Next | Supabase Auth, persistent workspace, server-mediated offer input, ephemeral offer-letter parsing, teaser report |
+| Then | Decision Pass, paid report generation, live enrichment, negotiation mode, AI export, deletion flow |
+
+## Runtime Stack
+
+- Next.js 16 App Router and React 19.
+- Tailwind CSS 4 and existing design tokens.
+- Supabase Auth and Postgres.
+- Trigger.dev v3 for durable background tasks.
+- Stripe Checkout Sessions for the one-time Decision Pass.
+- AI SDK/provider abstraction with Gemini as the initial model family.
+- Vercel hosting.
+
+## Route Boundaries
+
+```text
+app/
+  (marketing)/
+    page.tsx
+    privacy/page.tsx
+    terms/page.tsx
+  (app)/
+    dashboard/page.tsx
+    workspace/[id]/page.tsx
+    workspace/[id]/actions.ts
+    report/[id]/page.tsx
+  api/
+    waitlist/route.ts
+    stripe/checkout/route.ts
+    stripe/webhook/route.ts
+    parse-offer/route.ts
+    reports/generate/route.ts
+    account/delete/route.ts
+```
+
+Public marketing pages remain mostly Server Components. Workspace pages use Server Components for initial data and client islands only for forms, sliders, maps, and other browser-only interactions.
+
+## Data Access Boundary
+
+The app uses **server-mediated mutations**. Browser components do not write directly to Supabase for product data.
+
+Normal user-owned CRUD:
+
+- Browser submits to Server Actions or API routes.
+- Server validates the request and business rules.
+- Server uses a user-scoped Supabase server client.
+- RLS remains active as defense in depth.
+
+Privileged workflows:
+
+- Stripe webhooks.
+- Trigger.dev enrichment/report tasks.
+- Entitlement ledger maintenance.
+- Account hard deletion.
+- Operational support jobs.
+
+Privileged workflows may use the Supabase service role key, but each service-role path must be narrow, auditable, and unavailable to arbitrary client input.
+
+## Data Model
+
+The storage model is hybrid:
+
+- Relational columns for identity, ownership, access, report state, core offer fields, and lookup-heavy values.
+- Versioned JSONB for flexible offer field metadata, parse provenance, enrichment payloads, and report snapshots.
+- RLS on every exposed public table.
+- Explicit grants for exposed tables.
+
+Key domain groups:
+
+- `users` extends Supabase Auth users.
+- `workspaces` owns an offer decision cycle.
+- `offers` stores core offer identity and normalized report fields.
+- `offer_field_values` or versioned JSONB stores field state, value, source, confidence, and review state.
+- `decision_passes` records paid access windows.
+- `report_runs` records user-initiated paid full report attempts and completed snapshots.
+- `enrichment_sources` and enrichment payloads track provider/version metadata.
+- `audit_events` stores minimal security/product events without offer payloads.
+
+## Monetization and Entitlements
+
+The product uses a one-time `$29` Decision Pass.
+
+- Pass duration: 90 days.
+- Default paid full-report generations: 5 per user pass.
+- Teaser report does not consume quota.
+- Failed full report generation does not consume quota.
+- Extra reruns are sold as top-ups.
+
+Stripe Checkout creates a local pending entitlement/checkout record before redirect. Signed webhooks reconcile the ledger and activate access. Access should be derived from active entitlements rather than a single mutable boolean on `users`.
+
+## Report Lifecycle
+
+Reports are not automatically regenerated after every edit.
+
+```mermaid
+flowchart TD
+    Inputs[Workspace Inputs] --> Teaser[Free Teaser]
+    Teaser --> Paywall[Decision Pass]
+    Paywall --> Generate[User Starts Full Report]
+    Generate --> Enrich[Full Live Enrichment]
+    Enrich --> Snapshot[Persist Report Snapshot]
+    Inputs --> Dirty[Inputs Changed]
+    Dirty --> Banner[Stale Report Banner]
+    Banner --> Generate
+```
+
+Paid report runs:
+
+- Capture the workspace input version.
+- Run full live enrichment.
+- Generate deterministic math and AI narrative.
+- Store a snapshot with model/provider metadata.
+- Count against quota only after successful completion.
+
+If inputs change after a report, the last report remains visible with a clear stale-input banner and rerun CTA.
+
+## Offer Parsing
+
+Offer parsing is ephemeral from our application's perspective.
+
+- API receives pasted text or uploaded PDF/object.
+- API passes it to the configured AI/provider parser.
+- Our app does not persist the source file or raw extracted text.
+- Provider-side temporary document processing and standard retention are acceptable if disclosed.
+- Parsed structured output is saved only after validation/review.
+
+Every parsed field includes:
+
+- Value.
+- State: `known`, `unknown`, or `needs_review`.
+- Source: manual, parsed, enriched, or system.
+- Confidence.
+- Last reviewed timestamp when applicable.
+
+## Enrichment
+
+V1 launches with full live enrichment for paid report generation. Teaser views use cached/basic enrichment to control cost.
+
+Provider classes should isolate each enrichment source:
+
+- Tax.
+- Cost of living.
+- Salary benchmarks.
+- Benefits benchmarks.
+- Company health.
+- News/macro.
+- Local economy.
+- Quality of life.
+- Healthcare access.
+- Schools/family signals.
+
+Provider failures should mark the report run failed or retryable without consuming user quota.
+
+## Trigger.dev Responsibilities
+
+Trigger.dev handles durable, expensive, or retryable work:
+
+- Full report generation orchestration.
+- Enrichment fan-out/fan-in.
+- Negotiation script generation.
+- AI export generation.
+- Scheduled dataset/cache refreshes.
+
+Trigger.dev tests should mock the SDK and external APIs. A dev tunnel is useful for manual smoke tests but is not the primary local testing path.
+
+## Rendering and Performance
+
+- Server Components by default.
+- Client islands only for interactive state.
+- Avoid server waterfalls by starting independent data fetches early.
+- Use `next/dynamic({ ssr: false })` for browser-only map components.
+- Minimize RSC props crossing into client components.
+- Keep AI/provider and Stripe SDK code out of client bundles.
+
+## Current Demo Model
+
+The current demo data remains useful as seed/fixture data:
+
+```text
+Persona (lib/data.ts)
+  pins, stack, signals, summary
+
+PinProfile (lib/map-data.ts)
+  grossPackage + adjustments[] -> adjusted value
+```
+
+Future workspace data should replace demo personas behind auth without breaking the marketing demo.

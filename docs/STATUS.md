@@ -1,24 +1,36 @@
 # Status
 
-**Updated:** 2026-06-05
+**Updated:** 2026-06-06
 
 | Area | State |
 |------|-------|
-| Build / lint | Passing |
-| Deploy | Vercel-ready; set `NEXT_PUBLIC_SITE_URL` |
-| Waitlist | Supabase via `/api/waitlist` (needs env + SQL table) |
-| Pricing | $10/month subscription (marketing copy) |
-| Full app | Not started — PRD defines scope |
+| Build / lint | Existing marketing app baseline; verify with `npm run build` before deploy |
+| Deploy | Vercel-ready once env vars and `NEXT_PUBLIC_SITE_URL` are configured |
+| Waitlist | Supabase via `/api/waitlist` |
+| Pricing | `$29` one-time Decision Pass, 90 days, quota-limited paid full reports |
+| Full app | Architecture rewritten; implementation not started |
 
-## Open before production marketing
+## Implementation
 
-- Git remote + Vercel link
-- Waitlist provider integration
-- Custom domain DNS
+**Start here:** [`docs/implementation/START_HERE.md`](implementation/START_HERE.md)
 
-## Key decisions (summary)
+| Doc | Path |
+|-----|------|
+| Agent guide | `docs/implementation/START_HERE.md` |
+| Product | `docs/implementation/PRD.md` |
+| Architecture | `docs/implementation/ARCHITECTURE.md` |
+| Conventions | `docs/implementation/CONVENTIONS.md` |
+| Technical design | `docs/implementation/TECHNICAL_DESIGN.md` |
+| Schema | `docs/implementation/schema/supabase-schema-migration.sql` |
+| Trigger blueprint | `docs/implementation/TRIGGER_TASKS.ts` |
+| Test strategy | `docs/implementation/TESTING_FRAMEWORK.md` |
+| Execution plan | `docs/implementation/plans/2026-06-06-whats-my-offer-plan.md` |
 
-- Repo grows from marketing site into full app (single codebase)
-- No scroll-snap layouts; minimal navbar
-- Map uses manual projection, not `Marker`
-- Adjusted Value formula is canonical across all surfaces
+## Key Decisions
+
+- Repo grows from marketing site into full app.
+- Server-mediated mutations are required for product data.
+- Normal user CRUD uses user-scoped Supabase clients under RLS.
+- Service role is reserved for privileged workflows.
+- Offer letters and raw extracted text are not persisted by our app.
+- Full reports are user-initiated paid snapshots with stale-report warnings after edits.
