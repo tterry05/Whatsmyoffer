@@ -166,7 +166,8 @@ Required behaviors:
 - Completed full reports consume quota.
 - Teasers do not consume quota.
 - Failed full reports do not consume quota.
-- Top-ups add report runs without requiring a new pass.
+- Top-ups ($9 for 3 runs) add `report_limit` without requiring a new pass.
+- Quota consumption is idempotent (`quota_consumed_at` set once per report run).
 
 ```typescript
 import { describe, expect, it } from "vitest";
@@ -258,7 +259,9 @@ Automated tests should mock Trigger.dev SDK and external providers.
 Required task behaviors:
 
 - `parse-offer-ephemeral` returns structured fields and never stores raw input.
-- `run-full-enrichment` fails if any required provider category fails.
+- `run-full-enrichment` hard-fails only on hard-fail categories (`tax`, `cost_of_living`, etc.).
+- `run-full-enrichment` continues with degraded payloads for `news_macro`, `quality_of_life`, `healthcare_access`, and empty `company_health` sentiment (startup/small employer).
+- `company_health` hard-fails only when Apify/WARN/EDGAR infrastructure errors leave no fallback data.
 - `generate-full-report` does not consume quota until snapshot persistence succeeds.
 - Negotiation generation preserves competitor anonymity constraints.
 - Scheduled cache refresh stores source/provider metadata.

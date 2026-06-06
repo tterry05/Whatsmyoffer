@@ -1,12 +1,25 @@
 # What's My Offer (WMO) — Architectural & Implementation Audit
 **Date:** 2026-06-06  
 **Auditor:** Independent Senior Architect  
-**Status:** Review Complete
+**Status:** Review Complete — **remediated 2026-06-06** in `docs/implementation/`
 
 ---
 
-## Verdict
+## Verdict (original)
 **NOT READY** — The database schema's RLS policies block necessary user mutations (like inserting checkout sessions or report runs) under the mandated user-scoped client, the Trigger.dev blueprint contains invalid Vercel AI SDK syntax and outdated package imports, and the company sentiment scraping architecture lacks a fallback mechanism for private or small firms, which will cause hard-fails on paid reports.
+
+## Remediation summary
+
+| Finding | Fix location |
+|---------|----------------|
+| RLS INSERT on checkouts/report runs | `schema/supabase-schema-migration.sql` |
+| AI SDK `generateObject` | `TRIGGER_TASKS.ts` |
+| Company sentiment hard-fail | `ENRICHMENT_DATA.md` §11, `TRIGGER_TASKS.ts` tier logic |
+| Users UPDATE/DELETE | Schema: select-only for authenticated |
+| Apify ID resolution | `company_entities` table + ENRICHMENT_DATA §11 |
+| Migration task | Plan Task 5 Step 0 |
+| Tax cache TTL | ENRICHMENT_DATA §11 → 365 days |
+| Top-up pricing | PRD, ARCHITECTURE → $9 / 3 runs |
 
 ---
 

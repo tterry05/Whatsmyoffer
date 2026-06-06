@@ -9,3 +9,5 @@ All technical design and execution artifacts for building the full What's My Off
 **Enrichment (data sources & runtime):** [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md)
 
 **Agent skills:** [`SKILLS.md`](SKILLS.md)
+
+**Environment variables:** [`ENV_VARS.md`](ENV_VARS.md)

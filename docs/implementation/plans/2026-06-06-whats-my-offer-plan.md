@@ -15,7 +15,10 @@
 - Create `lib/supabase/server.ts` - user-scoped Supabase server client.
 - Create `lib/supabase/admin.ts` - service-role client for privileged workflows only.
 - Create `lib/offers/field-values.ts` - offer field metadata normalization and validation.
+- Create `lib/offers/field-schema.ts` - Zod schema for `offers.field_values` JSONB.
 - Create `lib/billing/entitlements.ts` - Decision Pass and quota rules.
+- Create `lib/billing/consume-quota.ts` - atomic idempotent quota consumption.
+- Create `middleware.ts` - Supabase SSR auth guard for `app/(app)/` routes.
 - Create `lib/reports/report-state.ts` - input version and stale report rules.
 - Create `lib/math/adjusted-value.ts` - deterministic adjusted value engine.
 - Create `lib/ai/provider.ts` - AI provider abstraction and model routing.
@@ -82,7 +85,9 @@ git commit -m "test: initialize vitest harness"
 
 **Files:**
 - Create: `lib/offers/field-values.ts`
+- Create: `lib/offers/field-schema.ts`
 - Test: `tests/unit/offers/field-values.test.ts`
+- Test: `tests/unit/offers/field-schema.test.ts`
 
 - [ ] **Step 1: Write failing tests**
 
@@ -137,7 +142,7 @@ Expected: FAIL because module does not exist.
 
 - [ ] **Step 3: Implement minimal module**
 
-Define `OfferFieldState`, `OfferFieldSource`, `OfferFieldValue`, `normalizeOfferField`, and `confirmOfferField`.
+Define `OfferFieldState`, `OfferFieldSource`, `OfferFieldValue`, `normalizeOfferField`, and `confirmOfferField`. Export `OfferFieldValuesSchema` (Zod) from `field-schema.ts` for `offers.field_values` validation.
 
 - [ ] **Step 4: Verify green**
 
@@ -201,7 +206,7 @@ Expected: FAIL because module does not exist.
 
 - [ ] **Step 3: Implement minimal entitlement helpers**
 
-Implement `isDecisionPassActive`, `canStartFullReport`, and `consumeReportRun`.
+Implement `isDecisionPassActive`, `canStartFullReport`, and `consumeReportRun`. Document that concurrent generation must `SELECT ... FOR UPDATE` on `decision_passes` before validating quota.
 
 - [ ] **Step 4: Verify green**
 
@@ -258,7 +263,13 @@ git commit -m "feat: add adjusted value math engine"
 **Files:**
 - Create: `lib/supabase/server.ts`
 - Create: `lib/supabase/admin.ts`
+- Apply: `docs/implementation/schema/supabase-schema-migration.sql` via Supabase CLI or SQL editor
 - Test: `tests/unit/supabase/client-boundaries.test.ts`
+- Test: `tests/integration/supabase/schema-rls.test.ts`
+
+- [ ] **Step 0: Apply schema migration**
+
+Run `docs/implementation/schema/supabase-schema-migration.sql` against the linked Supabase project (or `supabase db reset` locally). Verify INSERT policies on `report_runs` and `stripe_checkout_sessions`, and backend-only tables `company_entities` / `processed_stripe_events`.
 
 - [ ] **Step 1: Write failing boundary tests**
 
@@ -292,6 +303,8 @@ git commit -m "feat: define supabase server client boundaries"
 ## Task 6: Server-Mediated Workspace Actions
 
 **Files:**
+- Create: `middleware.ts`
+- Create: `app/(app)/login/page.tsx`
 - Create: `app/(app)/workspace/actions.ts`
 - Test: `tests/integration/workspace/actions.test.ts`
 
@@ -401,12 +414,14 @@ git commit -m "feat: add ephemeral offer parsing"
 
 **Files:**
 - Create: `app/api/reports/generate/route.ts`
+- Create: `app/(app)/workspace/actions.ts` (teaser Server Action)
 - Create: `lib/reports/report-state.ts`
+- Create: `lib/billing/consume-quota.ts`
 - Test: `tests/integration/reports/report-runs.test.ts`
 
 - [ ] **Step 1: Write failing tests**
 
-Cover active pass validation, quota check, run creation, no quota on failure, quota on success, and stale banner state after input edit.
+Cover teaser run (no Trigger, no quota), active pass validation, quota check, run creation, idempotent quota consumption, no quota on failure, quota on success, and stale banner state after input edit.
 
 - [ ] **Step 2: Verify red**
 

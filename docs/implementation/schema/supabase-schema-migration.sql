@@ -74,7 +74,6 @@ create table if not exists public.offers (
   constraint offers_offer_order_check check (offer_order between 0 and 5),
   constraint offers_state_check check (state is null or char_length(state) = 2),
   constraint offers_salary_nonnegative_check check (base_salary is null or base_salary >= 0),
-  constraint offers_adjusted_value_nonnegative_check check (adjusted_value is null or adjusted_value >= 0),
   constraint offers_workspace_order_unique unique (workspace_id, offer_order)
 );
 
@@ -152,6 +151,7 @@ create table if not exists public.report_runs (
   run_kind text not null default 'full_report',
   input_version integer not null,
   consumed_quota boolean not null default false,
+  quota_consumed_at timestamptz,
   started_at timestamptz,
   completed_at timestamptz,
   failed_at timestamptz,
@@ -164,7 +164,36 @@ create table if not exists public.report_runs (
   updated_at timestamptz not null default now(),
   constraint report_runs_status_check check (status in ('queued', 'running', 'completed', 'failed', 'cancelled')),
   constraint report_runs_kind_check check (run_kind in ('teaser', 'full_report', 'negotiation', 'ai_export')),
-  constraint report_runs_quota_check check ((run_kind = 'full_report') or consumed_quota = false)
+  constraint report_runs_quota_check check ((run_kind = 'full_report') or consumed_quota = false),
+  constraint report_runs_quota_consumed_at_check check (
+    (consumed_quota = false and quota_consumed_at is null)
+    or (consumed_quota = true and quota_consumed_at is not null)
+  )
+);
+
+comment on column public.report_runs.quota_consumed_at is
+  'Set once when quota is consumed. Idempotent retries must no-op when already set.';
+
+-- Backend-only: Apify/Glassdoor/Blind URL resolution (service role only).
+create table if not exists public.company_entities (
+  slug text primary key,
+  display_name text not null,
+  glassdoor_employer_id text,
+  blind_company_id text,
+  levels_company_slug text,
+  resolution_source text,
+  resolved_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+comment on table public.company_entities is
+  'Maps normalized company slugs to scraper-specific IDs. Populated by refresh-company-scrapes and on-demand resolution.';
+
+-- Backend-only: Stripe webhook idempotency (service role only).
+create table if not exists public.processed_stripe_events (
+  stripe_event_id text primary key,
+  event_type text not null,
+  processed_at timestamptz not null default now()
 );
 
 -- Backend-only reference data. No authenticated/anon RLS policies — service role only
@@ -232,7 +261,8 @@ set search_path = ''
 as $$
 begin
   insert into public.users (id, email)
-  values (new.id, new.email);
+  values (new.id, new.email)
+  on conflict (id) do nothing;
   return new;
 end;
 $$;
@@ -289,6 +319,37 @@ create trigger set_report_runs_updated_at before update on public.report_runs
   for each row execute procedure public.set_current_timestamp_updated_at();
 create trigger set_enrichment_cache_updated_at before update on public.enrichment_cache
   for each row execute procedure public.set_current_timestamp_updated_at();
+create trigger set_company_entities_updated_at before update on public.company_entities
+  for each row execute procedure public.set_current_timestamp_updated_at();
+
+create or replace function private.enforce_workspace_offer_limit()
+returns trigger
+language plpgsql
+security definer
+set search_path = ''
+as $$
+declare
+  offer_count integer;
+begin
+  select count(*) into offer_count
+  from public.offers
+  where workspace_id = new.workspace_id;
+
+  if offer_count >= 6 then
+    raise exception 'workspace offer limit exceeded (max 6)';
+  end if;
+
+  return new;
+end;
+$$;
+
+revoke all on function private.enforce_workspace_offer_limit() from public;
+grant execute on function private.enforce_workspace_offer_limit() to postgres;
+
+drop trigger if exists enforce_workspace_offer_limit on public.offers;
+create trigger enforce_workspace_offer_limit
+  before insert on public.offers
+  for each row execute procedure private.enforce_workspace_offer_limit();
 
 --------------------------------------------------------------------------------
 -- Indexes
@@ -323,16 +384,14 @@ alter table public.decision_passes enable row level security;
 alter table public.decision_pass_topups enable row level security;
 alter table public.report_runs enable row level security;
 alter table public.enrichment_cache enable row level security;
+alter table public.company_entities enable row level security;
+alter table public.processed_stripe_events enable row level security;
 alter table public.audit_events enable row level security;
 alter table public.waitlist_signups enable row level security;
 
 create policy "Users can select their own profile" on public.users
   for select using ((select auth.uid()) = id);
-create policy "Users can update their own profile" on public.users
-  for update using ((select auth.uid()) = id)
-  with check ((select auth.uid()) = id);
-create policy "Users can delete their own profile" on public.users
-  for delete using ((select auth.uid()) = id);
+-- users: no direct update/delete — hard delete via service-role API only
 
 create policy "Users can select their workspaces" on public.workspaces
   for select using ((select auth.uid()) = user_id);
@@ -370,13 +429,24 @@ create policy "Users can delete their offers" on public.offers
 
 create policy "Users can select their checkout sessions" on public.stripe_checkout_sessions
   for select using ((select auth.uid()) = user_id);
+create policy "Users can insert their checkout sessions" on public.stripe_checkout_sessions
+  for insert with check ((select auth.uid()) = user_id);
+create policy "Users can select their report runs" on public.report_runs
+  for select using ((select auth.uid()) = user_id);
+create policy "Users can insert their report runs" on public.report_runs
+  for insert with check (
+    (select auth.uid()) = user_id
+    and exists (
+      select 1 from public.workspaces
+      where workspaces.id = report_runs.workspace_id
+      and workspaces.user_id = (select auth.uid())
+    )
+  );
 create policy "Users can select their decision passes" on public.decision_passes
   for select using ((select auth.uid()) = user_id);
 create policy "Users can select their decision pass topups" on public.decision_pass_topups
   for select using ((select auth.uid()) = user_id);
-create policy "Users can select their report runs" on public.report_runs
-  for select using ((select auth.uid()) = user_id);
--- enrichment_cache: no user-facing policies (service role bypasses RLS for Trigger.dev)
+-- enrichment_cache, company_entities, processed_stripe_events: no user policies (service role only)
 create policy "Users can select their audit events" on public.audit_events
   for select using ((select auth.uid()) = user_id);
 
@@ -386,13 +456,13 @@ create policy "Users can select their audit events" on public.audit_events
 -- Grants
 --------------------------------------------------------------------------------
 
-grant select, update, delete on public.users to authenticated;
+grant select on public.users to authenticated;
 grant select, insert, update, delete on public.workspaces to authenticated;
 grant select, insert, update, delete on public.offers to authenticated;
-grant select on public.stripe_checkout_sessions to authenticated;
+grant select, insert on public.stripe_checkout_sessions to authenticated;
 grant select on public.decision_passes to authenticated;
 grant select on public.decision_pass_topups to authenticated;
-grant select on public.report_runs to authenticated;
+grant select, insert on public.report_runs to authenticated;
 -- enrichment_cache: intentionally no grants to authenticated/anon
 grant select on public.audit_events to authenticated;
 

@@ -89,7 +89,7 @@ Decision Pass rules:
 - Grants 90 days of access.
 - Includes a fixed quota of paid full-report generations per user pass.
 - Default quota: 5 paid full-report generations per pass.
-- Extra reruns can be purchased as a top-up without necessarily extending the pass duration.
+- Extra reruns can be purchased as a top-up without extending the pass duration: **$9 for 3 additional full report generations**.
 - When the pass expires, the product prompts the user to export or delete their data.
 
 The paywall appears after offer input and teaser ranking, before full insights, full live enrichment, negotiation mode, AI export, and paid full report generation.
@@ -104,6 +104,7 @@ Full report generation requirements:
 - Full live enrichment runs after payment and generation confirmation.
 - A failed generation does not consume quota.
 - A completed paid full report consumes one generation from the active pass.
+- AI export and negotiation drafts do not consume full-report quota.
 - The report is persisted as a snapshot with its input version, enrichment version, model metadata, and output.
 - If the user edits inputs after a report, the last report remains visible with a clear "inputs changed since this report" banner and a rerun CTA.
 
@@ -303,6 +304,6 @@ Security commitments:
 
 - Enrichment providers **locked** — see [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) §11 (Apify for Glassdoor/Blind/Levels; backend-only `enrichment_cache`).
 - Final Gemini model routing after cost and quality tests.
-- Exact paid report quota reset/top-up mechanics.
+- UX copy for stale report warnings and top-up purchase confirmation.
 - UX copy for stale report warnings.
 - Privacy copy for provider-side AI processing.

@@ -47,6 +47,8 @@ Never expose service role keys to browser code. Never use `NEXT_PUBLIC_` for sec
 
 ## Offer Field Metadata
 
+`lib/offers/field-schema.ts` exports the Zod schema for `offers.field_values` JSONB. Validate on every write at the application boundary (Task 2).
+
 Offer values must distinguish missing, unknown, and zero.
 
 Field state:
@@ -86,7 +88,8 @@ Provider-side temporary processing and standard provider retention are acceptabl
 - Default quota is 5 completed full reports per pass.
 - Free teaser reports do not count.
 - Failed full-report attempts do not count.
-- Extra reruns are top-ups.
+- Extra reruns are top-ups: **$9 for 3 additional full report generations**.
+- AI export (`run_kind = 'ai_export'`) and negotiation drafts do **not** consume full-report quota.
 - Access should be derived from entitlement records, not a single user boolean.
 
 ## Report Snapshots
@@ -104,7 +107,7 @@ Full reports are user-initiated snapshots.
 - Teaser uses cheap cached/basic enrichment via server-side service-role reads.
 - Paid full report uses live enrichment orchestrated by Trigger.dev.
 - Company sentiment (Glassdoor, Blind, Levels.fyi) comes from **Apify scrapers** on a schedule and on cache miss — not Gemini web fetch.
-- Provider failures should not consume report quota.
+- Hard-fail category failures abort the report without consuming quota; degraded categories continue (ENRICHMENT_DATA.md §11).
 - Capture provider name, version, fetched timestamp, and confidence/quality metadata where available.
 - Keep provider integrations behind narrow interfaces so sources can change without rewriting report logic.
 - Locked provider registry: [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) §11.

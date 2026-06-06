@@ -18,7 +18,7 @@ The paid product is a `$29` one-time Decision Pass:
 - 5 completed paid full-report generations per pass.
 - Failed generations do not consume quota.
 - Free teaser reports do not consume quota.
-- Extra reruns can be sold as top-ups.
+- Extra reruns can be sold as top-ups: **$9 for 3 additional full report generations**.
 - Pass expiry prompts the user to export or delete data.
 
 The report is not automatically regenerated on every edit. A completed report remains visible after input edits with a clear stale-input banner and rerun CTA.

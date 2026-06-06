@@ -97,7 +97,20 @@ Decision Pass properties:
 - 5 completed paid full-report generations per pass by default.
 - Free teaser reports do not count.
 - Failed full-report generations do not count.
-- Extra reruns can be sold as top-ups.
+- Extra reruns can be sold as top-ups: **$9 for 3 additional full report generations**.
+
+### Quota idempotency
+
+Quota must not double-increment on Trigger.dev retries or duplicate persist steps.
+
+1. `report_runs.quota_consumed_at` is set in the same transaction as `consumed_quota = true`.
+2. `lib/billing/consume-quota.ts` updates only rows where `consumed_quota = false`.
+3. `decision_passes` row is locked with `FOR UPDATE` before incrementing `report_runs_used`.
+4. Increment runs only when the report run update returns a row.
+
+### Stripe webhook idempotency
+
+Insert into `processed_stripe_events` before applying entitlement side effects. Skip processing when `stripe_event_id` already exists.
 
 ### Stripe Flow
 
@@ -121,6 +134,18 @@ sequenceDiagram
 Access is derived from active entitlement records. Do not rely on a single mutable `has_pass` boolean.
 
 ## 6. Report Generation
+
+### Teaser (free)
+
+Teaser generation is a **Server Action** — not a Trigger.dev task.
+
+1. Validate workspace ownership (user-scoped Supabase client).
+2. Read `enrichment_cache` via service role; compute derived metrics only.
+3. Run deterministic adjusted-value math.
+4. Insert `report_runs` with `run_kind = 'teaser'`, `status = 'completed'`, `decision_pass_id = NULL`, `consumed_quota = false`.
+5. Return derived rankings to the client — never raw cache rows.
+
+### Paid full report
 
 Full reports are explicit, paid, user-initiated snapshots.
 
@@ -202,6 +227,8 @@ Core table groups:
 - `stripe_checkout_sessions`
 - `report_runs`
 - `enrichment_cache` (backend-only; no user RLS access — service role via Trigger.dev)
+- `company_entities` (backend-only scraper ID resolution)
+- `processed_stripe_events` (backend-only webhook idempotency)
 - `audit_events`
 - `waitlist_signups`
 
@@ -241,6 +268,14 @@ Initial model routing:
 Implementation must verify current model IDs before coding. Store model/provider metadata in report snapshots.
 
 Use structured output schemas rather than manual JSON parsing.
+
+Parsing uses `generateObject` from the AI SDK with Zod schemas — not `generateText` with `output` options.
+
+Model IDs are centralized in `lib/ai/provider.ts` (e.g. `MODEL_PARSE_LITE`, `MODEL_NARRATIVE`).
+
+## 10.1 Auth middleware
+
+See [`ARCHITECTURE.md`](ARCHITECTURE.md) — `middleware.ts` protects `/dashboard`, `/workspace`, and `/report` with Supabase SSR cookie validation.
 
 ## 11. Trigger.dev Tasks
 

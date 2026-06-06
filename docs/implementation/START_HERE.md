@@ -20,6 +20,7 @@ This folder is the single source of truth for implementation. Read this file fir
 | [`TESTING_FRAMEWORK.md`](TESTING_FRAMEWORK.md) | Vitest, MSW, TDD gates (unit + integration only; no E2E in MVP) |
 | [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) | **Enrichment sources, cache vs live APIs, tiers, costs** |
 | [`SKILLS.md`](SKILLS.md) | **All agent skills** mapped to implementation work |
+| [`ENV_VARS.md`](ENV_VARS.md) | Required environment variables and scopes |
 | [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts) | Trigger.dev task blueprint (aligned to 6 trigger skills) |
 | [`trigger.config.blueprint.ts`](trigger.config.blueprint.ts) | Trigger.dev project config blueprint |
 | [`schema/supabase-schema-migration.sql`](schema/supabase-schema-migration.sql) | Hybrid Postgres schema + RLS |
@@ -32,7 +33,7 @@ Repo-wide agent rules (marketing site, demo math, commands): [`../../AGENTS.md`]
 
 ## Locked decisions (do not change without user approval)
 
-- **Monetization:** `$29` one-time Decision Pass, 90 days, 5 paid full-report generations; top-ups for extra reruns.
+- **Monetization:** `$29` one-time Decision Pass, 90 days, 5 paid full-report generations; **$9 top-up for 3 extra runs**.
 - **Paywall:** Teaser uses cheap cached enrichment; full live enrichment only after payment + user-initiated generation.
 - **Enrichment cache:** `enrichment_cache` is backend-only (service role). Users never read it directly.
 - **Company sentiment:** Apify scrapers (Glassdoor, Blind, Levels.fyi) — not Gemini web fetch. See `ENRICHMENT_DATA.md` §11.

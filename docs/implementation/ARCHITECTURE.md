@@ -29,10 +29,12 @@ app/
     privacy/page.tsx
     terms/page.tsx
   (app)/
+    login/page.tsx
     dashboard/page.tsx
     workspace/[id]/page.tsx
     workspace/[id]/actions.ts
     report/[id]/page.tsx
+  middleware.ts
   api/
     waitlist/route.ts
     stripe/checkout/route.ts
@@ -43,6 +45,20 @@ app/
 ```
 
 Public marketing pages remain mostly Server Components. Workspace pages use Server Components for initial data and client islands only for forms, sliders, maps, and other browser-only interactions.
+
+## Auth middleware
+
+`middleware.ts` at the repo root protects authenticated product routes using `@supabase/ssr`.
+
+| Setting | Value |
+|---------|-------|
+| **Matcher** | `/dashboard/:path*`, `/workspace/:path*`, `/report/:path*` |
+| **Session** | `createServerClient` with cookie get/set on request/response |
+| **Validation** | `supabase.auth.getUser()` — reject stale JWTs |
+| **Unauthenticated** | Redirect to `/login?next={pathname}` |
+| **Authenticated on `/login`** | Redirect to `/dashboard` |
+
+Marketing routes (`/`, `/privacy`, `/terms`) and API routes remain outside the matcher. API routes validate auth per-handler (Server Actions inherit session from cookies).
 
 ## Frozen marketing surface
 
@@ -94,8 +110,9 @@ Key domain groups:
 - `offers` stores core offer identity and normalized report fields.
 - `offer_field_values` or versioned JSONB stores field state, value, source, confidence, and review state.
 - `decision_passes` records paid access windows.
-- `report_runs` records user-initiated paid full report attempts and completed snapshots.
-- `enrichment_sources` and enrichment payloads track provider/version metadata.
+- `report_runs` records teaser and paid full report attempts and completed snapshots.
+- `enrichment_cache` and `company_entities` store backend-only provider payloads and scraper ID resolution.
+- `processed_stripe_events` deduplicates webhook handling.
 - `audit_events` stores minimal security/product events without offer payloads.
 
 ## Monetization and Entitlements
@@ -106,7 +123,7 @@ The product uses a one-time `$29` Decision Pass.
 - Default paid full-report generations: 5 per user pass.
 - Teaser report does not consume quota.
 - Failed full report generation does not consume quota.
-- Extra reruns are sold as top-ups.
+- Extra reruns are sold as top-ups: **$9 for 3 additional full report generations** (pass duration unchanged).
 
 Stripe Checkout creates a local pending entitlement/checkout record before redirect. Signed webhooks reconcile the ledger and activate access. Access should be derived from active entitlements rather than a single mutable boolean on `users`.
 
@@ -171,7 +188,7 @@ Provider classes should isolate each enrichment source:
 - Healthcare access.
 - Schools/family signals.
 
-Provider failures should mark the report run failed or retryable without consuming user quota.
+Hard-fail enrichment categories abort the report run without consuming quota. Degraded categories continue with unknown fields (see `ENRICHMENT_DATA.md` §11).
 
 ## Trigger.dev Responsibilities
 

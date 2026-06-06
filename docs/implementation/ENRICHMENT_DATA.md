@@ -42,7 +42,7 @@ AI narrative (paid reports only; must not invent missing fields)
 | **Teaser** | Before Decision Pass; free stack-rank preview | **Cheap cached / basic** — Server Action reads cache via **service role**, returns derived metrics only; no Tier 3 live APIs | Does not consume paid report quota |
 | **Full report** | After payment + user clicks generate | **Full live enrichment** — all 10 categories fetched at report time (with cache as accelerator where allowed) | Consumes quota only on successful snapshot |
 
-Failed full enrichment **does not** consume quota. Partial provider failures fail the report run (retryable).
+Failed full enrichment **does not** consume quota. **Hard-fail** categories abort the run; **degraded** categories continue with `unknown` fields in the snapshot (see §11).
 
 ---
 
@@ -83,6 +83,7 @@ flowchart TB
     end
 
     subgraph Tier3["Tier 3 — On-demand at report time"]
+        GEO["Google Geocoding\n(address → lat/lng)"]
         MAPS["Google Distance Matrix\n(home ↔ office)"]
         WALK["Walk Score"]
         TAXAPI["Tax calculator API\n(per salary + filing status)"]
@@ -94,13 +95,15 @@ flowchart TB
     end
 
     subgraph Runtime["Trigger.dev"]
-        CRON["refresh-enrichment-cache\n(monthly cron)"]
+        CRON1["refresh-enrichment-cache\n(monthly — Tier 1)"]
+        CRON2["refresh-company-scrapes\n(weekly — Tier 2)"]
         FANOUT["run-full-enrichment\n(per paid report)"]
     end
 
-    Tier1 --> CRON
-    Tier2 --> CRON
-    CRON --> CACHE
+    Tier1 --> CRON1
+    CRON1 --> CACHE
+    Tier2 --> CRON2
+    CRON2 --> CACHE
 
     CACHE --> FANOUT
     Tier3 --> FANOUT
@@ -264,7 +267,8 @@ User requests teaser (free) via Server Action
   3. Server: deterministic adjusted value math
   4. Response: derived rankings + adjustment rows only — no enrichment_cache leakage
   5. Missing cache → category omitted or unknown; no Tier 3 APIs
-  6. Persist report_runs (teaser); no quota consumption
+  6. INSERT report_runs (run_kind='teaser', status='completed', decision_pass_id=NULL, consumed_quota=false)
+     via user-scoped client + RLS — **no Trigger.dev**, no live enrichment fan-out
 ```
 
 ### 5.3 Paid full report
@@ -279,13 +283,13 @@ User confirms paid generation
          b. Read enrichment_cache if fresh enough
          c. Else call Tier 3 live provider(s) for that category
          d. Return normalized payload + metadata
-  4. If ANY required category fails → fail run, quota unchanged
+  4. Hard-fail categories (§11) abort run; degraded categories continue with unknown payloads
   5. Deterministic math service consumes enrichment outputs
   6. Gemini narrative generation uses structured enrichment + math (no hallucinated fields)
   7. Persist enrichment_snapshot + report snapshot; then increment quota
 ```
 
-**Required vs optional categories:** v1 treats all ten as **required** for paid reports unless the spec is amended. Implementation should encode required set in `lib/enrichment/providers.ts`.
+**Category tiers:** Encode hard-fail, degraded, and conditional-skip sets in `lib/enrichment/providers.ts` (mirrors `TRIGGER_TASKS.ts` exports). Paid reports always attempt all ten; failures are handled per tier, not all-or-nothing.
 
 ---
 
@@ -451,7 +455,8 @@ Decisions finalized 2026-06-06. Implement exactly this unless the user reopens a
 | `cost_of_living` | **BLS CPI** + **Zillow ZORI** CSV | 1 | No Numbeo at launch. Redfin optional later. |
 | `salary_benchmark` | **BLS OEWS** + **CareerOneStop** + Apify **Levels.fyi** | 1 + 2 | Levels for verified tech TC; BLS for baseline percentiles. |
 | `benefits_benchmark` | **KFF** + **BLS Employee Benefits Survey** | 1 | MEPS-IC phase 2 if needed. |
-| `company_health` | Apify **Glassdoor** + **Blind** + **Layoffs.fyi** + **WARNTracker** + **SEC EDGAR** (public cos) | 2 + 1 | **Sentiment required** — at least Glassdoor or Blind summary must exist or report fails category. |
+| `company_health` | Apify **Glassdoor** + **Blind** + **Layoffs.fyi** + **WARNTracker** + **SEC EDGAR** (public cos) | 2 + 1 | **Degraded** when Glassdoor/Blind empty (startups/small firms → `sentiment: unknown`). Hard-fail only on scrape/API outage with no WARN/EDGAR fallback. |
+| `commute` (inputs) | **Google Geocoding** + **Distance Matrix** | 3 | Geocode home/office when addresses provided; matrix for commute minutes. |
 | `news_macro` | **Finnhub** company news (free tier) | 3 | 24h cache; not Gemini search. |
 | `local_economy` | **BLS LAUS** + **Census ACS** | 1 | |
 | `quality_of_life` | **FBI crime** + **EPA AirNow** + **Walk Score** (if address) | 1 + 3 | Walk Score only when user supplied address. |
@@ -470,11 +475,10 @@ Decisions finalized 2026-06-06. Implement exactly this unless the user reopens a
 
 | Category | On provider failure |
 |----------|---------------------|
-| `tax`, `cost_of_living`, `salary_benchmark`, `benefits_benchmark`, `company_health`, `local_economy` | **Hard-fail** — `AbortTaskRunError`, quota unchanged |
+| `tax`, `cost_of_living`, `salary_benchmark`, `benefits_benchmark`, `local_economy` | **Hard-fail** — `AbortTaskRunError`, quota unchanged |
+| `company_health` | **Degraded** when Glassdoor/Blind return zero results (unknown employer sentiment). **Hard-fail** only when Apify/WARN/EDGAR infrastructure errors and no fallback data exists |
 | `news_macro`, `quality_of_life`, `healthcare_access` | **Degraded** — continue; mark fields `unknown` in snapshot |
 | `schools_family` | **Skip** unless family priority set; if set and NCES miss → degraded |
-
-`company_health` fails only if **both** Glassdoor and Blind scrapes fail **and** WARN/EDGAR also empty for that employer.
 
 ### Cache TTL defaults
 
@@ -483,19 +487,20 @@ Decisions finalized 2026-06-06. Implement exactly this unless the user reopens a
 | Annual government seeds | 365 days |
 | Monthly (CPI, ZORI, FBI) | 30 days |
 | Apify company scrapes | 7 days |
-| API Ninjas tax (per user key) | 24 hours |
+| API Ninjas tax (per salary/state/filing key) | 365 days |
 | Finnhub news | 24 hours |
 | Walk Score / Distance Matrix | 30 days |
 | SEC EDGAR filing | 24 hours |
 
 ### Company name resolution
 
-Implement `lib/enrichment/company-slug.ts`:
+Implement `lib/enrichment/company-slug.ts` + `company_entities` table (schema migration):
 
 1. Normalize employer string → lowercase slug (`Stripe, Inc.` → `stripe`).
-2. Lookup `company_aliases` map (seed file `lib/enrichment/company-aliases.json` for common variants: `Meta` → `meta`, `Facebook` → `meta`).
-3. Cache keys always use `{slug}`: `company_health:stripe:glassdoor:summary`.
-4. On unknown slug: attempt scrape with raw normalized name; add alias on success.
+2. Lookup `company_entities` for `glassdoor_employer_id`, `blind_company_id`, `levels_company_slug`.
+3. Fallback: `company_aliases.json` for common variants (`Meta` → `meta`, `Facebook` → `meta`).
+4. On unknown slug: Apify search actors resolve IDs; upsert `company_entities` on success.
+5. Cache keys always use `{slug}`: `company_health:stripe:glassdoor:summary`.
 
 ### Scraping credentials
 
@@ -513,7 +518,8 @@ See [`PRD.md`](PRD.md) §10 for Gemini model routing, quota UX copy, and privacy
 - [ ] `lib/enrichment/cache-keys.ts` — canonical key builder from offer/workspace inputs
 - [ ] `lib/enrichment/providers.ts` — one module per category implementing `EnrichmentProvider`
 - [ ] `lib/enrichment/scrapers/apify.ts` — Glassdoor, Blind, Levels, Layoffs actors
-- [ ] `lib/enrichment/company-slug.ts` + `company-aliases.json`
+- [ ] `lib/enrichment/company-slug.ts` + `company-aliases.json` + `company_entities` upserts
+- [ ] `lib/enrichment/providers.ts` — hard-fail / degraded / skip tier constants
 - [ ] `lib/enrichment/read-cache.ts` — service-role read-through with `expires_at` handling
 - [ ] `lib/supabase/admin.ts` — service role client (only path to `enrichment_cache`)
 - [ ] `trigger/refresh-enrichment-cache` — Tier 1 monthly
@@ -534,6 +540,7 @@ See [`PRD.md`](PRD.md) §10 for Gemini model routing, quota UX copy, and privacy
 | Tier 3 commute? | No | Yes, if addresses provided |
 | Stored where? | `report_runs` teaser row | `enrichment_snapshot` on report |
 | Quota? | No | Yes, on success only |
-| Trigger task | Lightweight server path or teaser kind | `generate-full-report` → `run-full-enrichment` |
+| Trigger task | **None** — Server Action only | `generate-full-report` → `run-full-enrichment` |
+| `decision_pass_id` | NULL | Required on full_report rows |
 
 This is the enrichment layer that turns What's My Offer from a calculator into a **decision intelligence** product.

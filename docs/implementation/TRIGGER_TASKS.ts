@@ -9,7 +9,7 @@ import {
   tags,
   task,
 } from "@trigger.dev/sdk";
-import { Output, generateText } from "ai";
+import { generateObject, generateText } from "ai";
 import { z } from "zod";
 
 /**
@@ -68,6 +68,40 @@ const EnrichmentCategorySchema = z.enum([
   "healthcare_access",
   "schools_family",
 ]);
+
+/**
+ * Enrichment failure tiers — copy to `lib/enrichment/providers.ts` (ENRICHMENT_DATA.md §11).
+ * Workers return success with `degraded: true` for degraded categories; only hard-fail categories throw.
+ */
+export const HARD_FAIL_CATEGORIES = [
+  "tax",
+  "cost_of_living",
+  "salary_benchmark",
+  "benefits_benchmark",
+  "local_economy",
+] as const;
+
+export const DEGRADED_CATEGORIES = [
+  "news_macro",
+  "quality_of_life",
+  "healthcare_access",
+] as const;
+
+/** company_health: empty Glassdoor/Blind = degraded unknown sentiment; hard-fail only on scrape/API outage with no WARN/EDGAR. */
+export const CONDITIONAL_CATEGORIES = ["schools_family"] as const;
+
+export type EnrichmentCategory = z.infer<typeof EnrichmentCategorySchema>;
+
+export function isHardFailCategory(category: EnrichmentCategory): boolean {
+  return (HARD_FAIL_CATEGORIES as readonly string[]).includes(category);
+}
+
+export function isDegradedCategory(category: EnrichmentCategory): boolean {
+  return (
+    (DEGRADED_CATEGORIES as readonly string[]).includes(category) ||
+    category === "company_health"
+  );
+}
 
 const EnrichmentPayloadSchema = z.object({
   workspaceId: z.string().uuid(),
@@ -129,6 +163,7 @@ export const aiGenerationQueue = queue({
 
 const ENRICHMENT_CATEGORIES = EnrichmentCategorySchema.options;
 
+/** Must only run inside an active Trigger.dev task — `tags.add` requires run context. */
 async function tagReportRun(userId: string, reportRunId: string) {
   await tags.add(`user_${userId}`);
   await tags.add(`report_${reportRunId}`);
@@ -154,9 +189,10 @@ export const parseOfferEphemeral = schemaTask({
   run: async (payload) => {
     await tags.add(`user_${payload.userId}`);
 
-    const result = await generateText({
+    /** Model IDs live in `lib/ai/provider.ts` — do not hardcode in production tasks. */
+    const { object: parsed, usage } = await generateObject({
       model: "google/gemini-3.1-flash-lite-preview",
-      output: Output.object({ schema: ParsedOfferSchema }),
+      schema: ParsedOfferSchema,
       prompt: [
         "Extract job offer fields from the provided content.",
         "Return unknown for fields that are not explicitly present.",
@@ -172,11 +208,11 @@ export const parseOfferEphemeral = schemaTask({
     return {
       userId: payload.userId,
       workspaceId: payload.workspaceId,
-      parsed: result.output,
+      parsed,
       providerMetadata: {
         provider: "google",
         model: "gemini-3.1-flash-lite-preview",
-        usage: result.usage,
+        usage,
       },
     };
   },
@@ -245,23 +281,47 @@ export const runFullEnrichment = schemaTask({
       }))
     );
 
-    const failed = runs.filter((run) => !run.ok);
-    if (failed.length > 0) {
-      throw new AbortTaskRunError(
-        `Full enrichment failed for ${failed.length} provider categories. Do not consume report quota.`
-      );
-    }
+    const results = ENRICHMENT_CATEGORIES.map((category, index) => {
+      const run = runs[index];
+      if (run.ok) {
+        return run.output;
+      }
+
+      if (isHardFailCategory(category)) {
+        throw new AbortTaskRunError(
+          `Hard-fail enrichment category ${category} failed. Do not consume report quota.`
+        );
+      }
+
+      if (isDegradedCategory(category)) {
+        return {
+          category,
+          provider: "degraded",
+          sourceVersion: "unavailable",
+          fetchedAt: new Date().toISOString(),
+          confidence: 0,
+          degraded: true,
+          payload: { status: "unknown" },
+        };
+      }
+
+      /** schools_family: skipped when family priority unset — worker returns skip marker */
+      return {
+        category,
+        provider: "skipped",
+        sourceVersion: "n/a",
+        fetchedAt: new Date().toISOString(),
+        confidence: 0,
+        skipped: true,
+        payload: {},
+      };
+    });
 
     metadata.set("step", "enrichment").set("progress", 100);
 
     return {
       reportRunId: payload.reportRunId,
-      results: runs.map((run) => {
-        if (!run.ok) {
-          throw new Error("Unreachable after failed-run guard");
-        }
-        return run.output;
-      }),
+      results,
     };
   },
 });
@@ -330,7 +390,13 @@ export const generateFullReport = schemaTask({
     metadata.set("step", "persist").set("progress", 90);
     /**
      * 7. Persist report snapshot + enrichment_snapshot.
-     * 8. Increment decision_passes.report_runs_used ONLY after persist succeeds.
+     * 8. consumeReportQuota(reportRunId, decisionPassId) — atomic, idempotent:
+     *    UPDATE report_runs SET consumed_quota=true, quota_consumed_at=now()
+     *      WHERE id=$1 AND consumed_quota=false RETURNING id;
+     *    UPDATE decision_passes SET report_runs_used = report_runs_used + 1
+     *      WHERE id=$2 AND report_runs_used < report_limit
+     *      AND EXISTS (SELECT 1 FROM report_runs WHERE id=$1 AND consumed_quota=true);
+     *    (wrap in transaction; FOR UPDATE on decision_passes row)
      * 9. On failure: mark failed; quota unchanged.
      */
 
