@@ -165,4 +165,4 @@ Rules:
 
 Architecture rewrite: **complete** (see [`archive/AGENT_HANDOFF.md`](archive/AGENT_HANDOFF.md) for historical context).
 
-Application implementation: **not started** — Task 1 is the entry point.
+Application implementation: **complete (Tasks 1–12)** — see `docs/STATUS.md` for verification gates.

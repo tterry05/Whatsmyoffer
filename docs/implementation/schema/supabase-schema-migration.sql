@@ -479,3 +479,25 @@ values
   ('col:Seattle:WA:2026', 'seed', 'cost_of_living', '2026-seed', 0.70, '{"city":"Seattle","state":"WA","colIndex":122,"housingIndex":154}'::jsonb),
   ('col:New York:NY:2026', 'seed', 'cost_of_living', '2026-seed', 0.70, '{"city":"New York","state":"NY","colIndex":185,"housingIndex":284}'::jsonb)
 on conflict (cache_key, provider, category, source_version) do nothing;
+
+--------------------------------------------------------------------------------
+-- RPC Functions
+--------------------------------------------------------------------------------
+
+create or replace function public.increment_report_limit(pass_id uuid, increment_by integer)
+returns void
+language plpgsql
+security definer
+set search_path = ''
+as $$
+begin
+  update public.decision_passes
+  set report_limit = report_limit + increment_by
+  where id = pass_id;
+end;
+$$;
+
+revoke all on function public.increment_report_limit(uuid, integer) from public;
+grant execute on function public.increment_report_limit(uuid, integer) to postgres;
+grant execute on function public.increment_report_limit(uuid, integer) to service_role;
+

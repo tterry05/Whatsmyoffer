@@ -4,11 +4,11 @@
 
 | Area | State |
 |------|-------|
-| Build / lint | Existing marketing app baseline; verify with `npm run build` before deploy |
+| Build / lint | Passing (`npm run build`, `npm run lint`, `npx vitest run`) |
 | Deploy | Vercel-ready once env vars and `NEXT_PUBLIC_SITE_URL` are configured |
 | Waitlist | Supabase via `/api/waitlist` |
 | Pricing | `$29` one-time Decision Pass, 90 days, quota-limited paid full reports |
-| Full app | Architecture rewritten; implementation not started |
+| Full app | Tasks 1–12 complete — authenticated workspace foundation, billing, parsing, reports, trigger wrappers, deletion |
 
 ## Implementation
 

@@ -1,6 +1,6 @@
 # What's My Offer Implementation Plan
 
-> **For agentic workers:** Read `docs/implementation/START_HERE.md` first. REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** Read `docs/implementation/START_HERE.md` first. REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build the authenticated What's My Offer workspace with server-mediated Supabase data access, Decision Pass entitlements, ephemeral offer parsing, paid report snapshots, live enrichment, and TDD verification.
 
@@ -42,7 +42,7 @@
 - Create: `tests/unit/setup.ts`
 - Create: `tests/helpers/test-users.ts`
 
-- [ ] **Step 1: Write failing smoke test for test setup**
+- [x] **Step 1: Write failing smoke test for test setup**
 
 Create `tests/unit/setup-smoke.test.ts`:
 
@@ -56,23 +56,23 @@ describe("test setup", () => {
 });
 ```
 
-- [ ] **Step 2: Run test and verify failure**
+- [x] **Step 2: Run test and verify failure**
 
 Run: `npx vitest run tests/unit/setup-smoke.test.ts`
 
 Expected before setup exists: FAIL because Vitest config/setup is missing.
 
-- [ ] **Step 3: Add test config and setup**
+- [x] **Step 3: Add test config and setup**
 
 Create `vitest.config.ts` and `tests/unit/setup.ts` using `docs/implementation/TESTING_FRAMEWORK.md` section 3.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/unit/setup-smoke.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add vitest.config.ts tests/unit/setup.ts tests/unit/setup-smoke.test.ts
@@ -89,7 +89,7 @@ git commit -m "test: initialize vitest harness"
 - Test: `tests/unit/offers/field-values.test.ts`
 - Test: `tests/unit/offers/field-schema.test.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```typescript
 import { describe, expect, it } from "vitest";
@@ -134,23 +134,23 @@ describe("offer field metadata", () => {
 });
 ```
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/unit/offers/field-values.test.ts`
 
 Expected: FAIL because module does not exist.
 
-- [ ] **Step 3: Implement minimal module**
+- [x] **Step 3: Implement minimal module**
 
 Define `OfferFieldState`, `OfferFieldSource`, `OfferFieldValue`, `normalizeOfferField`, and `confirmOfferField`. Export `OfferFieldValuesSchema` (Zod) from `field-schema.ts` for `offers.field_values` validation.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/unit/offers/field-values.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/offers/field-values.ts tests/unit/offers/field-values.test.ts
@@ -165,7 +165,7 @@ git commit -m "feat: add offer field metadata helpers"
 - Create: `lib/billing/entitlements.ts`
 - Test: `tests/unit/billing/entitlements.test.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 ```typescript
 import { describe, expect, it } from "vitest";
@@ -198,23 +198,23 @@ describe("Decision Pass entitlements", () => {
 });
 ```
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/unit/billing/entitlements.test.ts`
 
 Expected: FAIL because module does not exist.
 
-- [ ] **Step 3: Implement minimal entitlement helpers**
+- [x] **Step 3: Implement minimal entitlement helpers**
 
 Implement `isDecisionPassActive`, `canStartFullReport`, and `consumeReportRun`. Document that concurrent generation must `SELECT ... FOR UPDATE` on `decision_passes` before validating quota.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/unit/billing/entitlements.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/billing/entitlements.ts tests/unit/billing/entitlements.test.ts
@@ -229,27 +229,27 @@ git commit -m "feat: add decision pass entitlement rules"
 - Create: `lib/math/adjusted-value.ts`
 - Test: `tests/unit/math/adjusted-value.test.ts`
 
-- [ ] **Step 1: Write failing reconciliation tests**
+- [x] **Step 1: Write failing reconciliation tests**
 
 Cover gross package, COL, benefits, commute, and tax drag reconciliation as described in `docs/implementation/TESTING_FRAMEWORK.md`.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/unit/math/adjusted-value.test.ts`
 
 Expected: FAIL because module does not exist.
 
-- [ ] **Step 3: Implement pure math functions**
+- [x] **Step 3: Implement pure math functions**
 
 Implement pure functions only. Do not read from Supabase or external providers in this module.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/unit/math/adjusted-value.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/math/adjusted-value.ts tests/unit/math/adjusted-value.test.ts
@@ -267,31 +267,31 @@ git commit -m "feat: add adjusted value math engine"
 - Test: `tests/unit/supabase/client-boundaries.test.ts`
 - Test: `tests/integration/supabase/schema-rls.test.ts`
 
-- [ ] **Step 0: Apply schema migration**
+- [x] **Step 0: Apply schema migration**
 
 Run `docs/implementation/schema/supabase-schema-migration.sql` against the linked Supabase project (or `supabase db reset` locally). Verify INSERT policies on `report_runs` and `stripe_checkout_sessions`, and backend-only tables `company_entities` / `processed_stripe_events`.
 
-- [ ] **Step 1: Write failing boundary tests**
+- [x] **Step 1: Write failing boundary tests**
 
 Assert that normal server client creation does not read `SUPABASE_SERVICE_ROLE_KEY`, while admin client creation does.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/unit/supabase/client-boundaries.test.ts`
 
 Expected: FAIL because modules do not exist.
 
-- [ ] **Step 3: Implement clients**
+- [x] **Step 3: Implement clients**
 
 Use user-scoped server client for normal actions and a separate admin client for privileged workflows.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/unit/supabase/client-boundaries.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add lib/supabase/server.ts lib/supabase/admin.ts tests/unit/supabase/client-boundaries.test.ts
@@ -308,27 +308,27 @@ git commit -m "feat: define supabase server client boundaries"
 - Create: `app/(app)/workspace/actions.ts`
 - Test: `tests/integration/workspace/actions.test.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Cover workspace creation, offer creation, max 6 offers, and cross-user rejection.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/integration/workspace/actions.test.ts`
 
 Expected: FAIL because actions do not exist.
 
-- [ ] **Step 3: Implement actions**
+- [x] **Step 3: Implement actions**
 
 Use user-scoped Supabase client and validate input before writing.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/integration/workspace/actions.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add "app/(app)/workspace/actions.ts" tests/integration/workspace/actions.test.ts
@@ -345,27 +345,27 @@ git commit -m "feat: add server-mediated workspace actions"
 - Create: `lib/billing/stripe-ledger.ts`
 - Test: `tests/integration/billing/stripe-ledger.test.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Cover pending checkout creation, signed webhook reconciliation, duplicate webhook idempotency, and active pass creation.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/integration/billing/stripe-ledger.test.ts`
 
 Expected: FAIL because routes/ledger do not exist.
 
-- [ ] **Step 3: Implement ledger and routes**
+- [x] **Step 3: Implement ledger and routes**
 
 Use Checkout Sessions. Omit `payment_method_types`. Verify webhook signatures. Use service role only in webhook reconciliation.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/integration/billing/stripe-ledger.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/api/stripe/checkout/route.ts app/api/stripe/webhook/route.ts lib/billing/stripe-ledger.ts tests/integration/billing/stripe-ledger.test.ts
@@ -381,27 +381,27 @@ git commit -m "feat: add decision pass stripe ledger"
 - Create: `lib/ai/provider.ts`
 - Test: `tests/integration/ai/parse-offer.test.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Cover no raw source persistence, unknown fields staying unknown, and structured output validation.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/integration/ai/parse-offer.test.ts`
 
 Expected: FAIL because route/provider do not exist.
 
-- [ ] **Step 3: Implement AI provider abstraction and route**
+- [x] **Step 3: Implement AI provider abstraction and route**
 
 Use provider abstraction with Gemini model routing. Do not persist raw file/text in app storage.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/integration/ai/parse-offer.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/api/parse-offer/route.ts lib/ai/provider.ts tests/integration/ai/parse-offer.test.ts
@@ -419,27 +419,27 @@ git commit -m "feat: add ephemeral offer parsing"
 - Create: `lib/billing/consume-quota.ts`
 - Test: `tests/integration/reports/report-runs.test.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Cover teaser run (no Trigger, no quota), active pass validation, quota check, run creation, idempotent quota consumption, no quota on failure, quota on success, and stale banner state after input edit.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/integration/reports/report-runs.test.ts`
 
 Expected: FAIL because report modules do not exist.
 
-- [ ] **Step 3: Implement report lifecycle**
+- [x] **Step 3: Implement report lifecycle**
 
 Create report run records from API route and delegate durable work to Trigger.dev.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/integration/reports/report-runs.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/api/reports/generate/route.ts lib/reports/report-state.ts tests/integration/reports/report-runs.test.ts
@@ -455,27 +455,27 @@ git commit -m "feat: add paid report run lifecycle"
 - Create: `lib/enrichment/providers.ts`
 - Test: `tests/unit/trigger/offer-tasks.test.ts`
 
-- [ ] **Step 1: Write failing tests with mocked SDK/providers**
+- [x] **Step 1: Write failing tests with mocked SDK/providers**
 
 Cover enrichment failure, quota preservation, successful snapshot payload, and negotiation anonymity constraints.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/unit/trigger/offer-tasks.test.ts`
 
 Expected: FAIL because task wrappers do not exist.
 
-- [ ] **Step 3: Implement task wrappers**
+- [x] **Step 3: Implement task wrappers**
 
 Keep tasks thin and delegate core logic to testable services.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/unit/trigger/offer-tasks.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add trigger/offer-tasks.ts lib/enrichment/providers.ts tests/unit/trigger/offer-tasks.test.ts
@@ -491,27 +491,27 @@ git commit -m "feat: add trigger report task wrappers"
 - Create: `lib/account/delete-account.ts`
 - Test: `tests/integration/account/delete-account.test.ts`
 
-- [ ] **Step 1: Write failing tests**
+- [x] **Step 1: Write failing tests**
 
 Cover workspace data cascade, Auth user deletion call, and payload-free audit event.
 
-- [ ] **Step 2: Verify red**
+- [x] **Step 2: Verify red**
 
 Run: `npx vitest run tests/integration/account/delete-account.test.ts`
 
 Expected: FAIL because deletion route/service do not exist.
 
-- [ ] **Step 3: Implement deletion service**
+- [x] **Step 3: Implement deletion service**
 
 Use service role only after verifying the authenticated user is deleting their own account.
 
-- [ ] **Step 4: Verify green**
+- [x] **Step 4: Verify green**
 
 Run: `npx vitest run tests/integration/account/delete-account.test.ts`
 
 Expected: PASS.
 
-- [ ] **Step 5: Commit**
+- [x] **Step 5: Commit**
 
 ```bash
 git add app/api/account/delete/route.ts lib/account/delete-account.ts tests/integration/account/delete-account.test.ts
@@ -524,11 +524,11 @@ git commit -m "feat: add hard account deletion flow"
 
 **No Playwright or E2E tests in MVP.** Browser smoke testing is manual/optional post-ship.
 
-- [ ] **Step 1: Confirm test coverage map**
+- [x] **Step 1: Confirm test coverage map**
 
 Verify unit/integration tests exist for: adjusted value math, field metadata, entitlements/quota, RLS CRUD, service-role boundaries, Stripe webhooks, report lifecycle, Trigger task wrappers (mocked), hard delete.
 
-- [ ] **Step 2: Run full verification**
+- [x] **Step 2: Run full verification**
 
 ```bash
 npm run lint
@@ -540,11 +540,11 @@ node scripts/verify-demo-math.mjs
 
 Expected: all commands exit 0; demo math outputs `All 23 pins reconcile. ✅`.
 
-- [ ] **Step 3: Confirm marketing/demo untouched**
+- [x] **Step 3: Confirm marketing/demo untouched**
 
 `git diff` shows no changes under marketing routes, `components/` demo sections, `lib/data.ts`, `lib/map-data.ts`, or `UsOfferMap.tsx` unless the task explicitly required a bugfix — **marketing/demo is frozen forever** (see `CONVENTIONS.md`).
 
-- [ ] **Step 4: Commit** (only if user requests)
+- [x] **Step 4: Commit** (only if user requests)
 
 ---
 
