@@ -14,7 +14,7 @@ Agent-agnostic guide for any coding assistant working in this repository.
 | **Implementation** | `docs/implementation/START_HERE.md` — full app build guide and execution plan |
 | **Skills catalog** | `docs/implementation/SKILLS.md` — all agent skills for implementation |
 | **Stack** | Next.js 16 App Router, React 19, TypeScript, Tailwind 4, Vercel, Supabase, Stripe, Trigger.dev, Gemini |
-| **Domain** | `whatsmyoffer.app` (`NEXT_PUBLIC_SITE_URL`) |
+| **Domain** | `whatsmyoffer.com` (`NEXT_PUBLIC_SITE_URL`) |
 
 The authenticated product is built **alongside** the existing marketing site — not on top of it. **The landing page and interactive demo are frozen forever.** Do not modify marketing routes, demo personas, map pins, `lib/data.ts`, `lib/map-data.ts`, `UsOfferMap.tsx`, or demo copy unless the user explicitly requests a marketing change.
 
@@ -107,23 +107,6 @@ npm run build                    # required before deploy
 npm run lint
 npx vercel --prod
 ```
-
-## Key Engineering & Product Patterns
-
-### 1. Demo Data & Math Validation
-- **Mathematical Reconciliation**: We use a validation script (`scripts/verify-demo-math.mjs`) to assert that the sum of adjustments reconciles exactly to the adjusted total (`grossPackage + sum(adjustments) === adjustedValue`) across all 23 pins in both `lib/data.ts` and `lib/map-data.ts`.
-- **Pre-Commit Requirement**: If you change any compensation, tax, COL, or benefits figures, you **must** run `node scripts/verify-demo-math.mjs` and verify it outputs `All 23 pins reconcile. ✅` with exit code 0.
-
-### 2. Map Pin Overlap Prevention
-- **Base Projections**: All cities use precise longitude/latitude coordinates from `lib/city-coordinates.ts` to project correctly.
-- **Pixel-Space Offsets**: Rather than shifting coordinate degrees (which risks pushing pins off-land or breaking the Albers USA projection bounds), duplicate city locations use an `occurrenceIndex` tracked in `buildPinEntries` (see `components/UsOfferMap.tsx`). Subsequent pins in the same city are offset in SVG pixel space (`x += occurrenceIndex * 112`, `y += occurrenceIndex * 15`). This renders label bubbles side-by-side cleanly.
-
-### 3. Dynamic Priority Sliders
-- **Tailored Sliders**: Sliders are dynamic per-persona (e.g. Zoe K. gets "Prestige & Career Runway" and "Mentorship & Network", whereas Marcus T. gets "Family & School Quality" and "Healthcare & Benefits"). Interactive UI renders these directly from the `priorities` array in `lib/data.ts`.
-
-### 4. Recommendation & Next Steps Logic
-- **Value-Driven Best Fit**: The `kind: "best"` (recommended) pin is **not** necessarily the highest adjusted value. It is selected based on the persona's non-financial priorities (e.g. Marcus chooses Verona WI/Epic at $116.1k over Remote at $126.8k due to family priorities).
-- **Next Steps Field**: Every pin in `lib/data.ts` has a `nextStep` string containing actionable next steps (negotiate, hold, leverage, decline) that renders in a stylized card in the sidebar breakdown panel.
 
 ## Before finishing work
 
