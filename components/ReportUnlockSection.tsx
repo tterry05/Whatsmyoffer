@@ -1,5 +1,12 @@
 import Link from "next/link";
 import { ArrowRight, Check, Sparkles } from "lucide-react";
+import {
+  DECISION_PASS_DURATION_DAYS,
+  DECISION_PASS_PRICE_CENTS,
+  DECISION_PASS_REPORT_LIMIT,
+  DECISION_PASS_STANDARD_PRICE_CENTS,
+  formatUsdFromCents,
+} from "@/lib/billing/pricing";
 
 const included = [
   "Full adjusted-value breakdown for every offer",
@@ -9,10 +16,13 @@ const included = [
   "All AI export scenarios unlocked",
 ];
 
+const launchPrice = formatUsdFromCents(DECISION_PASS_PRICE_CENTS);
+const standardPrice = formatUsdFromCents(DECISION_PASS_STANDARD_PRICE_CENTS);
+
 const roiPoints = [
   { stat: "$34k", label: "avg. spread users uncover" },
-  { stat: "$10", label: "per month" },
-  { stat: "1 mo", label: "plenty of time to decide" },
+  { stat: launchPrice, label: "launch Decision Pass" },
+  { stat: `${DECISION_PASS_DURATION_DAYS}d`, label: "access window" },
 ];
 
 export function ReportUnlockSection() {
@@ -34,8 +44,8 @@ export function ReportUnlockSection() {
               </h2>
               <p className="mt-4 text-base leading-7 text-white/60">
                 The teaser shows you who wins. The full report shows you <em>why</em> — every signal,
-                every risk flag, and the negotiation brief to act on it. One month is enough time to
-                run your decision; cancel when you&apos;re done.
+                every risk flag, and the negotiation brief to act on it. Your Decision Pass includes{" "}
+                {DECISION_PASS_REPORT_LIMIT} full report runs over {DECISION_PASS_DURATION_DAYS} days.
               </p>
 
               <ul className="mt-6 space-y-2.5">
@@ -49,12 +59,14 @@ export function ReportUnlockSection() {
             </div>
 
             <div className="rounded-[28px] border border-brand-gold/20 bg-brand-gold/6 p-7">
-              <div className="flex items-baseline gap-2">
-                <span className="font-display text-5xl tracking-tight text-brand-gold">$10</span>
-                <span className="text-sm text-white/50">/ month</span>
+              <p className="text-[10px] uppercase tracking-[0.24em] text-brand-gold/80">50% launch discount</p>
+              <div className="mt-2 flex items-baseline gap-2">
+                <span className="font-display text-5xl tracking-tight text-brand-gold">{launchPrice}</span>
+                <span className="text-sm text-white/40 line-through">{standardPrice}</span>
               </div>
               <p className="mt-2 text-sm text-white/55">
-                Monthly access while you&apos;re in an active offer decision. Cancel anytime from settings.
+                One-time Decision Pass · {DECISION_PASS_REPORT_LIMIT} full reports ·{" "}
+                {DECISION_PASS_DURATION_DAYS}-day access window
               </p>
 
               <div className="mt-6 grid grid-cols-3 gap-3 border-t border-white/10 pt-6">
@@ -68,15 +80,15 @@ export function ReportUnlockSection() {
 
               <p className="mt-5 text-[11px] italic leading-5 text-white/42">
                 Users routinely find $10k–$50k in value they would have left on the table.
-                A month of full access costs less than most signing-bonus rounding errors.
+                A Decision Pass costs less than most signing-bonus rounding errors.
               </p>
 
               <Link
-                href="#waitlist"
+                href="/login?next=/workspace"
                 className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand-gold px-6 py-3 text-sm font-semibold text-brand-ink transition-all hover:bg-brand-gold-soft"
               >
                 <Sparkles className="size-4" />
-                Join early access
+                Sign in to get started
                 <ArrowRight className="size-4" />
               </Link>
             </div>

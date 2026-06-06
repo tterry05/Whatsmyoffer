@@ -143,7 +143,7 @@ flowchart TB
 | Disaster risk | FEMA National Risk Index | Bulk | Annual | `quality_of_life:{county}:fema:2025` |
 | Public company financials | SEC EDGAR | REST | On cache miss + 24h TTL | `company_health:{ticker}:edgar:{filing_date}` |
 
-**Current schema seeds (placeholder quality):** migration seeds a few tax and COL rows for dev (`tax:WA:2026`, `col:Seattle:WA:2026`, etc.) with `provider: 'seed'` and `confidence: 0.70`. Replace with real pipeline output before production.
+**Cache population:** `enrichment_cache` starts empty. The `refresh-enrichment-cache` Trigger.dev job and on-demand live providers (API Ninjas, Apify) write real rows with provider names like `api-ninjas`, `apify-glassdoor`, `kff-2024`.
 
 ### Tier 2 — Apify scraping (locked v1 — cheapest path)
 
@@ -526,7 +526,7 @@ See [`PRD.md`](PRD.md) §10 for Gemini model routing, quota UX copy, and privacy
 - [ ] `trigger/refresh-company-scrapes` — Tier 2 weekly
 - [ ] `run-full-enrichment` — fan-out with cache-first, then live
 - [ ] Unit tests with mocked providers per [`TESTING_FRAMEWORK.md`](TESTING_FRAMEWORK.md)
-- [ ] Replace `seed` rows in migration with pipeline-produced JSON before production
+- [x] Remove migration `seed` rows; populate cache via Trigger.dev + live providers
 - [ ] Document provider ToS in internal runbook (not user-facing)
 
 ---

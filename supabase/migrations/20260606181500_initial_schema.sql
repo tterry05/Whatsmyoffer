@@ -467,20 +467,6 @@ grant select, insert on public.report_runs to authenticated;
 grant select on public.audit_events to authenticated;
 
 --------------------------------------------------------------------------------
--- Seed baseline enrichment cache
---------------------------------------------------------------------------------
-
-insert into public.enrichment_cache (cache_key, provider, category, source_version, confidence, payload)
-values
-  ('tax:WA:2026', 'seed', 'tax', '2026-seed', 0.70, '{"state":"WA","stateIncomeTaxRate":0}'::jsonb),
-  ('tax:TX:2026', 'seed', 'tax', '2026-seed', 0.70, '{"state":"TX","stateIncomeTaxRate":0}'::jsonb),
-  ('tax:TN:2026', 'seed', 'tax', '2026-seed', 0.70, '{"state":"TN","stateIncomeTaxRate":0}'::jsonb),
-  ('tax:FL:2026', 'seed', 'tax', '2026-seed', 0.70, '{"state":"FL","stateIncomeTaxRate":0}'::jsonb),
-  ('col:Seattle:WA:2026', 'seed', 'cost_of_living', '2026-seed', 0.70, '{"city":"Seattle","state":"WA","colIndex":122,"housingIndex":154}'::jsonb),
-  ('col:New York:NY:2026', 'seed', 'cost_of_living', '2026-seed', 0.70, '{"city":"New York","state":"NY","colIndex":185,"housingIndex":284}'::jsonb)
-on conflict (cache_key, provider, category, source_version) do nothing;
-
---------------------------------------------------------------------------------
 -- RPC Functions
 --------------------------------------------------------------------------------
 

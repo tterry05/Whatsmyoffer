@@ -10,7 +10,10 @@ describe("Supabase Client Boundaries", () => {
     originalEnv = process.env;
     // Replace process.env with a plain object so we can spy on getters/setters
     const mockEnv = {
+      NODE_ENV: "test",
       NEXT_PUBLIC_SITE_URL: "https://whatsmyoffer.app",
+      NEXT_PUBLIC_SUPABASE_URL: "https://your-project.supabase.co",
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: "test-anon-key",
       SUPABASE_URL: "https://your-project.supabase.co",
       SUPABASE_SERVICE_ROLE_KEY: "dummy-service-role-key",
     };

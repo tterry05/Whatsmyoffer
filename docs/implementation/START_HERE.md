@@ -21,7 +21,9 @@ This folder is the single source of truth for implementation. Read this file fir
 | [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) | **Enrichment sources, cache vs live APIs, tiers, costs** |
 | [`SKILLS.md`](SKILLS.md) | **All agent skills** mapped to implementation work |
 | [`ENV_VARS.md`](ENV_VARS.md) | Required environment variables and scopes |
-| [`DATABASE_SETUP.md`](DATABASE_SETUP.md) | **Supabase migrations, seed data, keys, Trigger.dev cron** |
+| [`DATABASE_SETUP.md`](DATABASE_SETUP.md) | **Supabase migrations, required keys, Trigger.dev cron** |
+| [`STRIPE_SETUP.md`](STRIPE_SETUP.md) | **Stripe products, price IDs, webhook** |
+| [`GOOGLE_OAUTH_SETUP.md`](GOOGLE_OAUTH_SETUP.md) | **Google sign-in via Supabase Auth** |
 | [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts) | Trigger.dev task blueprint (aligned to 6 trigger skills) |
 | [`trigger.config.blueprint.ts`](trigger.config.blueprint.ts) | Trigger.dev project config blueprint |
 | [`schema/supabase-schema-migration.sql`](schema/supabase-schema-migration.sql) | Hybrid Postgres schema + RLS |

@@ -1,11 +1,17 @@
 import { createClient } from "@/lib/supabase/server";
+import {
+  DECISION_PASS_PRICE_CENTS,
+  TOPUP_PRICE_CENTS,
+} from "@/lib/billing/pricing";
 import { env } from "@/lib/env";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
-const stripe = new Stripe(env.STRIPE_SECRET_KEY || "sk_test_dummy", {
-  apiVersion: "2026-04-22.dahlia" as never,
-});
+function getStripeClient(): Stripe {
+  return new Stripe(env.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-04-22.dahlia" as never,
+  });
+}
 
 export async function POST(request: Request) {
   try {
@@ -32,35 +38,41 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: "Invalid or missing purpose" }, { status: 400 });
     }
 
-    const priceCents = purpose === "decision_pass" ? 2900 : 900;
-    const name =
-      purpose === "decision_pass"
-        ? "What's My Offer - Decision Pass"
-        : "What's My Offer - 3 Report Run Top-up";
+    const isDecisionPass = purpose === "decision_pass";
+    const priceCents = isDecisionPass ? DECISION_PASS_PRICE_CENTS : TOPUP_PRICE_CENTS;
+    const priceId = isDecisionPass
+      ? env.STRIPE_DECISION_PASS_PRICE_ID
+      : env.STRIPE_TOPUP_PRICE_ID;
 
-    const siteUrl = env.NEXT_PUBLIC_SITE_URL || "https://whatsmyoffer.app";
-    const session = await stripe.checkout.sessions.create({
-      mode: "payment",
-      line_items: [
-        {
+    const siteUrl = env.NEXT_PUBLIC_SITE_URL;
+    const stripe = getStripeClient();
+
+    const lineItem: Stripe.Checkout.SessionCreateParams.LineItem = priceId
+      ? { price: priceId, quantity: 1 }
+      : {
           price_data: {
             currency: "usd",
             product_data: {
-              name,
+              name: isDecisionPass
+                ? "What's My Offer - Decision Pass"
+                : "What's My Offer - 3 Report Run Top-up",
             },
             unit_amount: priceCents,
           },
           quantity: 1,
-        },
-      ],
+        };
+
+    const session = await stripe.checkout.sessions.create({
+      mode: "payment",
+      line_items: [lineItem],
       success_url: `${siteUrl}/workspace?session_id={CHECKOUT_SESSION_ID}`,
       cancel_url: `${siteUrl}/workspace`,
       metadata: {
         user_id: user.id,
         purpose,
-        workspace_id: workspaceId || null,
+        workspace_id: workspaceId || "",
       },
-      customer_email: user.email,
+      customer_email: user.email ?? undefined,
     });
 
     const { error: dbError } = await supabase

@@ -3,19 +3,21 @@ import { processStripeWebhookEvent } from "@/lib/billing/stripe-ledger";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 
-const stripe = new Stripe(env.STRIPE_SECRET_KEY || "sk_test_dummy", {
-  apiVersion: "2026-04-22.dahlia" as never,
-});
+function getStripeClient(): Stripe {
+  return new Stripe(env.STRIPE_SECRET_KEY, {
+    apiVersion: "2026-04-22.dahlia" as never,
+  });
+}
 
 export async function POST(request: Request) {
   const payload = await request.text();
   const sig = request.headers.get("stripe-signature");
-  const webhookSecret = process.env.STRIPE_WEBHOOK_SECRET || "";
+  const webhookSecret = env.STRIPE_WEBHOOK_SECRET;
 
   let event: Stripe.Event;
 
   try {
-    event = stripe.webhooks.constructEvent(payload, sig || "", webhookSecret);
+    event = getStripeClient().webhooks.constructEvent(payload, sig || "", webhookSecret);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     return new Response(`Webhook signature verification failed: ${message}`, {

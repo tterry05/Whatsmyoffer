@@ -15,10 +15,10 @@ export function Navbar() {
         </Link>
 
         <Link
-          href="#waitlist"
+          href="/login?next=/workspace"
           className="inline-flex items-center gap-1.5 rounded-full border border-brand-gold/25 bg-brand-gold/10 px-4 py-1.5 text-[11px] font-semibold text-brand-gold transition-all hover:bg-brand-gold/18"
         >
-          Early access
+          Sign in
           <ArrowRight className="size-3" />
         </Link>
       </div>

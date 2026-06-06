@@ -46,6 +46,31 @@ describe("ephemeral offer parsing", () => {
   });
 
   it("returns structured fields without persisting raw source text", async () => {
+    setParseOfferImpl(async (): Promise<ParsedOffer> => ({
+      schemaVersion: 1,
+      fields: {
+        companyName: {
+          value: "Acme Corp",
+          state: "known",
+          source: "parsed",
+          confidence: 0.85,
+        },
+        baseSalary: {
+          value: 145000,
+          state: "known",
+          source: "parsed",
+          confidence: 0.9,
+        },
+      },
+      summary: {
+        companyName: "Acme Corp",
+        title: null,
+        city: null,
+        state: null,
+        baseSalary: 145000,
+      },
+    }));
+
     const { POST } = await import("@/app/api/parse-offer/route");
     const response = await POST(
       new Request("http://localhost/api/parse-offer", {

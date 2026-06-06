@@ -8,7 +8,7 @@ const links = [
   { href: "#export", label: "AI export" },
   { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
-  { href: "#waitlist", label: "Early access" },
+  { href: "/login?next=/workspace", label: "Sign in" },
 ];
 
 const legalLinks = [

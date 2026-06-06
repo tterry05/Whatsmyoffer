@@ -185,7 +185,7 @@ describe("Stripe Decision Pass ledger", () => {
       mode: "payment",
       purpose: "decision_pass",
       status: "pending",
-      amount_cents: 2900,
+      amount_cents: 1500,
       currency: "usd",
       metadata: { user_id: "user-1", purpose: "decision_pass" },
     });
@@ -198,7 +198,7 @@ describe("Stripe Decision Pass ledger", () => {
           id: "cs_test_abc",
           customer: "cus_123",
           payment_intent: "pi_123",
-          amount_total: 2900,
+          amount_total: 1500,
           metadata: {
             user_id: "user-1",
             purpose: "decision_pass",
@@ -218,7 +218,7 @@ describe("Stripe Decision Pass ledger", () => {
       status: "active",
       report_limit: 5,
       report_runs_used: 0,
-      amount_paid_cents: 2900,
+      amount_paid_cents: 1500,
       checkout_session_id: "local-cs-1",
     });
     expect(adminMock.decisionPasses[0].starts_at).toBeTruthy();
@@ -296,7 +296,7 @@ describe("Stripe Decision Pass ledger", () => {
       user_id: "user-1",
       stripe_checkout_session_id: "cs_test_pending",
       status: "pending",
-      amount_cents: 2900,
+      amount_cents: 1500,
       purpose: "decision_pass",
     });
   });
@@ -328,7 +328,7 @@ describe("Stripe Decision Pass ledger", () => {
       mode: "payment",
       purpose: "decision_pass",
       status: "pending",
-      amount_cents: 2900,
+      amount_cents: 1500,
       currency: "usd",
       metadata: {},
     });
@@ -341,7 +341,7 @@ describe("Stripe Decision Pass ledger", () => {
           id: "cs_test_webhook",
           customer: "cus_456",
           payment_intent: "pi_456",
-          amount_total: 2900,
+          amount_total: 1500,
           metadata: { user_id: "user-2", purpose: "decision_pass" },
         },
       },

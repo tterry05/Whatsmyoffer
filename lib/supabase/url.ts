@@ -1,15 +1,15 @@
+import { env } from "@/lib/env";
+
 /**
- * Single source for Supabase project URL across server, middleware, and browser.
- * Set NEXT_PUBLIC_SUPABASE_URL in .env; SUPABASE_URL is an optional server alias.
+ * Server and middleware Supabase URL. Requires NEXT_PUBLIC_SUPABASE_URL (or SUPABASE_URL).
  */
 export function getSupabaseUrl(): string {
-  return (
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    "https://dummy-supabase-url.supabase.co"
-  );
+  return env.SUPABASE_URL;
 }
 
+/**
+ * Supabase anon key for SSR/browser clients.
+ */
 export function getSupabaseAnonKey(): string {
-  return process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "dummy-anon-key";
+  return env.NEXT_PUBLIC_SUPABASE_ANON_KEY;
 }

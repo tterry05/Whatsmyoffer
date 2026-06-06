@@ -4,7 +4,7 @@ import {
   buildNegotiationPrompt,
   runFullEnrichment,
 } from "@/trigger/offer-tasks";
-import { StubEnrichmentProvider } from "@/lib/enrichment/providers";
+import { StubEnrichmentProvider } from "@/tests/helpers/stub-enrichment-provider";
 
 describe("trigger offer task wrappers", () => {
   it("continues with degraded enrichment categories", async () => {

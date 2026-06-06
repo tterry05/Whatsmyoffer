@@ -1,5 +1,6 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
+import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/url";
 
 export async function middleware(request: NextRequest) {
   let response = NextResponse.next({
@@ -8,11 +9,8 @@ export async function middleware(request: NextRequest) {
     },
   });
 
-  const supabaseUrl =
-    process.env.SUPABASE_URL ||
-    process.env.NEXT_PUBLIC_SUPABASE_URL ||
-    "https://dummy-supabase-url.supabase.co";
-  const anonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "dummy-anon-key";
+  const supabaseUrl = getSupabaseUrl();
+  const anonKey = getSupabaseAnonKey();
 
   const supabase = createServerClient(supabaseUrl, anonKey, {
     cookies: {
@@ -66,9 +64,9 @@ export async function middleware(request: NextRequest) {
   }
 
   if (user && isLoginRoute) {
-    // Redirect to dashboard
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/dashboard";
+    redirectUrl.pathname = request.nextUrl.searchParams.get("next") || "/workspace";
+    redirectUrl.searchParams.delete("next");
     return NextResponse.redirect(redirectUrl);
   }
 

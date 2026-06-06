@@ -1,10 +1,11 @@
 import { consumeQuotaForReportRun } from "@/lib/billing/consume-quota";
+import { createProductionEnrichmentProvider } from "@/lib/enrichment/providers";
 import {
   HARD_FAIL_CATEGORIES,
-  StubEnrichmentProvider,
   type EnrichmentCategory,
   type EnrichmentProvider,
 } from "@/lib/enrichment/providers";
+import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface ReportRunRecord {
   id: string;
@@ -38,7 +39,7 @@ export interface FullReportTaskInput {
 export async function runFullEnrichment(
   input: Pick<FullReportTaskInput, "companyName" | "city" | "state" | "enrichmentProvider">
 ): Promise<{ categories: EnrichmentCategory[]; degraded: boolean }> {
-  const provider = input.enrichmentProvider ?? new StubEnrichmentProvider();
+  const provider = input.enrichmentProvider ?? createProductionEnrichmentProvider();
   const categories = [...HARD_FAIL_CATEGORIES, "company_health"] as EnrichmentCategory[];
   let degraded = false;
 
@@ -124,6 +125,120 @@ export async function generateFullReportSnapshot(
         }
       : null,
   };
+}
+
+export async function executeFullReportJob(input: {
+  workspaceId: string;
+  reportRunId: string;
+  userId: string;
+  decisionPassId: string;
+  enrichmentProvider?: EnrichmentProvider;
+}): Promise<{ status: "completed" | "failed"; failureCode?: string }> {
+  const supabase = createAdminClient();
+
+  const { data: reportRun, error: reportError } = await supabase
+    .from("report_runs")
+    .select(
+      "id, status, run_kind, consumed_quota, quota_consumed_at, decision_pass_id, workspace_id"
+    )
+    .eq("id", input.reportRunId)
+    .eq("user_id", input.userId)
+    .single();
+
+  if (reportError || !reportRun) {
+    throw new Error("Report run not found");
+  }
+
+  if (reportRun.status !== "queued" && reportRun.status !== "running") {
+    return { status: "failed", failureCode: "invalid_report_run_status" };
+  }
+
+  const { data: decisionPass, error: passError } = await supabase
+    .from("decision_passes")
+    .select("id, status, starts_at, expires_at, report_limit, report_runs_used")
+    .eq("id", input.decisionPassId)
+    .eq("user_id", input.userId)
+    .single();
+
+  if (passError || !decisionPass) {
+    throw new Error("Decision pass not found");
+  }
+
+  const { data: primaryOffer, error: offerError } = await supabase
+    .from("offers")
+    .select("company_name, city, state")
+    .eq("workspace_id", input.workspaceId)
+    .order("offer_order", { ascending: true })
+    .limit(1)
+    .maybeSingle();
+
+  if (offerError || !primaryOffer?.company_name) {
+    throw new Error("Workspace must contain at least one offer with a company name");
+  }
+
+  await supabase
+    .from("report_runs")
+    .update({ status: "running", started_at: new Date().toISOString() })
+    .eq("id", input.reportRunId);
+
+  const snapshot = await generateFullReportSnapshot({
+    workspaceId: input.workspaceId,
+    reportRunId: input.reportRunId,
+    companyName: primaryOffer.company_name,
+    city: primaryOffer.city ?? undefined,
+    state: primaryOffer.state ?? undefined,
+    reportRun: {
+      id: reportRun.id,
+      status: "running",
+      runKind: reportRun.run_kind,
+      consumedQuota: reportRun.consumed_quota,
+      quotaConsumedAt: reportRun.quota_consumed_at,
+      decisionPassId: reportRun.decision_pass_id,
+      reportSnapshot: {},
+    },
+    decisionPass: {
+      status: decisionPass.status,
+      startsAt: decisionPass.starts_at,
+      expiresAt: decisionPass.expires_at,
+      reportLimit: decisionPass.report_limit,
+      reportRunsUsed: decisionPass.report_runs_used,
+    },
+    enrichmentProvider: input.enrichmentProvider,
+  });
+
+  if (snapshot.status === "failed") {
+    await supabase
+      .from("report_runs")
+      .update({
+        status: "failed",
+        completed_at: new Date().toISOString(),
+        failure_code: snapshot.failureCode ?? "enrichment_failed",
+      })
+      .eq("id", input.reportRunId);
+
+    return { status: "failed", failureCode: snapshot.failureCode };
+  }
+
+  await supabase
+    .from("report_runs")
+    .update({
+      status: "completed",
+      consumed_quota: snapshot.reportRun.consumedQuota,
+      quota_consumed_at: snapshot.reportRun.quotaConsumedAt,
+      completed_at: new Date().toISOString(),
+      report_snapshot: snapshot.reportRun.reportSnapshot,
+      provider_metadata: { source: "trigger/generate-full-report" },
+    })
+    .eq("id", input.reportRunId);
+
+  if (snapshot.decisionPass) {
+    await supabase
+      .from("decision_passes")
+      .update({ report_runs_used: snapshot.decisionPass.reportRunsUsed })
+      .eq("id", input.decisionPassId);
+  }
+
+  return { status: "completed" };
 }
 
 export function buildNegotiationPrompt(competitorLabels: string[]): string {

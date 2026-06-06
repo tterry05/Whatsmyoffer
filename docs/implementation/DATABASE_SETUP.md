@@ -1,11 +1,6 @@
 # Database & Platform Setup
 
-**Goal:** After the implementation plan (Tasks 1–12) is complete, you should only need to:
-
-1. Apply Supabase migrations + seed data
-2. Copy `.env.example` → `.env` and fill in keys
-3. Deploy Trigger.dev scheduled jobs (cron)
-4. Run the app
+**Goal:** After migrations, environment variables, Trigger.dev, and external provider keys are configured, the app runs end-to-end with no placeholder data paths.
 
 ---
 
@@ -21,12 +16,12 @@ supabase --version
 supabase login
 supabase link --project-ref YOUR_PROJECT_REF
 
-# 3. Push migrations to remote (creates all tables, RLS, triggers, baseline enrichment seed)
+# 3. Push migrations to remote (schema + RLS only — no seed rows)
 supabase db push
 
 # 4. Environment
 cp .env.example .env
-# Fill in keys from sections below, then:
+# Fill in every required key from sections below, then:
 npm install --legacy-peer-deps
 npm run dev
 ```
@@ -44,7 +39,7 @@ supabase migration list
 
 ```bash
 supabase start          # starts local Postgres, Auth, Studio on http://localhost:54323
-supabase db reset       # applies migrations + supabase/seed.sql
+supabase db reset       # applies migrations only (seed disabled)
 cp .env.example .env
 ```
 
@@ -63,11 +58,13 @@ SUPABASE_SERVICE_ROLE_KEY=<from supabase status output>
 
 | Migration | Contents |
 |-----------|----------|
-| `supabase/migrations/20260606181500_initial_schema.sql` | Full product schema: users, workspaces, offers, billing ledger, report runs, enrichment cache, RLS, auth sync triggers, **baseline teaser enrichment seed** (tax/COL for WA/TX/TN/FL, Seattle, NYC) |
+| `supabase/migrations/20260606181500_initial_schema.sql` | Full product schema: users, workspaces, offers, billing ledger, report runs, enrichment cache, RLS, auth sync triggers |
+| `supabase/migrations/20260606210000_remove_seed_enrichment.sql` | Deletes any legacy `provider = 'seed'` rows from remote databases |
 
-| Seed file | When it runs |
-|-----------|--------------|
-| `supabase/seed.sql` | **Local only** — on `supabase db reset`. Extra `company_entities` + enrichment rows for dev. |
+`enrichment_cache` starts **empty**. It is populated by:
+
+1. **Trigger.dev** `refresh-enrichment-cache` (monthly cron) — tax, COL, salary benchmarks, benefits, local economy for active offer locations
+2. **On-demand live providers** during paid reports — API Ninjas (tax/COL) and Apify (company health) on cache miss
 
 **Auth → `public.users`:** Signing up via Supabase Auth automatically inserts a row into `public.users` (trigger `on_auth_user_created`).
 
@@ -77,7 +74,7 @@ There is no seeded login user — create one via `/login` or Supabase Dashboard 
 
 ## Environment variables (copy checklist)
 
-Get these into `.env` (local) and Vercel (production):
+Get these into `.env` (local) and Vercel (production). **All listed keys are required** unless marked optional.
 
 ### Supabase
 
@@ -90,7 +87,7 @@ Get these into `.env` (local) and Vercel (production):
 
 ### Stripe
 
-1. Create products: **Decision Pass ($29)** and **Top-up ($9 / 3 runs)** in Stripe Dashboard.
+1. Decision Pass is **$15** (launch; 50% off $30) and top-up is **$4.50** — see [`STRIPE_SETUP.md`](STRIPE_SETUP.md) for configured Price IDs.
 2. Set `STRIPE_SECRET_KEY` (test or live).
 3. Add webhook endpoint: `https://YOUR_DOMAIN/api/stripe/webhook` → events: `checkout.session.completed`.
 4. Set `STRIPE_WEBHOOK_SECRET` from the webhook signing secret.
@@ -103,67 +100,60 @@ stripe listen --forward-to localhost:3000/api/stripe/webhook
 
 ### Trigger.dev (background jobs + cron)
 
-Scheduled enrichment refresh runs on **Trigger.dev**, not Supabase `pg_cron`.
-
 | Schedule | Task ID | Cron (UTC) | Purpose |
 |----------|---------|------------|---------|
-| Monthly | `refresh-enrichment-cache` | `0 8 1 * *` | Tier 1 government/bulk → `enrichment_cache` |
-| Weekly | `refresh-company-scrapes` | `0 6 * * 1` | Apify Glassdoor/Blind/Levels → `enrichment_cache` |
+| Monthly | `refresh-enrichment-cache` | `0 6 1 * *` | Tier 1 cache refresh → `enrichment_cache` |
+| On demand | `generate-full-report` | — | Paid report enrichment + snapshot persistence |
 
 **Setup:**
 
 ```bash
-# Install Trigger.dev (when ready to wire production tasks)
-npm install @trigger.dev/sdk@latest @trigger.dev/build@latest
-
-# Copy blueprints from docs/implementation/
-#   trigger.config.blueprint.ts → trigger.config.ts
-#   Extend trigger/offer-tasks.ts per TRIGGER_TASKS.ts
-
+npm install --legacy-peer-deps
 npx trigger login
-npx trigger init   # links TRIGGER_PROJECT_REF
-npx trigger dev    # local worker + dev secret
-npx trigger deploy # production schedules go live after deploy
+# Set TRIGGER_PROJECT_REF in .env from Trigger.dev dashboard
+npm run trigger:dev    # local worker
+npm run trigger:deploy # production schedules + tasks
 ```
 
 Set in `.env` / Vercel / Trigger.dev project env:
 
 - `TRIGGER_SECRET_KEY`
 - `TRIGGER_PROJECT_REF`
-- `SUPABASE_SERVICE_ROLE_KEY` (tasks write `enrichment_cache`)
+- `SUPABASE_SERVICE_ROLE_KEY`
 - `APIFY_TOKEN`, `API_NINJAS_KEY`, `GOOGLE_GENERATIVE_AI_API_KEY`
-
-Blueprint implementations live in [`TRIGGER_TASKS.ts`](TRIGGER_TASKS.ts). Copy schedule tasks into `trigger/offer-tasks.ts` before first `trigger deploy`.
 
 ### Gemini / enrichment
 
 | Variable | Used for |
 |----------|----------|
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Ephemeral offer parsing, paid report narratives |
-| `APIFY_TOKEN` | Company sentiment scrapers (weekly cron) |
-| `API_NINJAS_KEY` | Live tax take-home estimates |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Ephemeral offer parsing (Gemini structured output) |
+| `APIFY_TOKEN` | Company sentiment scrapers (on-demand + future weekly cron) |
+| `API_NINJAS_KEY` | Live tax + cost-of-living enrichment |
 
 ---
 
 ## End-to-end smoke test
 
-After migrations + `.env` are set:
+After migrations + `.env` + Trigger.dev worker are set:
 
 ```bash
 npm run dev
+# In a second terminal:
+npm run trigger:dev
 ```
 
 1. Open `http://localhost:3000/login` → sign up / sign in.
 2. Confirm `public.users` row exists (Dashboard → Table Editor).
-3. Create a workspace via server actions (workspace UI when built) or API.
-4. Generate a **teaser** report — uses seeded `enrichment_cache` (no Trigger.dev required).
-5. Test Stripe checkout (test mode) → webhook activates `decision_passes`.
-6. Request a **full report** → requires Trigger.dev worker running (`npx trigger dev`).
+3. Create a workspace and offers.
+4. Generate a **teaser** report — uses offer math only (no enrichment cache required).
+5. Run `refresh-enrichment-cache` once from Trigger.dev dashboard (or wait for monthly cron) before first **full report** if offers lack tax/COL cache rows.
+6. Test Stripe checkout (test mode) → webhook activates `decision_passes`.
+7. Request a **full report** → dispatches `generate-full-report` to Trigger.dev.
 
 **Automated verification:**
 
 ```bash
-npx vitest run
+npm test
 npm run build
 node scripts/verify-demo-math.mjs
 ```
@@ -174,12 +164,13 @@ node scripts/verify-demo-math.mjs
 
 | Symptom | Fix |
 |---------|-----|
+| `Missing required environment variable` | Fill the named key in `.env` and restart |
 | `Unauthorized` on API routes | Check `NEXT_PUBLIC_SUPABASE_ANON_KEY`; sign in first |
 | RLS insert fails | User must own the workspace; use user-scoped client, not service role in browser |
 | Webhook 400 signature | `STRIPE_WEBHOOK_SECRET` must match active Stripe CLI listener or dashboard endpoint |
-| Teaser missing COL/tax | Run `supabase db push`; confirm `enrichment_cache` has seed rows |
-| Full report stuck `queued` | Start Trigger.dev worker: `npx trigger dev` or deploy to cloud |
-| Cron not running | Schedules activate only after `npx trigger deploy`; check Trigger.dev dashboard → Schedules |
+| Full report fails enrichment | Run `refresh-enrichment-cache` task; confirm `API_NINJAS_KEY` and `APIFY_TOKEN` |
+| Full report stuck `queued` | Start Trigger.dev worker: `npm run trigger:dev` or deploy to cloud |
+| Cron not running | Schedules activate only after `npm run trigger:deploy`; check Trigger.dev dashboard → Schedules |
 
 ---
 
@@ -187,10 +178,16 @@ node scripts/verify-demo-math.mjs
 
 ```
 supabase/
-  config.toml              # Local dev ports, seed enabled
+  config.toml              # Local dev ports (seed disabled)
   migrations/
     20260606181500_initial_schema.sql
-  seed.sql                 # Local dev extras (company_entities, more cache rows)
+    20260606210000_remove_seed_enrichment.sql
+  seed.sql                 # Intentionally empty
+
+trigger/
+  generate-full-report.ts
+  refresh-enrichment-cache.ts
+  offer-tasks.ts
 
 docs/implementation/schema/
   supabase-schema-migration.sql   # Source blueprint (keep in sync with migrations)

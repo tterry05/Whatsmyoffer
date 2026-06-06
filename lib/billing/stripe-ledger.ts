@@ -1,3 +1,7 @@
+import {
+  DECISION_PASS_PRICE_CENTS,
+  TOPUP_PRICE_CENTS,
+} from "@/lib/billing/pricing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Stripe from "stripe";
 
@@ -81,7 +85,7 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
           expires_at: expiresAt.toISOString(),
           report_limit: 5,
           report_runs_used: 0,
-          amount_paid_cents: sessionObj.amount_total || 2900,
+          amount_paid_cents: sessionObj.amount_total || DECISION_PASS_PRICE_CENTS,
         });
 
       if (insertPassError) {
@@ -111,7 +115,7 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
           decision_pass_id: activePass.id,
           checkout_session_id: localSession?.id || null,
           additional_report_runs: 3,
-          amount_paid_cents: sessionObj.amount_total || 900,
+          amount_paid_cents: sessionObj.amount_total || TOPUP_PRICE_CENTS,
           status: "active",
         });
 

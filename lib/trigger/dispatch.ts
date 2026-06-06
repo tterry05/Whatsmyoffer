@@ -1,3 +1,7 @@
+import { tasks } from "@trigger.dev/sdk";
+import { env } from "@/lib/env";
+import type { generateFullReportTask } from "@/trigger/generate-full-report";
+
 export interface FullReportJobPayload {
   workspaceId: string;
   reportRunId: string;
@@ -20,5 +24,13 @@ export async function dispatchFullReportJob(
   if (dispatchImpl) {
     return dispatchImpl(payload);
   }
-  return { taskId: `local-${payload.reportRunId}` };
+
+  void env.TRIGGER_SECRET_KEY;
+
+  const handle = await tasks.trigger<typeof generateFullReportTask>(
+    "generate-full-report",
+    payload
+  );
+
+  return { taskId: handle.id };
 }
