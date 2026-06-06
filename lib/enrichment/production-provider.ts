@@ -8,13 +8,19 @@ import {
   companyHealthCacheKey,
   costOfLivingCacheKey,
   enrichmentDataYear,
+  healthcareAccessCacheKey,
   localEconomyCacheKey,
+  newsMacroCacheKey,
+  qualityOfLifeCacheKey,
   salaryBenchmarkCacheKey,
+  schoolsFamilyCacheKey,
   taxCacheKey,
 } from "@/lib/enrichment/cache-keys";
-import { normalizeCompanySlug } from "@/lib/enrichment/company-slug";
+import { resolveAliasSlug, resolveCompanyEntity } from "@/lib/enrichment/company-slug";
+import { fetchCompanyNews } from "@/lib/enrichment/finnhub";
 import {
   type EnrichmentCategory,
+  type EnrichmentContext,
   type EnrichmentProvider,
   type EnrichmentResult,
   isDegradedCategory,
@@ -34,7 +40,7 @@ function ttlDays(days: number): Date {
 export class ProductionEnrichmentProvider implements EnrichmentProvider {
   async fetchCategory(
     category: EnrichmentCategory,
-    context: { companyName: string; city?: string; state?: string }
+    context: EnrichmentContext
   ): Promise<EnrichmentResult> {
     switch (category) {
       case "tax":
@@ -50,15 +56,13 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       case "company_health":
         return this.fetchCompanyHealth(context);
       case "news_macro":
+        return this.fetchNewsMacro(context);
       case "quality_of_life":
+        return this.fetchQualityOfLife(context);
       case "healthcare_access":
+        return this.fetchHealthcareAccess(context);
       case "schools_family":
-        return {
-          category,
-          payload: { status: "skipped", reason: "not_required_for_v1_snapshot" },
-          degraded: true,
-          provider: "skipped",
-        };
+        return this.fetchSchoolsFamily(context);
       default:
         throw new Error(`Unsupported enrichment category: ${category}`);
     }
@@ -237,10 +241,153 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     );
   }
 
-  private async fetchCompanyHealth(context: {
-    companyName: string;
-  }): Promise<EnrichmentResult> {
-    const slug = normalizeCompanySlug(context.companyName);
+  private async fetchNewsMacro(context: EnrichmentContext): Promise<EnrichmentResult> {
+    const slug = resolveAliasSlug(context.companyName);
+    const cacheKey = newsMacroCacheKey(slug);
+    const cached = await readEnrichmentCache(cacheKey, "news_macro");
+    if (cached) {
+      return {
+        category: "news_macro",
+        payload: cached.payload,
+        degraded: false,
+        provider: cached.provider,
+      };
+    }
+
+    const live = await fetchCompanyNews(context.companyName);
+    if (live) {
+      const payload = {
+        companySlug: slug,
+        sentiment: live.sentiment,
+        articleCount: live.articles.length,
+        headlines: live.articles.slice(0, 5).map((article) => article.headline),
+      };
+
+      await writeEnrichmentCache({
+        cacheKey,
+        provider: "finnhub",
+        category: "news_macro",
+        sourceVersion: String(enrichmentDataYear()),
+        confidence: live.articles.length > 0 ? 0.7 : 0.3,
+        payload,
+        expiresAt: ttlDays(1),
+      });
+
+      return {
+        category: "news_macro",
+        payload,
+        degraded: live.sentiment === "unknown",
+        provider: "finnhub",
+      };
+    }
+
+    return {
+      category: "news_macro",
+      payload: { status: "unknown" },
+      degraded: true,
+      provider: "cache-miss",
+    };
+  }
+
+  private async fetchQualityOfLife(context: EnrichmentContext): Promise<EnrichmentResult> {
+    if (!context.city || !context.state) {
+      return {
+        category: "quality_of_life",
+        payload: { status: "unknown", reason: "missing_location" },
+        degraded: true,
+        provider: "cache-miss",
+      };
+    }
+
+    const cacheKey = qualityOfLifeCacheKey(context.city, context.state);
+    const cached = await readEnrichmentCache(cacheKey, "quality_of_life");
+    if (cached) {
+      return {
+        category: "quality_of_life",
+        payload: cached.payload,
+        degraded: false,
+        provider: cached.provider,
+      };
+    }
+
+    return {
+      category: "quality_of_life",
+      payload: { status: "unknown" },
+      degraded: true,
+      provider: "cache-miss",
+    };
+  }
+
+  private async fetchHealthcareAccess(context: EnrichmentContext): Promise<EnrichmentResult> {
+    if (!context.state) {
+      return {
+        category: "healthcare_access",
+        payload: { status: "unknown", reason: "missing_state" },
+        degraded: true,
+        provider: "cache-miss",
+      };
+    }
+
+    const cacheKey = healthcareAccessCacheKey(context.state);
+    const cached = await readEnrichmentCache(cacheKey, "healthcare_access");
+    if (cached) {
+      return {
+        category: "healthcare_access",
+        payload: cached.payload,
+        degraded: false,
+        provider: cached.provider,
+      };
+    }
+
+    return {
+      category: "healthcare_access",
+      payload: { status: "unknown" },
+      degraded: true,
+      provider: "cache-miss",
+    };
+  }
+
+  private async fetchSchoolsFamily(context: EnrichmentContext): Promise<EnrichmentResult> {
+    if (!context.familyPriority) {
+      return {
+        category: "schools_family",
+        payload: { status: "skipped", reason: "family_priority_not_set" },
+        degraded: false,
+        provider: "skipped",
+      };
+    }
+
+    if (!context.city || !context.state) {
+      return {
+        category: "schools_family",
+        payload: { status: "unknown", reason: "missing_location" },
+        degraded: true,
+        provider: "cache-miss",
+      };
+    }
+
+    const cacheKey = schoolsFamilyCacheKey(context.city, context.state);
+    const cached = await readEnrichmentCache(cacheKey, "schools_family");
+    if (cached) {
+      return {
+        category: "schools_family",
+        payload: cached.payload,
+        degraded: false,
+        provider: cached.provider,
+      };
+    }
+
+    return {
+      category: "schools_family",
+      payload: { status: "unknown" },
+      degraded: true,
+      provider: "cache-miss",
+    };
+  }
+
+  private async fetchCompanyHealth(context: EnrichmentContext): Promise<EnrichmentResult> {
+    const entity = await resolveCompanyEntity(context.companyName);
+    const slug = entity.slug;
     const cacheKey = companyHealthCacheKey(slug);
     const cached = await readEnrichmentCache(cacheKey, "company_health");
     if (cached) {
@@ -253,10 +400,15 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
 
     try {
-      const live = await scrapeCompanyHealth(context.companyName);
+      const live = await scrapeCompanyHealth(entity.displayName);
       const payload = {
         companySlug: slug,
         companyName: live.companyName,
+        entityIds: {
+          glassdoor: entity.glassdoorEmployerId,
+          blind: entity.blindCompanyId,
+          levels: entity.levelsCompanySlug,
+        },
         glassdoorRating: live.glassdoorRating,
         reviewCount: live.reviewCount,
         sentiment: live.sentiment,

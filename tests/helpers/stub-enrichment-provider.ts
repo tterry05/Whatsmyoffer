@@ -1,6 +1,7 @@
 import {
   isDegradedCategory,
   type EnrichmentCategory,
+  type EnrichmentContext,
   type EnrichmentProvider,
   type EnrichmentResult,
 } from "@/lib/enrichment/providers";
@@ -8,7 +9,7 @@ import {
 export class StubEnrichmentProvider implements EnrichmentProvider {
   async fetchCategory(
     category: EnrichmentCategory,
-    context: { companyName: string; city?: string; state?: string }
+    context: EnrichmentContext
   ): Promise<EnrichmentResult> {
     if (category === "company_health" && context.companyName.toLowerCase() === "fail-scrape") {
       throw new Error("Apify scrape infrastructure unavailable");

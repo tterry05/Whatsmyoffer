@@ -1,9 +1,11 @@
+import { generateReportNarrative } from "@/lib/ai/report-narrative";
 import { consumeQuotaForReportRun } from "@/lib/billing/consume-quota";
 import { createProductionEnrichmentProvider } from "@/lib/enrichment/providers";
 import {
-  HARD_FAIL_CATEGORIES,
+  ALL_ENRICHMENT_CATEGORIES,
   type EnrichmentCategory,
   type EnrichmentProvider,
+  type EnrichmentResult,
 } from "@/lib/enrichment/providers";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -31,30 +33,36 @@ export interface FullReportTaskInput {
   companyName: string;
   city?: string;
   state?: string;
+  familyPriority?: boolean;
   reportRun: ReportRunRecord;
   decisionPass: DecisionPassRecord | null;
   enrichmentProvider?: EnrichmentProvider;
+  narrativeGenerator?: typeof generateReportNarrative;
 }
 
 export async function runFullEnrichment(
-  input: Pick<FullReportTaskInput, "companyName" | "city" | "state" | "enrichmentProvider">
-): Promise<{ categories: EnrichmentCategory[]; degraded: boolean }> {
+  input: Pick<
+    FullReportTaskInput,
+    "companyName" | "city" | "state" | "familyPriority" | "enrichmentProvider"
+  >
+): Promise<{ categories: EnrichmentCategory[]; results: EnrichmentResult[]; degraded: boolean }> {
   const provider = input.enrichmentProvider ?? createProductionEnrichmentProvider();
-  const categories = [...HARD_FAIL_CATEGORIES, "company_health"] as EnrichmentCategory[];
-  let degraded = false;
+  const categories = [...ALL_ENRICHMENT_CATEGORIES];
 
-  for (const category of categories) {
-    const result = await provider.fetchCategory(category, {
-      companyName: input.companyName,
-      city: input.city,
-      state: input.state,
-    });
-    if (result.degraded) {
-      degraded = true;
-    }
-  }
+  const results = await Promise.all(
+    categories.map((category) =>
+      provider.fetchCategory(category, {
+        companyName: input.companyName,
+        city: input.city,
+        state: input.state,
+        familyPriority: input.familyPriority,
+      })
+    )
+  );
 
-  return { categories, degraded };
+  const degraded = results.some((result) => result.degraded);
+
+  return { categories, results, degraded };
 }
 
 export async function generateFullReportSnapshot(
@@ -65,8 +73,9 @@ export async function generateFullReportSnapshot(
   decisionPass: DecisionPassRecord | null;
   failureCode?: string;
 }> {
+  let enrichment: Awaited<ReturnType<typeof runFullEnrichment>>;
   try {
-    await runFullEnrichment(input);
+    enrichment = await runFullEnrichment(input);
   } catch (error) {
     return {
       status: "failed",
@@ -79,14 +88,43 @@ export async function generateFullReportSnapshot(
     };
   }
 
+  const generateNarrative = input.narrativeGenerator ?? generateReportNarrative;
+  let narrative: string;
+  try {
+    narrative = await generateNarrative({
+      workspaceId: input.workspaceId,
+      companyName: input.companyName,
+      city: input.city,
+      state: input.state,
+      enrichmentResults: enrichment.results,
+    });
+  } catch (error) {
+    return {
+      status: "failed",
+      reportRun: {
+        ...input.reportRun,
+        status: "failed",
+      },
+      decisionPass: input.decisionPass,
+      failureCode: error instanceof Error ? error.message : "narrative_failed",
+    };
+  }
+
   const completedRun: ReportRunRecord = {
     ...input.reportRun,
     status: "completed",
     reportSnapshot: {
+      schemaVersion: 1,
       workspaceId: input.workspaceId,
       reportRunId: input.reportRunId,
       rankings: [],
-      narrative: "Modeled comparison snapshot.",
+      narrative,
+      enrichment: enrichment.results.map((result) => ({
+        category: result.category,
+        provider: result.provider,
+        degraded: result.degraded,
+        payload: result.payload,
+      })),
     },
   };
 
@@ -133,6 +171,7 @@ export async function executeFullReportJob(input: {
   userId: string;
   decisionPassId: string;
   enrichmentProvider?: EnrichmentProvider;
+  narrativeGenerator?: typeof generateReportNarrative;
 }): Promise<{ status: "completed" | "failed"; failureCode?: string }> {
   const supabase = createAdminClient();
 
@@ -164,6 +203,18 @@ export async function executeFullReportJob(input: {
     throw new Error("Decision pass not found");
   }
 
+  const { data: workspace, error: workspaceError } = await supabase
+    .from("workspaces")
+    .select("priorities")
+    .eq("id", input.workspaceId)
+    .single();
+
+  if (workspaceError) {
+    throw new Error("Workspace not found");
+  }
+
+  const familyPriority = workspaceHasFamilyPriority(workspace?.priorities);
+
   const { data: primaryOffer, error: offerError } = await supabase
     .from("offers")
     .select("company_name, city, state")
@@ -187,6 +238,7 @@ export async function executeFullReportJob(input: {
     companyName: primaryOffer.company_name,
     city: primaryOffer.city ?? undefined,
     state: primaryOffer.state ?? undefined,
+    familyPriority,
     reportRun: {
       id: reportRun.id,
       status: "running",
@@ -204,6 +256,7 @@ export async function executeFullReportJob(input: {
       reportRunsUsed: decisionPass.report_runs_used,
     },
     enrichmentProvider: input.enrichmentProvider,
+    narrativeGenerator: input.narrativeGenerator,
   });
 
   if (snapshot.status === "failed") {
@@ -239,6 +292,23 @@ export async function executeFullReportJob(input: {
   }
 
   return { status: "completed" };
+}
+
+function workspaceHasFamilyPriority(priorities: unknown): boolean {
+  if (!priorities || typeof priorities !== "object") {
+    return false;
+  }
+
+  const items = (priorities as { items?: unknown }).items;
+  if (!Array.isArray(items)) {
+    return false;
+  }
+
+  return items.some(
+    (item) =>
+      typeof item === "string" &&
+      (item === "family" || item === "schools" || item === "family_schools")
+  );
 }
 
 export function buildNegotiationPrompt(competitorLabels: string[]): string {

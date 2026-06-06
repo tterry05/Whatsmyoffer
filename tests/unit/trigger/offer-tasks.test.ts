@@ -6,6 +6,8 @@ import {
 } from "@/trigger/offer-tasks";
 import { StubEnrichmentProvider } from "@/tests/helpers/stub-enrichment-provider";
 
+const mockNarrative = async () => "Structured comparison narrative for the workspace.";
+
 describe("trigger offer task wrappers", () => {
   it("continues with degraded enrichment categories", async () => {
     const result = await runFullEnrichment({
@@ -41,6 +43,7 @@ describe("trigger offer task wrappers", () => {
         reportRunsUsed: 2,
       },
       enrichmentProvider: new StubEnrichmentProvider(),
+      narrativeGenerator: mockNarrative,
     });
 
     expect(result.status).toBe("failed");
@@ -70,10 +73,13 @@ describe("trigger offer task wrappers", () => {
         reportRunsUsed: 2,
       },
       enrichmentProvider: new StubEnrichmentProvider(),
+      narrativeGenerator: mockNarrative,
     });
 
     expect(result.status).toBe("completed");
-    expect(result.reportRun.reportSnapshot.narrative).toBeTruthy();
+    expect(result.reportRun.reportSnapshot.narrative).toBe(
+      "Structured comparison narrative for the workspace."
+    );
     expect(result.reportRun.consumedQuota).toBe(true);
     expect(result.decisionPass?.reportRunsUsed).toBe(3);
   });

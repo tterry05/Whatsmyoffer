@@ -6,7 +6,7 @@ This repository starts as the public marketing site and evolves into the full Wh
 
 | Phase | Scope |
 |-------|-------|
-| Now | Marketing homepage, demo personas, static negotiation/AI previews, waitlist, legal pages |
+| Now | Marketing homepage, demo personas, static negotiation/AI previews, legal pages |
 | Next | Supabase Auth, persistent workspace, server-mediated offer input, ephemeral offer-letter parsing, teaser report |
 | Then | Decision Pass, paid report generation, live enrichment, negotiation mode, AI export, deletion flow |
 
@@ -36,7 +36,7 @@ app/
     report/[id]/page.tsx
   middleware.ts
   api/
-    waitlist/route.ts
+    stripe/checkout, stripe/webhook
     stripe/checkout/route.ts
     stripe/webhook/route.ts
     parse-offer/route.ts
@@ -56,7 +56,7 @@ Public marketing pages remain mostly Server Components. Workspace pages use Serv
 | **Session** | `createServerClient` with cookie get/set on request/response |
 | **Validation** | `supabase.auth.getUser()` — reject stale JWTs |
 | **Unauthenticated** | Redirect to `/login?next={pathname}` |
-| **Authenticated on `/login`** | Redirect to `/dashboard` |
+| **Authenticated on `/login`** | Redirect to `/workspace` (or `?next=` target) |
 
 Marketing routes (`/`, `/privacy`, `/terms`) and API routes remain outside the matcher. API routes validate auth per-handler (Server Actions inherit session from cookies).
 

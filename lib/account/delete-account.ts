@@ -15,7 +15,7 @@ export async function deleteUserAccount(userId: string): Promise<DeleteAccountRe
   const { error: auditError } = await admin.from("audit_events").insert({
     user_id: userId,
     event_type: "account_delete_requested",
-    payload: {},
+    metadata: {},
   });
 
   if (auditError) {
@@ -30,7 +30,7 @@ export async function deleteUserAccount(userId: string): Promise<DeleteAccountRe
   const { error: completionAuditError } = await admin.from("audit_events").insert({
     user_id: userId,
     event_type: "account_delete_completed",
-    payload: {},
+    metadata: {},
   });
 
   if (completionAuditError) {

@@ -1,0 +1,12 @@
+{
+  "meta": ["facebook", "meta platforms", "meta platforms inc"],
+  "alphabet": ["google", "google llc", "google inc"],
+  "amazon": ["amazon.com", "amazon web services", "aws"],
+  "microsoft": ["msft", "microsoft corporation"],
+  "apple": ["apple inc", "apple computer"],
+  "netflix": ["netflix inc"],
+  "nvidia": ["nvidia corporation"],
+  "salesforce": ["salesforce.com", "salesforce inc"],
+  "stripe": ["stripe inc", "stripe payments"],
+  "openai": ["open ai", "openai inc"]
+}

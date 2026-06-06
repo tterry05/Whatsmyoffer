@@ -25,10 +25,24 @@ export interface EnrichmentResult {
   provider: string;
 }
 
+export const ALL_ENRICHMENT_CATEGORIES = [
+  ...HARD_FAIL_CATEGORIES,
+  "company_health",
+  ...DEGRADED_CATEGORIES,
+  "schools_family",
+] as const satisfies readonly EnrichmentCategory[];
+
+export interface EnrichmentContext {
+  companyName: string;
+  city?: string;
+  state?: string;
+  familyPriority?: boolean;
+}
+
 export interface EnrichmentProvider {
   fetchCategory(
     category: EnrichmentCategory,
-    context: { companyName: string; city?: string; state?: string }
+    context: EnrichmentContext
   ): Promise<EnrichmentResult>;
 }
 

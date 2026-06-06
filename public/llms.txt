@@ -25,6 +25,26 @@ What's My Offer helps professionals compare competing job offers using one adjus
 - Privacy policy: /privacy
 - Terms and conditions: /terms
 
+## Guides & Educational Resources
+
+- Guides Index: /guides
+- How to Compare Job Offers: /guides/compare-job-offers (Pillar guide detailing Adjusted Value calculations)
+- Salary vs. Adjusted Value: /guides/salary-vs-adjusted-value (Breakdown of Total Compensation vs Adjusted Value)
+- Salary Negotiation with a Competing Offer: /guides/negotiate-salary-competing-offer (Step-by-step negotiation script and playbook)
+- Remote vs. In-Office Offer Comparison: /guides/remote-vs-office-offer-comparison (Commute time opportunity cost and travel expenses model)
+- Cost of Living Salary Relocation Adjustment: /guides/cost-of-living-salary-adjustment (Preserving purchasing power when moving cities)
+- How to Evaluate Startup Equity: /guides/evaluating-startup-equity-offers (Valuing options vs RSUs and applying risk discounts)
+
+## City Matchups & Comparisons
+
+- Comparison Hub: /compare
+- Austin vs. Denver Salary: /compare/austin-vs-denver-salary
+- San Francisco vs. Seattle COL Adjusted Pay: /compare/sf-vs-seattle-col-adjusted-pay
+- SF vs. Austin Salary Relocation: /compare/sf-vs-austin-salary
+- NYC vs. Austin Salary Cost Comparison: /compare/nyc-vs-austin-salary
+- NYC vs. Miami Tax Comparison: /compare/nyc-vs-miami-tax-comparison
+- Chicago vs. Nashville Relocation: /compare/chicago-vs-nashville-relocation
+
 ## Data sources
 
 - Tax Foundation 2026 progressive rate tables

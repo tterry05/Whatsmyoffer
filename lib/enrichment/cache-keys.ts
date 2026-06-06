@@ -39,3 +39,30 @@ export function localEconomyCacheKey(
 export function companyHealthCacheKey(companySlug: string): string {
   return `company_health:${companySlug}:summary`;
 }
+
+export function newsMacroCacheKey(companySlug: string, year = DATA_YEAR): string {
+  return `news_macro:${companySlug}:${year}`;
+}
+
+export function qualityOfLifeCacheKey(
+  city: string,
+  state: string,
+  year = DATA_YEAR
+): string {
+  return `quality_of_life:${city.trim()}:${state.toUpperCase()}:composite:${year}`;
+}
+
+export function healthcareAccessCacheKey(
+  state: string,
+  year = DATA_YEAR
+): string {
+  return `healthcare_access:${state.toUpperCase()}:cmf:${year}`;
+}
+
+export function schoolsFamilyCacheKey(
+  city: string,
+  state: string,
+  year = DATA_YEAR
+): string {
+  return `schools_family:${city.trim()}:${state.toUpperCase()}:nces:${year}`;
+}

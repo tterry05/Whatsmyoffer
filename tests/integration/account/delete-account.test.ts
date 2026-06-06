@@ -12,7 +12,7 @@ vi.mock("@/lib/supabase/server", () => ({
 }));
 
 describe("hard account deletion", () => {
-  const auditEvents: Array<{ user_id: string; event_type: string; payload: unknown }> = [];
+  const auditEvents: Array<{ user_id: string; event_type: string; metadata: unknown }> = [];
   let deletedUserId: string | null = null;
 
   beforeEach(() => {
@@ -25,7 +25,7 @@ describe("hard account deletion", () => {
           throw new Error(`Unexpected table ${table}`);
         }
         return {
-          insert: vi.fn().mockImplementation((record: { user_id: string; event_type: string; payload: unknown }) => {
+          insert: vi.fn().mockImplementation((record: { user_id: string; event_type: string; metadata: unknown }) => {
             auditEvents.push(record);
             return Promise.resolve({ data: record, error: null });
           }),
@@ -55,7 +55,7 @@ describe("hard account deletion", () => {
     } as unknown as ReturnType<typeof createClient>);
   });
 
-  it("deletes the authenticated user and records payload-free audit events", async () => {
+  it("deletes the authenticated user and records metadata-free audit events", async () => {
     const result = await deleteUserAccount("user-1");
 
     expect(result.success).toBe(true);
@@ -63,8 +63,8 @@ describe("hard account deletion", () => {
     expect(auditEvents).toHaveLength(2);
     expect(auditEvents[0].event_type).toBe("account_delete_requested");
     expect(auditEvents[1].event_type).toBe("account_delete_completed");
-    expect(auditEvents[0].payload).toEqual({});
-    expect(auditEvents[1].payload).toEqual({});
+    expect(auditEvents[0].metadata).toEqual({});
+    expect(auditEvents[1].metadata).toEqual({});
   });
 
   it("route only allows the authenticated user to delete their own account", async () => {
