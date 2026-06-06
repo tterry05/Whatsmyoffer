@@ -4,7 +4,7 @@
 
 Agents **must read the relevant skill file** before working in that domain. This catalog maps every installed skill to What's My Offer implementation work, plus recommended skills to add from [skills.sh](https://skills.sh/).
 
-Also see [`START_HERE.md`](START_HERE.md) for execution workflow skills (superpowers).
+Also see [`README.md`](README.md) for execution workflow skills (superpowers).
 
 ---
 
@@ -167,4 +167,4 @@ When adding a skill:
 npx skills add <owner/repo@skill-name> -y
 ```
 
-Then add a row to the tables above and wire any blueprint references in `TRIGGER_TASKS.ts`, `TECHNICAL_DESIGN.md`, or `START_HERE.md`.
+Then add a row to the tables above and wire any blueprint references in `TRIGGER_TASKS.ts`, `TECHNICAL_DESIGN.md`, or `README.md`.

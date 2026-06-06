@@ -6,7 +6,7 @@ import { ComposableMap, Geographies, Geography, useMapContext, ZoomableGroup } f
 import statesTopo from "us-atlas/states-10m.json";
 
 import type { PersonaPin } from "@/lib/data";
-import { CITY_COORDINATES, getPinCoordinates } from "@/lib/city-coordinates";
+import { CITY_COORDINATES } from "@/lib/city-coordinates";
 import { cn } from "@/lib/utils";
 
 const MAP_BG = "#071017";
@@ -339,29 +339,4 @@ export function UsOfferMap(props: UsOfferMapProps) {
   );
 }
 
-export function buildPinEntries(
-  pins: PersonaPin[],
-  sortedPins: PersonaPin[],
-  getRankTheme: (rankIndex: number) => PinEntry["theme"],
-  stackValues: Record<string, string>,
-): PinEntry[] {
-  const locationCounts: Record<string, number> = {};
 
-  return pins.map((pin) => {
-    const loc = pin.location;
-    const count = locationCounts[loc] ?? 0;
-    locationCounts[loc] = count + 1;
-
-    const rankIndex = sortedPins.findIndex(
-      (candidate) => candidate.label === pin.label && candidate.location === pin.location,
-    );
-
-    return {
-      pin,
-      coordinates: getPinCoordinates(pin.location, count),
-      adjustedValue: stackValues[pin.label] ?? pin.value,
-      theme: getRankTheme(rankIndex >= 0 ? rankIndex : 3),
-      occurrenceIndex: count,
-    };
-  });
-}

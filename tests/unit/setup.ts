@@ -1,5 +1,8 @@
 import "@testing-library/jest-dom";
 import { vi } from "vitest";
+import { loadEnvConfig } from "@next/env";
+
+loadEnvConfig(process.cwd());
 
 Object.defineProperty(window, "matchMedia", {
   writable: true,

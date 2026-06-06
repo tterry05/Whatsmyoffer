@@ -1,4 +1,5 @@
 import { task } from "@trigger.dev/sdk";
+import { GEMINI_MODEL_FLASH } from "@/lib/ai/provider";
 import { generateNegotiationScript } from "@/lib/ai/negotiation-script";
 
 export const generateNegotiationScriptTask = task({
@@ -31,7 +32,7 @@ export const generateNegotiationScriptTask = task({
       script,
       providerMetadata: {
         provider: "google",
-        model: "gemini-2.5-flash",
+        model: GEMINI_MODEL_FLASH,
       },
     };
   },

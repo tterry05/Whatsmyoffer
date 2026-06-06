@@ -1,13 +1,13 @@
 import { GoogleGenAI } from "@google/genai";
+import { GEMINI_MODEL_FLASH } from "@/lib/ai/provider";
 import { env } from "@/lib/env";
 import type { EnrichmentResult } from "@/lib/enrichment/providers";
+import type { ReportOfferInput } from "@/lib/reports/build-snapshot";
 
 export interface ReportNarrativeInput {
   workspaceId: string;
-  companyName: string;
-  city?: string;
-  state?: string;
-  enrichmentResults: EnrichmentResult[];
+  offers: ReportOfferInput[];
+  enrichmentByOfferId: Record<string, EnrichmentResult[]>;
 }
 
 let client: GoogleGenAI | null = null;
@@ -22,19 +22,25 @@ function getGeminiClient(): GoogleGenAI {
 export async function generateReportNarrative(
   input: ReportNarrativeInput
 ): Promise<string> {
-  const location =
-    input.city && input.state ? `${input.city}, ${input.state}` : "unspecified";
-
-  const enrichmentSummary = input.enrichmentResults.map((result) => ({
-    category: result.category,
-    provider: result.provider,
-    degraded: result.degraded,
-    payload: result.payload,
+  const offerSummaries = input.offers.map((offer) => ({
+    offerId: offer.id,
+    companyName: offer.companyName,
+    title: offer.title ?? null,
+    location:
+      offer.city && offer.state ? `${offer.city}, ${offer.state}` : "unspecified",
+    baseSalary: offer.baseSalary ?? null,
+    adjustedValue: offer.adjustedValue ?? null,
+    enrichment: (input.enrichmentByOfferId[offer.id] ?? []).map((result) => ({
+      category: result.category,
+      provider: result.provider,
+      degraded: result.degraded,
+      payload: result.payload,
+    })),
   }));
 
   const ai = getGeminiClient();
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+    model: GEMINI_MODEL_FLASH,
     contents: [
       {
         role: "user",
@@ -43,13 +49,11 @@ export async function generateReportNarrative(
             text: [
               "Create a concise What's My Offer full report narrative.",
               "This is educational decision support — not tax, legal, or financial advice.",
-              "Explain adjusted value drivers, risk flags, and negotiation targets.",
+              "Explain adjusted value drivers, risk flags, and negotiation targets across all offers.",
               "Do not invent fields absent from the structured inputs.",
               "",
-              `Company: ${input.companyName}`,
-              `Location: ${location}`,
               `Workspace: ${input.workspaceId}`,
-              `Enrichment: ${JSON.stringify(enrichmentSummary)}`,
+              `Offers (${input.offers.length}): ${JSON.stringify(offerSummaries)}`,
             ].join("\n"),
           },
         ],

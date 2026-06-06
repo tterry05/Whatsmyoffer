@@ -1,4 +1,4 @@
-import { parseOfferEphemeral } from "@/lib/ai/provider";
+import { dispatchParseOfferJob } from "@/lib/trigger/dispatch";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 
@@ -25,9 +25,9 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Offer text is required" }, { status: 400 });
   }
 
-  const { parsed, metadata } = await parseOfferEphemeral({
+  const { parsed, metadata } = await dispatchParseOfferJob({
+    userId: user.id,
     text,
-    modelRoute: "flash_lite",
   });
 
   return NextResponse.json({

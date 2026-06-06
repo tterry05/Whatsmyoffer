@@ -30,17 +30,20 @@ app/
     terms/page.tsx
   (app)/
     login/page.tsx
-    dashboard/page.tsx
-    workspace/[id]/page.tsx
-    workspace/[id]/actions.ts
-    report/[id]/page.tsx
-  middleware.ts
+    layout.tsx
+    workspace/page.tsx
+    workspace/[workspaceId]/page.tsx
+    workspace/actions.ts
+    report/[reportRunId]/page.tsx
+    settings/page.tsx
+  proxy.ts
   api/
-    stripe/checkout, stripe/webhook
     stripe/checkout/route.ts
     stripe/webhook/route.ts
     parse-offer/route.ts
     reports/generate/route.ts
+    negotiation/generate/route.ts
+    exports/generate/route.ts
     account/delete/route.ts
 ```
 
@@ -48,11 +51,11 @@ Public marketing pages remain mostly Server Components. Workspace pages use Serv
 
 ## Auth middleware
 
-`middleware.ts` at the repo root protects authenticated product routes using `@supabase/ssr`.
+`proxy.ts` at the repo root protects authenticated product routes using `@supabase/ssr` (Next.js 16 convention; replaces the older `middleware.ts` name).
 
 | Setting | Value |
 |---------|-------|
-| **Matcher** | `/dashboard/:path*`, `/workspace/:path*`, `/report/:path*` |
+| **Matcher** | `/workspace/:path*`, `/report/:path*`, `/settings/:path*`, `/login` |
 | **Session** | `createServerClient` with cookie get/set on request/response |
 | **Validation** | `supabase.auth.getUser()` — reject stale JWTs |
 | **Unauthenticated** | Redirect to `/login?next={pathname}` |

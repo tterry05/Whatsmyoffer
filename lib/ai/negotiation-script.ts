@@ -1,4 +1,5 @@
 import { GoogleGenAI } from "@google/genai";
+import { GEMINI_MODEL_FLASH } from "@/lib/ai/provider";
 import { env } from "@/lib/env";
 
 export interface NegotiationScriptInput {
@@ -23,7 +24,7 @@ export async function generateNegotiationScript(
 ): Promise<string> {
   const ai = getGeminiClient();
   const response = await ai.models.generateContent({
-    model: "gemini-2.5-flash",
+    model: GEMINI_MODEL_FLASH,
     contents: [
       {
         role: "user",

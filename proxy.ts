@@ -50,7 +50,8 @@ export async function proxy(request: NextRequest) {
   const isProtectedRoute =
     pathname.startsWith("/dashboard") ||
     pathname.startsWith("/workspace") ||
-    pathname.startsWith("/report");
+    pathname.startsWith("/report") ||
+    pathname.startsWith("/settings");
 
   // Path for login page
   const isLoginRoute = pathname === "/login";
@@ -78,6 +79,7 @@ export const config = {
     "/dashboard/:path*",
     "/workspace/:path*",
     "/report/:path*",
+    "/settings",
     "/login",
   ],
 };

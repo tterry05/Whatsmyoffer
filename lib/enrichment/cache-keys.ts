@@ -24,6 +24,15 @@ export function salaryBenchmarkCacheKey(
   return `salary:${role.trim().toLowerCase()}:${location.trim().toLowerCase()}:${year}`;
 }
 
+export function levelsSalaryCacheKey(
+  companySlug: string,
+  role: string,
+  level: string,
+  location: string
+): string {
+  return `salary:${companySlug}:${role.trim().toLowerCase()}:${level.trim().toLowerCase()}:${location.trim().toLowerCase()}:levels`;
+}
+
 export function benefitsBenchmarkCacheKey(year = DATA_YEAR): string {
   return `benefits:tech:US:${year}`;
 }
@@ -38,6 +47,18 @@ export function localEconomyCacheKey(
 
 export function companyHealthCacheKey(companySlug: string): string {
   return `company_health:${companySlug}:summary`;
+}
+
+export function glassdoorSummaryCacheKey(companySlug: string): string {
+  return `company_health:${companySlug}:glassdoor:summary`;
+}
+
+export function blindSummaryCacheKey(companySlug: string): string {
+  return `company_health:${companySlug}:blind:summary`;
+}
+
+export function layoffsEventsCacheKey(companySlug: string): string {
+  return `company_health:${companySlug}:layoffs:events`;
 }
 
 export function newsMacroCacheKey(companySlug: string, year = DATA_YEAR): string {

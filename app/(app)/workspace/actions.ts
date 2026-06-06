@@ -1,9 +1,124 @@
 "use server";
 
+import { revalidatePath } from "next/cache";
 import { createClient } from "@/lib/supabase/server";
+import { isDecisionPassActive } from "@/lib/billing/entitlements";
 import { calculateAdjustedValue } from "@/lib/math/adjusted-value";
 import { normalizeOfferField, OfferField } from "@/lib/offers/field-values";
 import { OfferFieldValuesSchema } from "@/lib/offers/field-schema";
+import { getTeaserEnrichmentHighlights } from "@/lib/enrichment/teaser-enrichment";
+import { nextInputVersion } from "@/lib/reports/report-state";
+import {
+  WORKSPACE_PRIORITY_KEYS,
+  type EntitlementInfo,
+  type WorkspacePriorityKey,
+} from "@/lib/workspace/types";
+
+async function requireUser() {
+  const supabase = createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    throw new Error("Unauthorized");
+  }
+
+  return { supabase, user };
+}
+
+async function requireWorkspace(supabase: ReturnType<typeof createClient>, workspaceId: string, userId: string) {
+  const { data: workspace, error } = await supabase
+    .from("workspaces")
+    .select("id, user_id, input_version, status, priorities, current_offer_id")
+    .eq("id", workspaceId)
+    .single();
+
+  if (error || !workspace || workspace.user_id !== userId) {
+    throw new Error("Workspace not found or unauthorized");
+  }
+
+  return workspace;
+}
+
+async function bumpWorkspaceInputVersion(
+  supabase: ReturnType<typeof createClient>,
+  workspaceId: string,
+  currentVersion: number
+) {
+  const { error } = await supabase
+    .from("workspaces")
+    .update({ input_version: nextInputVersion(currentVersion) })
+    .eq("id", workspaceId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+}
+
+function buildOfferFields(input: CreateOfferInput): Record<string, OfferField> {
+  const fields: Record<string, OfferField> = {};
+  if (input.companyName !== undefined) fields.companyName = normalizeOfferField({ value: input.companyName });
+  if (input.title !== undefined) fields.title = normalizeOfferField({ value: input.title });
+  if (input.city !== undefined) fields.city = normalizeOfferField({ value: input.city });
+  if (input.state !== undefined) fields.state = normalizeOfferField({ value: input.state });
+  if (input.baseSalary !== undefined) fields.baseSalary = normalizeOfferField({ value: input.baseSalary });
+  if (input.targetBonusPct !== undefined) fields.targetBonusPct = normalizeOfferField({ value: input.targetBonusPct });
+  if (input.targetBonusValue !== undefined) fields.targetBonusValue = normalizeOfferField({ value: input.targetBonusValue });
+  if (input.signingBonus !== undefined) fields.signingBonus = normalizeOfferField({ value: input.signingBonus });
+  if (input.equityAnnualizedValue !== undefined) {
+    fields.equityAnnualizedValue = normalizeOfferField({ value: input.equityAnnualizedValue });
+  }
+  if (input.isCurrentJob !== undefined) fields.isCurrentJob = normalizeOfferField({ value: input.isCurrentJob });
+
+  if (input.benefits) {
+    if (input.benefits.employer401kValue !== undefined) {
+      fields.employer401kValue = normalizeOfferField({ value: input.benefits.employer401kValue });
+    }
+    if (input.benefits.employer401kMatchPct !== undefined) {
+      fields.employer401kMatchPct = normalizeOfferField({ value: input.benefits.employer401kMatchPct });
+    }
+    if (input.benefits.employer401kMaxMatchVal !== undefined) {
+      fields.employer401kMaxMatchVal = normalizeOfferField({ value: input.benefits.employer401kMaxMatchVal });
+    }
+    if (input.benefits.healthcarePremiumDeltaAnnual !== undefined) {
+      fields.healthcarePremiumDeltaAnnual = normalizeOfferField({
+        value: input.benefits.healthcarePremiumDeltaAnnual,
+      });
+    }
+    if (input.benefits.ptoValue !== undefined) {
+      fields.ptoValue = normalizeOfferField({ value: input.benefits.ptoValue });
+    }
+    if (input.benefits.ptoDays !== undefined) {
+      fields.ptoDays = normalizeOfferField({ value: input.benefits.ptoDays });
+    }
+  }
+
+  if (input.commute) {
+    if (input.commute.annualCost !== undefined) {
+      fields.annualCost = normalizeOfferField({ value: input.commute.annualCost });
+    }
+    if (input.commute.annualTimeValue !== undefined) {
+      fields.annualTimeValue = normalizeOfferField({ value: input.commute.annualTimeValue });
+    }
+  }
+
+  if (input.location?.colIndex !== undefined) {
+    fields.colIndex = normalizeOfferField({ value: input.location.colIndex });
+  }
+
+  return fields;
+}
+
+function validateOfferInput(input: Pick<CreateOfferInput, "state" | "baseSalary">) {
+  if (input.state !== undefined && input.state !== null && input.state.length !== 2) {
+    throw new Error("State must be a 2-character code");
+  }
+  if (input.baseSalary !== undefined && input.baseSalary !== null && input.baseSalary < 0) {
+    throw new Error("Base salary cannot be negative");
+  }
+}
 
 export interface CreateWorkspaceInput {
   name: string;
@@ -90,7 +205,7 @@ export async function createOfferAction(input: CreateOfferInput) {
   // 1. Verify workspace exists and belongs to the current user (RLS policy check emulation)
   const { data: workspace, error: wsError } = await supabase
     .from("workspaces")
-    .select("id, user_id")
+    .select("id, user_id, input_version")
     .eq("id", input.workspaceId)
     .single();
 
@@ -98,14 +213,7 @@ export async function createOfferAction(input: CreateOfferInput) {
     throw new Error("Workspace not found or unauthorized");
   }
 
-  // 2. Validate input constraints
-  if (input.state !== undefined && input.state !== null && input.state.length !== 2) {
-    throw new Error("State must be a 2-character code");
-  }
-
-  if (input.baseSalary !== undefined && input.baseSalary !== null && input.baseSalary < 0) {
-    throw new Error("Base salary cannot be negative");
-  }
+  validateOfferInput(input);
 
   // 3. Count existing offers to enforce max 6 limit and assign offer_order
   const { data: existingOffers, error: offersError } = await supabase
@@ -147,53 +255,7 @@ export async function createOfferAction(input: CreateOfferInput) {
   const breakdown = calculateAdjustedValue(mathInput);
   const adjustedValue = breakdown.adjustedValue;
 
-  // 5. Build and validate field_values JSONB
-  const fields: Record<string, OfferField> = {};
-  if (input.companyName !== undefined) fields.companyName = normalizeOfferField({ value: input.companyName });
-  if (input.title !== undefined) fields.title = normalizeOfferField({ value: input.title });
-  if (input.city !== undefined) fields.city = normalizeOfferField({ value: input.city });
-  if (input.state !== undefined) fields.state = normalizeOfferField({ value: input.state });
-  if (input.baseSalary !== undefined) fields.baseSalary = normalizeOfferField({ value: input.baseSalary });
-  if (input.targetBonusPct !== undefined) fields.targetBonusPct = normalizeOfferField({ value: input.targetBonusPct });
-  if (input.targetBonusValue !== undefined) fields.targetBonusValue = normalizeOfferField({ value: input.targetBonusValue });
-  if (input.signingBonus !== undefined) fields.signingBonus = normalizeOfferField({ value: input.signingBonus });
-  if (input.equityAnnualizedValue !== undefined) fields.equityAnnualizedValue = normalizeOfferField({ value: input.equityAnnualizedValue });
-  if (input.isCurrentJob !== undefined) fields.isCurrentJob = normalizeOfferField({ value: input.isCurrentJob });
-
-  if (input.benefits) {
-    if (input.benefits.employer401kValue !== undefined) {
-      fields.employer401kValue = normalizeOfferField({ value: input.benefits.employer401kValue });
-    }
-    if (input.benefits.employer401kMatchPct !== undefined) {
-      fields.employer401kMatchPct = normalizeOfferField({ value: input.benefits.employer401kMatchPct });
-    }
-    if (input.benefits.employer401kMaxMatchVal !== undefined) {
-      fields.employer401kMaxMatchVal = normalizeOfferField({ value: input.benefits.employer401kMaxMatchVal });
-    }
-    if (input.benefits.healthcarePremiumDeltaAnnual !== undefined) {
-      fields.healthcarePremiumDeltaAnnual = normalizeOfferField({ value: input.benefits.healthcarePremiumDeltaAnnual });
-    }
-    if (input.benefits.ptoValue !== undefined) {
-      fields.ptoValue = normalizeOfferField({ value: input.benefits.ptoValue });
-    }
-    if (input.benefits.ptoDays !== undefined) {
-      fields.ptoDays = normalizeOfferField({ value: input.benefits.ptoDays });
-    }
-  }
-
-  if (input.commute) {
-    if (input.commute.annualCost !== undefined) {
-      fields.annualCost = normalizeOfferField({ value: input.commute.annualCost });
-    }
-    if (input.commute.annualTimeValue !== undefined) {
-      fields.annualTimeValue = normalizeOfferField({ value: input.commute.annualTimeValue });
-    }
-  }
-
-  if (input.location?.colIndex !== undefined) {
-    fields.colIndex = normalizeOfferField({ value: input.location.colIndex });
-  }
-
+  const fields = buildOfferFields(input);
   const fieldValues = {
     schemaVersion: 1,
     fields,
@@ -231,7 +293,378 @@ export async function createOfferAction(input: CreateOfferInput) {
     throw new Error(insertError.message);
   }
 
+  await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version ?? 1);
+  revalidatePath(`/workspace/${input.workspaceId}`);
+  revalidatePath("/workspace");
+
   return newOffer;
+}
+
+export interface UpdateOfferInput extends CreateOfferInput {
+  offerId: string;
+}
+
+/**
+ * Updates an offer and bumps workspace input_version.
+ */
+export async function updateOfferAction(input: UpdateOfferInput) {
+  const { supabase, user } = await requireUser();
+  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+
+  validateOfferInput(input);
+
+  const { data: existingOffer, error: offerError } = await supabase
+    .from("offers")
+    .select("*")
+    .eq("id", input.offerId)
+    .eq("workspace_id", input.workspaceId)
+    .single();
+
+  if (offerError || !existingOffer) {
+    throw new Error("Offer not found");
+  }
+
+  const mathInput = {
+    compensation: {
+      baseSalary: input.baseSalary ?? existingOffer.base_salary,
+      targetBonusValue: input.targetBonusValue ?? existingOffer.target_bonus_value,
+      signingBonusAnnualized: input.signingBonus ?? existingOffer.signing_bonus,
+      equityAnnualizedValue: input.equityAnnualizedValue ?? existingOffer.equity_annualized_value,
+    },
+    location: {
+      city: input.city ?? existingOffer.city,
+      state: input.state ?? existingOffer.state,
+      colIndex: input.location?.colIndex,
+    },
+    benefits: input.benefits,
+    commute: input.commute,
+  };
+
+  const breakdown = calculateAdjustedValue(mathInput);
+  const fields = buildOfferFields(input);
+  const existingFieldValues = (existingOffer.field_values as { fields?: Record<string, OfferField> })?.fields ?? {};
+  const mergedFields = { ...existingFieldValues, ...fields };
+
+  const fieldValues = OfferFieldValuesSchema.parse({
+    schemaVersion: 1,
+    fields: mergedFields,
+  });
+
+  const { data: updatedOffer, error: updateError } = await supabase
+    .from("offers")
+    .update({
+      company_name: input.companyName,
+      title: input.title ?? null,
+      city: input.city ?? null,
+      state: input.state ?? null,
+      base_salary: input.baseSalary !== undefined ? input.baseSalary : existingOffer.base_salary,
+      target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : existingOffer.target_bonus_pct,
+      target_bonus_value:
+        input.targetBonusValue !== undefined ? input.targetBonusValue : existingOffer.target_bonus_value,
+      signing_bonus: input.signingBonus !== undefined ? input.signingBonus : existingOffer.signing_bonus,
+      equity_annualized_value:
+        input.equityAnnualizedValue !== undefined
+          ? input.equityAnnualizedValue
+          : existingOffer.equity_annualized_value,
+      is_current_job: input.isCurrentJob ?? existingOffer.is_current_job,
+      status: input.status ?? existingOffer.status,
+      adjusted_value: breakdown.adjustedValue,
+      adjusted_value_breakdown: breakdown,
+      field_values: fieldValues,
+    })
+    .eq("id", input.offerId)
+    .select()
+    .single();
+
+  if (updateError || !updatedOffer) {
+    throw new Error(updateError?.message || "Failed to update offer");
+  }
+
+  await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
+  revalidatePath(`/workspace/${input.workspaceId}`);
+
+  return updatedOffer;
+}
+
+/**
+ * Deletes an offer and bumps workspace input_version.
+ */
+export async function deleteOfferAction(input: { workspaceId: string; offerId: string }) {
+  const { supabase, user } = await requireUser();
+  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+
+  const { error: deleteError } = await supabase
+    .from("offers")
+    .delete()
+    .eq("id", input.offerId)
+    .eq("workspace_id", input.workspaceId);
+
+  if (deleteError) {
+    throw new Error(deleteError.message);
+  }
+
+  await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
+  revalidatePath(`/workspace/${input.workspaceId}`);
+
+  return { deleted: true };
+}
+
+/**
+ * Updates workspace decision priorities.
+ */
+export async function updateWorkspacePrioritiesAction(input: {
+  workspaceId: string;
+  priorities: WorkspacePriorityKey[];
+}) {
+  const { supabase, user } = await requireUser();
+  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+
+  const valid = input.priorities.filter((p) =>
+    WORKSPACE_PRIORITY_KEYS.includes(p as WorkspacePriorityKey)
+  );
+
+  const { error } = await supabase
+    .from("workspaces")
+    .update({
+      priorities: { schemaVersion: 1, items: valid },
+      input_version: nextInputVersion(workspace.input_version),
+    })
+    .eq("id", input.workspaceId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath(`/workspace/${input.workspaceId}`);
+  return { priorities: valid };
+}
+
+/**
+ * Marks a workspace as completed.
+ */
+export async function completeWorkspaceAction(input: { workspaceId: string }) {
+  const { supabase, user } = await requireUser();
+  await requireWorkspace(supabase, input.workspaceId, user.id);
+
+  const { error } = await supabase
+    .from("workspaces")
+    .update({
+      status: "completed",
+      completed_at: new Date().toISOString(),
+    })
+    .eq("id", input.workspaceId);
+
+  if (error) {
+    throw new Error(error.message);
+  }
+
+  revalidatePath(`/workspace/${input.workspaceId}`);
+  revalidatePath("/workspace");
+  return { completed: true };
+}
+
+/**
+ * Promotes an accepted offer to the user's current job baseline.
+ */
+export async function promoteAcceptedOfferAction(input: { workspaceId: string; offerId: string }) {
+  const { supabase, user } = await requireUser();
+  await requireWorkspace(supabase, input.workspaceId, user.id);
+
+  const { data: offer, error: offerError } = await supabase
+    .from("offers")
+    .select("id, status")
+    .eq("id", input.offerId)
+    .eq("workspace_id", input.workspaceId)
+    .single();
+
+  if (offerError || !offer) {
+    throw new Error("Offer not found");
+  }
+
+  const { error: offerUpdateError } = await supabase
+    .from("offers")
+    .update({ status: "accepted", is_current_job: true })
+    .eq("id", input.offerId);
+
+  if (offerUpdateError) {
+    throw new Error(offerUpdateError.message);
+  }
+
+  const { error: workspaceError } = await supabase
+    .from("workspaces")
+    .update({ current_offer_id: input.offerId })
+    .eq("id", input.workspaceId);
+
+  if (workspaceError) {
+    throw new Error(workspaceError.message);
+  }
+
+  revalidatePath(`/workspace/${input.workspaceId}`);
+  return { currentOfferId: input.offerId };
+}
+
+/**
+ * Returns active Decision Pass entitlement for the current user.
+ */
+export async function getWorkspaceEntitlementAction(): Promise<EntitlementInfo> {
+  const { supabase, user } = await requireUser();
+
+  const { data: activePass } = await supabase
+    .from("decision_passes")
+    .select("id, status, starts_at, expires_at, report_limit, report_runs_used")
+    .eq("user_id", user.id)
+    .eq("status", "active")
+    .gte("expires_at", new Date().toISOString())
+    .order("expires_at", { ascending: false })
+    .limit(1)
+    .maybeSingle();
+
+  if (!activePass || !isDecisionPassActive({
+    status: activePass.status,
+    startsAt: activePass.starts_at,
+    expiresAt: activePass.expires_at,
+  })) {
+    return { active: false, pass: null };
+  }
+
+  const remaining = Math.max(0, activePass.report_limit - activePass.report_runs_used);
+
+  return {
+    active: true,
+    pass: {
+      id: activePass.id,
+      expiresAt: activePass.expires_at,
+      reportLimit: activePass.report_limit,
+      reportRunsUsed: activePass.report_runs_used,
+      remaining,
+    },
+  };
+}
+
+/**
+ * Persists a negotiation script as a completed negotiation report run.
+ */
+export async function saveNegotiationScriptAction(input: {
+  workspaceId: string;
+  targetOfferId: string;
+  tone: "professional" | "assertive" | "warm";
+  audience: "recruiter" | "hiring_manager" | "hr";
+  script: string;
+  decisionPassId?: string | null;
+}) {
+  const { supabase, user } = await requireUser();
+  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+
+  const snapshot = {
+    schemaVersion: 1,
+    targetOfferId: input.targetOfferId,
+    tone: input.tone,
+    audience: input.audience,
+    script: input.script,
+    counteroffers: [] as Array<{ amount?: number; notes?: string; loggedAt: string }>,
+  };
+
+  const { data: reportRun, error } = await supabase
+    .from("report_runs")
+    .insert({
+      user_id: user.id,
+      workspace_id: input.workspaceId,
+      decision_pass_id: input.decisionPassId ?? null,
+      status: "completed",
+      run_kind: "negotiation",
+      input_version: workspace.input_version,
+      consumed_quota: false,
+      completed_at: new Date().toISOString(),
+      report_snapshot: snapshot,
+      provider_metadata: { source: "workspace/saveNegotiationScriptAction" },
+    })
+    .select()
+    .single();
+
+  if (error || !reportRun) {
+    throw new Error(error?.message || "Failed to save negotiation script");
+  }
+
+  revalidatePath(`/workspace/${input.workspaceId}`);
+  return { reportRunId: reportRun.id, snapshot };
+}
+
+/**
+ * Appends a counteroffer to an existing negotiation run or creates a new one.
+ */
+export async function saveCounterofferAction(input: {
+  workspaceId: string;
+  negotiationRunId?: string;
+  amount?: number;
+  notes?: string;
+}) {
+  const { supabase, user } = await requireUser();
+  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+
+  const entry = {
+    amount: input.amount,
+    notes: input.notes,
+    loggedAt: new Date().toISOString(),
+  };
+
+  if (input.negotiationRunId) {
+    const { data: existing, error: fetchError } = await supabase
+      .from("report_runs")
+      .select("id, report_snapshot")
+      .eq("id", input.negotiationRunId)
+      .eq("workspace_id", input.workspaceId)
+      .eq("run_kind", "negotiation")
+      .single();
+
+    if (fetchError || !existing) {
+      throw new Error("Negotiation run not found");
+    }
+
+    const snapshot = (existing.report_snapshot as Record<string, unknown>) ?? {};
+    const counteroffers = Array.isArray(snapshot.counteroffers)
+      ? [...(snapshot.counteroffers as typeof entry[]), entry]
+      : [entry];
+
+    const { error: updateError } = await supabase
+      .from("report_runs")
+      .update({ report_snapshot: { ...snapshot, counteroffers } })
+      .eq("id", input.negotiationRunId);
+
+    if (updateError) {
+      throw new Error(updateError.message);
+    }
+
+    revalidatePath(`/workspace/${input.workspaceId}`);
+    return { reportRunId: input.negotiationRunId, counteroffers };
+  }
+
+  const snapshot = {
+    schemaVersion: 1,
+    counteroffers: [entry],
+  };
+
+  const { data: reportRun, error } = await supabase
+    .from("report_runs")
+    .insert({
+      user_id: user.id,
+      workspace_id: input.workspaceId,
+      status: "completed",
+      run_kind: "negotiation",
+      input_version: workspace.input_version,
+      consumed_quota: false,
+      completed_at: new Date().toISOString(),
+      report_snapshot: snapshot,
+      provider_metadata: { source: "workspace/saveCounterofferAction" },
+    })
+    .select()
+    .single();
+
+  if (error || !reportRun) {
+    throw new Error(error?.message || "Failed to save counteroffer");
+  }
+
+  revalidatePath(`/workspace/${input.workspaceId}`);
+  return { reportRunId: reportRun.id, counteroffers: [entry] };
 }
 
 /**
@@ -260,7 +693,7 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
 
   const { data: offers, error: offersError } = await supabase
     .from("offers")
-    .select("id, company_name, adjusted_value, adjusted_value_breakdown")
+    .select("id, company_name, city, state, adjusted_value, adjusted_value_breakdown")
     .eq("workspace_id", input.workspaceId)
     .order("offer_order", { ascending: true });
 
@@ -276,6 +709,24 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
     }))
     .sort((a, b) => (b.adjustedValue ?? 0) - (a.adjustedValue ?? 0));
 
+  const enrichmentByOffer = await Promise.all(
+    (offers || []).map(
+      async (offer: {
+        id: string;
+        company_name: string;
+        city: string | null;
+        state: string | null;
+      }) => ({
+        offerId: offer.id,
+        highlights: await getTeaserEnrichmentHighlights({
+          companyName: offer.company_name,
+          city: offer.city,
+          state: offer.state,
+        }),
+      })
+    )
+  );
+
   const { data: reportRun, error: insertError } = await supabase
     .from("report_runs")
     .insert({
@@ -287,8 +738,8 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
       input_version: workspace.input_version,
       consumed_quota: false,
       completed_at: new Date().toISOString(),
-      report_snapshot: { rankings },
-      provider_metadata: { source: "workspace/generateTeaserReportAction" },
+      report_snapshot: { rankings, enrichmentByOffer },
+      provider_metadata: { source: "workspace/generateTeaserReportAction", mode: "cache-only" },
     })
     .select()
     .single();
@@ -300,6 +751,7 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
   return {
     reportRunId: reportRun.id,
     rankings,
+    enrichmentByOffer,
     inputVersion: workspace.input_version,
   };
 }

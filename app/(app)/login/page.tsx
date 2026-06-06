@@ -1,9 +1,13 @@
 "use client";
 
 import { useState, Suspense, useMemo } from "react";
+import Link from "next/link";
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
 import { getBrowserSupabaseConfig } from "@/lib/supabase/client-config";
+
+const inputClass =
+  "w-full rounded-xl border border-white/10 bg-brand-surface-2 px-3 py-2.5 text-sm text-brand-text placeholder:text-brand-muted focus:border-brand-gold/40 focus:outline-none";
 
 function LoginForm() {
   const supabaseConfig = useMemo(() => getBrowserSupabaseConfig(), []);
@@ -31,14 +35,14 @@ function LoginForm() {
 
   if (!supabase) {
     return (
-      <div className="w-full max-w-md space-y-4 bg-white p-8 rounded-lg shadow-sm border border-gray-200">
-        <h2 className="text-center text-xl font-semibold text-gray-900">
+      <div className="surface w-full max-w-md space-y-4 rounded-2xl p-8">
+        <h2 className="text-center font-display text-xl text-brand-text">
           Authentication is not configured
         </h2>
-        <p className="text-sm text-gray-600 text-center">
-          Set <code className="text-xs">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
-          <code className="text-xs">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in your environment,
-          then restart the app.
+        <p className="text-center text-sm text-brand-muted">
+          Set <code className="text-xs text-brand-gold">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
+          <code className="text-xs text-brand-gold">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in your
+          environment, then restart the app.
         </p>
       </div>
     );
@@ -110,13 +114,21 @@ function LoginForm() {
   };
 
   return (
-    <div className="w-full max-w-md space-y-8 bg-white p-8 rounded-lg shadow-sm border border-gray-200">
+    <div className="surface w-full max-w-md space-y-8 rounded-2xl p-8">
       <div>
-        <h2 className="mt-6 text-center text-3xl font-bold tracking-tight text-gray-900">
-          {"Sign in to What's My Offer"}
+        <Link href="/" className="mb-6 inline-flex items-center gap-2.5">
+          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-brand-gold/25 bg-brand-gold/10 font-display text-sm font-semibold text-brand-gold">
+            W
+          </span>
+          <span className="font-display text-[15px] tracking-tight text-brand-text">
+            What&apos;s My Offer
+          </span>
+        </Link>
+        <h2 className="font-display text-3xl tracking-tight text-brand-text">
+          Sign in to your workspace
         </h2>
-        <p className="mt-2 text-center text-sm text-gray-500">
-          Access your workspace to compare offers and run reports.
+        <p className="mt-2 text-sm text-brand-muted">
+          Compare offers, run reports, and negotiate from strength.
         </p>
       </div>
 
@@ -124,7 +136,7 @@ function LoginForm() {
         type="button"
         onClick={handleGoogleSignIn}
         disabled={loading}
-        className="flex w-full items-center justify-center gap-3 rounded-md border border-gray-300 bg-white px-4 py-2.5 text-sm font-medium text-gray-700 transition-colors hover:bg-gray-50 disabled:opacity-50"
+        className="flex w-full items-center justify-center gap-3 rounded-xl border border-white/10 bg-brand-surface-2 px-4 py-2.5 text-sm font-medium text-brand-text transition-colors hover:border-white/20 disabled:opacity-50"
       >
         <svg className="h-5 w-5" viewBox="0 0 24 24" aria-hidden="true">
           <path
@@ -149,25 +161,25 @@ function LoginForm() {
 
       <div className="relative">
         <div className="absolute inset-0 flex items-center">
-          <div className="w-full border-t border-gray-200" />
+          <div className="w-full border-t border-white/10" />
         </div>
         <div className="relative flex justify-center text-sm">
-          <span className="bg-white px-2 text-gray-500">or use email</span>
+          <span className="bg-brand-surface px-2 text-brand-muted">or use email</span>
         </div>
       </div>
 
       <form className="space-y-6" onSubmit={handleLogin}>
-        {error && (
-          <div className="rounded-md bg-red-50 p-4 text-sm text-red-700">
+        {error ? (
+          <div className="rounded-xl border border-red-500/30 bg-red-500/10 p-4 text-sm text-red-300">
             {error}
           </div>
-        )}
-        {message && (
-          <div className="rounded-md bg-green-50 p-4 text-sm text-green-700">
+        ) : null}
+        {message ? (
+          <div className="rounded-xl border border-brand-teal/30 bg-brand-teal/10 p-4 text-sm text-brand-teal">
             {message}
           </div>
-        )}
-        <div className="space-y-4 rounded-md shadow-xs">
+        ) : null}
+        <div className="space-y-4">
           <div>
             <label htmlFor="email-address" className="sr-only">
               Email address
@@ -178,7 +190,7 @@ function LoginForm() {
               type="email"
               autoComplete="email"
               required
-              className="relative block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 placeholder-gray-500 focus:z-10 focus:border-indigo-500 focus:outline-hidden focus:ring-indigo-500 sm:text-sm"
+              className={inputClass}
               placeholder="Email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -194,7 +206,7 @@ function LoginForm() {
               type="password"
               autoComplete="current-password"
               required
-              className="relative block w-full rounded-md border border-gray-300 px-3 py-2 text-gray-900 placeholder-gray-500 focus:z-10 focus:border-indigo-500 focus:outline-hidden focus:ring-indigo-500 sm:text-sm"
+              className={inputClass}
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
@@ -202,11 +214,11 @@ function LoginForm() {
           </div>
         </div>
 
-        <div className="flex items-center justify-between gap-4">
+        <div className="flex flex-col gap-3 sm:flex-row">
           <button
             type="submit"
             disabled={loading}
-            className="group relative flex w-full justify-center rounded-md border border-transparent bg-indigo-600 py-2 px-4 text-sm font-medium text-white hover:bg-indigo-700 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 cursor-pointer"
+            className="flex w-full justify-center rounded-full border border-brand-gold/40 bg-brand-gold/20 px-4 py-2.5 text-sm font-semibold text-brand-gold transition-colors hover:bg-brand-gold/30 disabled:opacity-50"
           >
             {loading ? "Signing in..." : "Sign in"}
           </button>
@@ -214,7 +226,7 @@ function LoginForm() {
             type="button"
             onClick={handleSignUp}
             disabled={loading}
-            className="group relative flex w-full justify-center rounded-md border border-gray-300 bg-white py-2 px-4 text-sm font-medium text-gray-700 hover:bg-gray-50 focus:outline-hidden focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:opacity-50 cursor-pointer"
+            className="flex w-full justify-center rounded-full border border-white/10 bg-brand-surface-2 px-4 py-2.5 text-sm font-medium text-brand-text transition-colors hover:border-white/20 disabled:opacity-50"
           >
             Sign up
           </button>
@@ -226,12 +238,14 @@ function LoginForm() {
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-screen flex-col items-center justify-center bg-gray-50 py-12 px-4 sm:px-6 lg:px-8">
-      <Suspense fallback={
-        <div className="w-full max-w-md space-y-8 bg-white p-8 rounded-lg shadow-sm border border-gray-200 flex items-center justify-center">
-          <div className="text-gray-500 text-sm">Loading login page...</div>
-        </div>
-      }>
+    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
+      <Suspense
+        fallback={
+          <div className="surface flex w-full max-w-md items-center justify-center rounded-2xl p-8">
+            <div className="text-sm text-brand-muted">Loading login page...</div>
+          </div>
+        }
+      >
         <LoginForm />
       </Suspense>
     </div>

@@ -2,6 +2,10 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { createWorkspaceAction, createOfferAction } from "@/app/(app)/workspace/actions";
 import { createClient } from "@/lib/supabase/server";
 
+vi.mock("next/cache", () => ({
+  revalidatePath: vi.fn(),
+}));
+
 vi.mock("@/lib/supabase/server", () => {
   return {
     createClient: vi.fn(),
@@ -13,6 +17,7 @@ interface MockWorkspace {
   user_id: string;
   name: string;
   status?: string;
+  input_version?: number;
   [key: string]: unknown;
 }
 
@@ -47,6 +52,7 @@ describe("Workspace and Offer Server Actions", () => {
       from: vi.fn().mockImplementation((table: string) => {
         const dataStore = table === "workspaces" ? mockWorkspaces : mockOffers;
         let currentFilter: (row: Record<string, unknown>) => boolean = () => true;
+        let pendingUpdates: Record<string, unknown> | null = null;
 
         const chain = {
           data: [] as unknown[],
@@ -57,6 +63,7 @@ describe("Workspace and Offer Server Actions", () => {
               const newRec = {
                 id: (item.id as string) || `uuid-${Math.random()}`,
                 user_id: (item.user_id as string) || currentUser?.id,
+                input_version: table === "workspaces" ? 1 : undefined,
                 created_at: new Date().toISOString(),
                 updated_at: new Date().toISOString(),
                 ...item,
@@ -74,9 +81,24 @@ describe("Workspace and Offer Server Actions", () => {
           select: vi.fn().mockImplementation(() => {
             return chain;
           }),
+          update: vi.fn().mockImplementation((updates: Record<string, unknown>) => {
+            pendingUpdates = updates;
+            return chain;
+          }),
+          delete: vi.fn().mockImplementation(() => {
+            return chain;
+          }),
           eq: vi.fn().mockImplementation((column: string, value: unknown) => {
             const prevFilter = currentFilter;
             currentFilter = (row: { [key: string]: unknown }) => prevFilter(row) && row[column] === value;
+
+            if (pendingUpdates) {
+              (dataStore as Record<string, unknown>[])
+                .filter(currentFilter)
+                .forEach((row) => Object.assign(row, pendingUpdates));
+              pendingUpdates = null;
+            }
+
             return chain;
           }),
           single: vi.fn().mockImplementation(async () => {

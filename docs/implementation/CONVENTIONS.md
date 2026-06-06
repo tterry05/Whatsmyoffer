@@ -156,18 +156,13 @@ When changing offer math:
 - Nudges must stay on land.
 - Pins show adjusted value from stack, not headline gross.
 
-## Frozen marketing and demo (forever)
+## Marketing and demo updates
 
-The public landing page and interactive demo map are **immutable** after product launch:
+The public landing page and interactive demo map can be updated for performance optimizations, bug fixes, and as requested by the user:
 
-- Do not edit `app/(marketing)/` homepage flow, demo components, `lib/data.ts`, `lib/map-data.ts`, `lib/city-coordinates.ts` (for demo pins), `components/UsOfferMap.tsx`, or demo copy/SEO for the homepage.
+- Editing `app/(marketing)/` homepage flow, demo components, `lib/data.ts`, `lib/map-data.ts`, `lib/city-coordinates.ts` (for demo pins), `components/UsOfferMap.tsx`, or demo copy/SEO for the homepage is permitted.
 - Product routes (`app/(app)/`, workspace APIs, enrichment, billing) are separate — build new UI there.
-- Exception: explicit user request to change marketing, or a critical security/legal fix on legal pages only.
-
-## Content
-
-- FAQ content lives in `faqItems` in `lib/data.ts` (frozen — do not edit for product work).
-- Demo negotiation and AI preview sections remain static forever.
+- Content edits (FAQ, negotiation templates) can be updated to improve user experience.
 - Persona picker shows name, role, and offer count; no dollar amounts in picker.
 
 ## SEO

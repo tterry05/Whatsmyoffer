@@ -1,6 +1,6 @@
 # What's My Offer Implementation Plan
 
-> **For agentic workers:** Read `docs/implementation/START_HERE.md` first. REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
+> **For agentic workers:** Read `docs/implementation/README.md` first. REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Build the authenticated What's My Offer workspace with server-mediated Supabase data access, Decision Pass entitlements, ephemeral offer parsing, paid report snapshots, live enrichment, and TDD verification.
 

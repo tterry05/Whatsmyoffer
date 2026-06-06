@@ -12,7 +12,7 @@ What's My Offer helps professionals compare competing job offers using one adjus
 - Current job baseline: The user's existing role is treated as the comparison anchor.
 - Negotiation export: Email drafts and talking points grounded in the adjusted comparison.
 - AI export: Five structured prompt scenarios for external LLMs (pressure-test, explain, rehearse, walk-away, priorities).
-- Pricing: $10/month subscription for full report access during an active offer decision.
+- Pricing: $15 one-time Decision Pass for full report access (90 days, 10 full report runs per pass).
 
 ## Data & privacy
 

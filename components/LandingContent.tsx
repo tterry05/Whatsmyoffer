@@ -3,18 +3,36 @@
 import { useState } from "react";
 import { personas } from "@/lib/data";
 
+import dynamic from "next/dynamic";
+
 import { Navbar } from "@/components/Navbar";
-import { InteractivePersonaMap } from "@/components/InteractivePersonaMap";
 import { HeroSection } from "@/components/HeroSection";
 import { DataPointsSection } from "@/components/DataPointsSection";
 import { ProofSection } from "@/components/ProblemSection";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
-import { NegotiationSection } from "@/components/NegotiationSection";
-import { AIExportSection } from "@/components/AIExportSection";
 import { ReportUnlockSection } from "@/components/ReportUnlockSection";
-import { FAQSection } from "@/components/FAQSection";
 import { CTASection } from "@/components/CTASection";
 import { Footer } from "@/components/Footer";
+
+const InteractivePersonaMap = dynamic(
+  () => import("@/components/InteractivePersonaMap").then((mod) => mod.InteractivePersonaMap),
+  { ssr: true }
+);
+
+const NegotiationSection = dynamic(
+  () => import("@/components/NegotiationSection").then((mod) => mod.NegotiationSection),
+  { ssr: true }
+);
+
+const AIExportSection = dynamic(
+  () => import("@/components/AIExportSection").then((mod) => mod.AIExportSection),
+  { ssr: true }
+);
+
+const FAQSection = dynamic(
+  () => import("@/components/FAQSection").then((mod) => mod.FAQSection),
+  { ssr: true }
+);
 
 export function LandingContent() {
   const [activePersonaId, setActivePersonaId] = useState(personas[0].id);

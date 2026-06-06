@@ -1,5 +1,6 @@
 import { generateReportNarrative } from "@/lib/ai/report-narrative";
 import { consumeQuotaForReportRun } from "@/lib/billing/consume-quota";
+import { enrichmentDedupeKey } from "@/lib/enrichment/orchestrate";
 import { createProductionEnrichmentProvider } from "@/lib/enrichment/providers";
 import {
   ALL_ENRICHMENT_CATEGORIES,
@@ -7,6 +8,7 @@ import {
   type EnrichmentProvider,
   type EnrichmentResult,
 } from "@/lib/enrichment/providers";
+import { buildFullReportSnapshot, type ReportOfferInput } from "@/lib/reports/build-snapshot";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 export interface ReportRunRecord {
@@ -30,39 +32,81 @@ export interface DecisionPassRecord {
 export interface FullReportTaskInput {
   workspaceId: string;
   reportRunId: string;
-  companyName: string;
-  city?: string;
-  state?: string;
+  inputVersion: number;
+  offers: ReportOfferInput[];
   familyPriority?: boolean;
   reportRun: ReportRunRecord;
   decisionPass: DecisionPassRecord | null;
   enrichmentProvider?: EnrichmentProvider;
+  enrichmentByOfferId?: Record<string, EnrichmentResult[]>;
   narrativeGenerator?: typeof generateReportNarrative;
 }
 
+export async function runFullEnrichmentForOffers(
+  input: Pick<
+    FullReportTaskInput,
+    "offers" | "familyPriority" | "enrichmentProvider"
+  >
+): Promise<{
+  enrichmentByOfferId: Record<string, EnrichmentResult[]>;
+  degraded: boolean;
+}> {
+  const provider = input.enrichmentProvider ?? createProductionEnrichmentProvider();
+  const cache = new Map<string, EnrichmentResult[]>();
+  const enrichmentByOfferId: Record<string, EnrichmentResult[]> = {};
+
+  for (const offer of input.offers) {
+    const key = enrichmentDedupeKey(offer);
+    if (!cache.has(key)) {
+      const results = await Promise.all(
+        ALL_ENRICHMENT_CATEGORIES.map((category) =>
+          provider.fetchCategory(category, {
+            companyName: offer.companyName,
+            city: offer.city ?? undefined,
+            state: offer.state ?? undefined,
+            familyPriority: input.familyPriority,
+          })
+        )
+      );
+      cache.set(key, results);
+    }
+    enrichmentByOfferId[offer.id] = cache.get(key)!;
+  }
+
+  const degraded = Object.values(enrichmentByOfferId)
+    .flat()
+    .some((result) => result.degraded);
+
+  return { enrichmentByOfferId, degraded };
+}
+
+/** @deprecated Use runFullEnrichmentForOffers for multi-offer workspaces. */
 export async function runFullEnrichment(
   input: Pick<
     FullReportTaskInput,
-    "companyName" | "city" | "state" | "familyPriority" | "enrichmentProvider"
-  >
+    "familyPriority" | "enrichmentProvider"
+  > & {
+    companyName: string;
+    city?: string;
+    state?: string;
+  }
 ): Promise<{ categories: EnrichmentCategory[]; results: EnrichmentResult[]; degraded: boolean }> {
-  const provider = input.enrichmentProvider ?? createProductionEnrichmentProvider();
-  const categories = [...ALL_ENRICHMENT_CATEGORIES];
+  const offer: ReportOfferInput = {
+    id: "single-offer",
+    companyName: input.companyName,
+    city: input.city,
+    state: input.state,
+  };
 
-  const results = await Promise.all(
-    categories.map((category) =>
-      provider.fetchCategory(category, {
-        companyName: input.companyName,
-        city: input.city,
-        state: input.state,
-        familyPriority: input.familyPriority,
-      })
-    )
-  );
+  const { enrichmentByOfferId, degraded } = await runFullEnrichmentForOffers({
+    offers: [offer],
+    familyPriority: input.familyPriority,
+    enrichmentProvider: input.enrichmentProvider,
+  });
 
-  const degraded = results.some((result) => result.degraded);
+  const results = enrichmentByOfferId[offer.id] ?? [];
 
-  return { categories, results, degraded };
+  return { categories: [...ALL_ENRICHMENT_CATEGORIES], results, degraded };
 }
 
 export async function generateFullReportSnapshot(
@@ -73,9 +117,14 @@ export async function generateFullReportSnapshot(
   decisionPass: DecisionPassRecord | null;
   failureCode?: string;
 }> {
-  let enrichment: Awaited<ReturnType<typeof runFullEnrichment>>;
+  let enrichmentByOfferId: Record<string, EnrichmentResult[]>;
   try {
-    enrichment = await runFullEnrichment(input);
+    if (input.enrichmentByOfferId) {
+      enrichmentByOfferId = input.enrichmentByOfferId;
+    } else {
+      const enrichment = await runFullEnrichmentForOffers(input);
+      enrichmentByOfferId = enrichment.enrichmentByOfferId;
+    }
   } catch (error) {
     return {
       status: "failed",
@@ -93,10 +142,8 @@ export async function generateFullReportSnapshot(
   try {
     narrative = await generateNarrative({
       workspaceId: input.workspaceId,
-      companyName: input.companyName,
-      city: input.city,
-      state: input.state,
-      enrichmentResults: enrichment.results,
+      offers: input.offers,
+      enrichmentByOfferId,
     });
   } catch (error) {
     return {
@@ -110,22 +157,18 @@ export async function generateFullReportSnapshot(
     };
   }
 
+  const snapshot = buildFullReportSnapshot({
+    workspaceId: input.workspaceId,
+    inputVersion: input.inputVersion,
+    offers: input.offers,
+    enrichmentByOfferId,
+    narrative,
+  });
+
   const completedRun: ReportRunRecord = {
     ...input.reportRun,
     status: "completed",
-    reportSnapshot: {
-      schemaVersion: 1,
-      workspaceId: input.workspaceId,
-      reportRunId: input.reportRunId,
-      rankings: [],
-      narrative,
-      enrichment: enrichment.results.map((result) => ({
-        category: result.category,
-        provider: result.provider,
-        degraded: result.degraded,
-        payload: result.payload,
-      })),
-    },
+    reportSnapshot: snapshot as unknown as Record<string, unknown>,
   };
 
   const quotaResult = consumeQuotaForReportRun(
@@ -171,6 +214,7 @@ export async function executeFullReportJob(input: {
   userId: string;
   decisionPassId: string;
   enrichmentProvider?: EnrichmentProvider;
+  enrichmentByOfferId?: Record<string, EnrichmentResult[]>;
   narrativeGenerator?: typeof generateReportNarrative;
 }): Promise<{ status: "completed" | "failed"; failureCode?: string }> {
   const supabase = createAdminClient();
@@ -205,7 +249,7 @@ export async function executeFullReportJob(input: {
 
   const { data: workspace, error: workspaceError } = await supabase
     .from("workspaces")
-    .select("priorities")
+    .select("priorities, input_version")
     .eq("id", input.workspaceId)
     .single();
 
@@ -215,15 +259,38 @@ export async function executeFullReportJob(input: {
 
   const familyPriority = workspaceHasFamilyPriority(workspace?.priorities);
 
-  const { data: primaryOffer, error: offerError } = await supabase
+  const { data: offerRows, error: offerError } = await supabase
     .from("offers")
-    .select("company_name, city, state")
+    .select(
+      "id, company_name, title, city, state, base_salary, target_bonus_value, signing_bonus, equity_annualized_value, adjusted_value, adjusted_value_breakdown, offer_order"
+    )
     .eq("workspace_id", input.workspaceId)
-    .order("offer_order", { ascending: true })
-    .limit(1)
-    .maybeSingle();
+    .order("offer_order", { ascending: true });
 
-  if (offerError || !primaryOffer?.company_name) {
+  if (offerError || !offerRows?.length) {
+    throw new Error("Workspace must contain at least one offer with a company name");
+  }
+
+  const offers: ReportOfferInput[] = offerRows
+    .filter((row) => row.company_name)
+    .map((row) => ({
+      id: row.id,
+      companyName: row.company_name as string,
+      title: row.title,
+      city: row.city,
+      state: row.state,
+      baseSalary: row.base_salary != null ? Number(row.base_salary) : null,
+      targetBonusValue: row.target_bonus_value != null ? Number(row.target_bonus_value) : null,
+      signingBonus: row.signing_bonus != null ? Number(row.signing_bonus) : null,
+      equityAnnualizedValue:
+        row.equity_annualized_value != null ? Number(row.equity_annualized_value) : null,
+      adjustedValue: row.adjusted_value != null ? Number(row.adjusted_value) : null,
+      adjustedValueBreakdown:
+        (row.adjusted_value_breakdown as Record<string, unknown> | null) ?? null,
+      offerOrder: row.offer_order,
+    }));
+
+  if (offers.length === 0) {
     throw new Error("Workspace must contain at least one offer with a company name");
   }
 
@@ -235,9 +302,8 @@ export async function executeFullReportJob(input: {
   const snapshot = await generateFullReportSnapshot({
     workspaceId: input.workspaceId,
     reportRunId: input.reportRunId,
-    companyName: primaryOffer.company_name,
-    city: primaryOffer.city ?? undefined,
-    state: primaryOffer.state ?? undefined,
+    inputVersion: workspace.input_version,
+    offers,
     familyPriority,
     reportRun: {
       id: reportRun.id,
@@ -256,6 +322,7 @@ export async function executeFullReportJob(input: {
       reportRunsUsed: decisionPass.report_runs_used,
     },
     enrichmentProvider: input.enrichmentProvider,
+    enrichmentByOfferId: input.enrichmentByOfferId,
     narrativeGenerator: input.narrativeGenerator,
   });
 

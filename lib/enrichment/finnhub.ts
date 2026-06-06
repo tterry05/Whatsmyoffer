@@ -1,4 +1,6 @@
 import { env } from "@/lib/env";
+import companyAliases from "@/lib/enrichment/company-aliases.json";
+import { resolveAliasSlug } from "@/lib/enrichment/company-slug";
 
 export interface FinnhubNewsItem {
   headline: string;
@@ -13,20 +15,37 @@ export interface FinnhubNewsResult {
   sentiment: "positive" | "mixed" | "negative" | "unknown";
 }
 
-export async function fetchCompanyNews(
-  companyName: string
-): Promise<FinnhubNewsResult | null> {
+function resolveSearchQuery(companyName: string, companySlug?: string): string {
+  const slug = companySlug ?? resolveAliasSlug(companyName);
+  const aliases = companyAliases as Record<string, string[]>;
+
+  for (const [canonical, variants] of Object.entries(aliases)) {
+    if (slug === canonical) {
+      const displayName = variants[0] ?? canonical;
+      return displayName;
+    }
+  }
+
+  return companyName;
+}
+
+export async function fetchCompanyNews(input: {
+  companyName: string;
+  companySlug?: string;
+}): Promise<FinnhubNewsResult | null> {
   const apiKey = env.FINNHUB_API_KEY;
   if (!apiKey) {
     return null;
   }
+
+  const searchQuery = resolveSearchQuery(input.companyName, input.companySlug);
 
   const from = new Date();
   from.setDate(from.getDate() - 30);
   const to = new Date();
 
   const params = new URLSearchParams({
-    q: companyName,
+    q: searchQuery,
     from: from.toISOString().slice(0, 10),
     to: to.toISOString().slice(0, 10),
     token: apiKey,

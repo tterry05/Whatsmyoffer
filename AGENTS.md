@@ -1,119 +1,95 @@
 # What's My Offer — Agent Instructions
 
-Agent-agnostic guide for any coding assistant working in this repository.
+Welcome to the **What's My Offer (WMO)** codebase. WMO is a US job-offer comparison product that helps users compare current jobs and competing offers using **Adjusted Value** — a single normalized yearly number.
 
-## What this is
+This document serves as the primary router and operational guide for any agentic or human developer working in this repository.
 
-**What's My Offer (WMO)** is a US job-offer comparison product. Users compare their current job and competing offers using **Adjusted Value** — one yearly number after taxes, cost of living, benefits, and work-structure trade-offs.
+---
 
-| | |
-|---|---|
-| **Repo** | This folder (`prototypes/landing`) is the git root and will grow into the full application |
-| **Phase** | Public marketing site today → authenticated workspace, offer input, live report, negotiation loop per PRD |
-| **PRD** | `docs/implementation/PRD.md` — source of truth for product scope and flows |
-| **Implementation** | `docs/implementation/START_HERE.md` — full app build guide and execution plan |
-| **Skills catalog** | `docs/implementation/SKILLS.md` — all agent skills for implementation |
-| **Stack** | Next.js 16 App Router, React 19, TypeScript, Tailwind 4, Vercel, Supabase, Stripe, Trigger.dev, Gemini |
-| **Domain** | `whatsmyoffer.com` (`NEXT_PUBLIC_SITE_URL`) |
+## 1. Core Product Concepts ("The Magic")
 
-The authenticated product is built **alongside** the existing marketing site — not on top of it. **The landing page and interactive demo are frozen forever.** Do not modify marketing routes, demo personas, map pins, `lib/data.ts`, `lib/map-data.ts`, `UsOfferMap.tsx`, or demo copy unless the user explicitly requests a marketing change.
+To work effectively here, you must understand the key logic that makes the product work:
 
-New product work lives under `app/(app)/`, new APIs, and new `lib/` modules. Preserve Adjusted Value math patterns in the **product** codebase; the demo remains a fixed reference showcase.
+*   **Adjusted Value Model:**
+    Every offer is compared using: `gross + tax + COL + benefits + flex` adjustments. This produces a single, comparable yearly figure. The core math rules and field schemas are documented in [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
+*   **Ephemeral Parsing Policy:**
+    We do **not** persist uploaded offer letter files (PDFs) or raw extracted text in our application database. We ephemerally parse the data via Gemini / Trigger.dev, and only save structured fields once reviewed and validated by the user.
+*   **Report Generation Lifecycle:**
+    Full reports are paid, immutable snapshots. If a user edits their workspace inputs after generating a report, we do **not** auto-regenerate. Instead, we mark the existing report snapshot as stale and show a stale-input warning banner with a rerun CTA.
 
-## Read first
+---
 
-1. `.agents/skills/using-superpowers/SKILL.md` — how to find and use skills (always)
-2. `docs/implementation/START_HERE.md` — how to build the full app (if implementing product features)
-3. `docs/implementation/SKILLS.md` — which skills apply to which work
-4. `docs/implementation/PRD.md` — what we are building toward
-5. `docs/implementation/ARCHITECTURE.md` — layout and planned evolution
-6. `docs/implementation/CONVENTIONS.md` — coding, data, and SEO rules
-7. `docs/DEMO_DATA_AUDIT.md` — demo number credibility audit (required before marketing)
+## 2. Architecture & Boundaries
 
-## Agent skills (`.agents/skills/`)
+*   **The Runtime Stack:**
+    *   Next.js 16 App Router & React 19
+    *   Tailwind CSS 4
+    *   Supabase (Postgres Database, Auth, RLS, Edge Functions)
+    *   Trigger.dev v3 (Durable background tasks)
+    *   Stripe (Checkout Sessions & Webhooks)
+    *   Gemini API (Parser & narrative generator)
+*   **Data Access Boundary:**
+    *   **Normal User CRUD:** Client submissions go to Server Actions or API routes, which use user-scoped Supabase client under RLS. Clients must never write directly to the database.
+    *   **Privileged Workflows:** Stripe webhooks, Trigger.dev runner tasks, and hard-delete operations use a narrow, auditable Supabase service role key.
+*   **Frozen Marketing Surface (Do NOT Modify):**
+    The landing page and interactive demo map are permanent public showcases. Do **not** touch these for authenticated product work:
+    *   `app/(marketing)/` (homepage, legal pages)
+    *   `components/` demo files, including `UsOfferMap.tsx`
+    *   `lib/data.ts` and `lib/map-data.ts` (demo personas)
 
-**Read `docs/implementation/SKILLS.md` for the full catalog.** Before domain work, read the matching `SKILL.md` file.
+---
 
-### Always
+## 3. Navigation Router (Where to find what)
 
-| Skill | When |
-|-------|------|
-| `using-superpowers` | Start of every session |
-| `verification-before-completion` | Before claiming work is done |
-| `systematic-debugging` | Bugs and test failures |
+When working on a task, refer to these guides:
 
-### Full app implementation
+*   **App Status:** Refer to [STATUS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/STATUS.md) for current deployment state and active routes.
+*   **Developer Guide:** Start with [README.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/README.md) for the active task workflow.
+*   **Coding & Math Conventions:** See [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
+*   **Architecture & Data Flow:** Detailed diagrams are in [ARCHITECTURE.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ARCHITECTURE.md) and [TECHNICAL_DESIGN.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TECHNICAL_DESIGN.md).
+*   **Database Schema & setup:** See [schema/supabase-schema-migration.sql](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/schema/supabase-schema-migration.sql) and [DATABASE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/DATABASE_SETUP.md).
+*   **Enrichment Data & Cache Strategy:** See [ENRICHMENT_DATA.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENRICHMENT_DATA.md).
+*   **Trigger.dev Blueprints:** Refer to [TRIGGER_TASKS.ts](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TRIGGER_TASKS.ts).
+*   **Stripe Products:** See [STRIPE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/STRIPE_SETUP.md).
 
-| Skill | When |
-|-------|------|
-| `subagent-driven-development` | Executing the 12-task plan (default) |
-| `test-driven-development` | Any new behavior |
-| `requesting-code-review` / `receiving-code-review` | After each plan task |
-| `writing-plans` / `executing-plans` | New features beyond the current plan |
-| `finishing-a-development-branch` | When all tasks pass |
+---
 
-### Stack (read before touching that layer)
+## 4. Agent Skills & Superpowers Protocol
 
-| Layer | Skills |
-|-------|--------|
-| Supabase / Postgres | `supabase`, `supabase-postgres-best-practices` |
-| Stripe | `stripe-best-practices`, `stripe-projects` |
-| Trigger.dev | **`trigger-setup`, `trigger-config`, `trigger-tasks`, `trigger-agents`, `trigger-realtime`, `trigger-cost-savings`** — read all six together; blueprints in `docs/implementation/TRIGGER_TASKS.ts` |
-| Gemini / AI | `gemini-api-dev`, `gemini-interactions-api`, `prompt-engineering-patterns` |
-| Next.js / React | `vercel-react-best-practices` (+ workspace `AGENTS.md` React rules) |
-| Enrichment data | `docs/implementation/ENRICHMENT_DATA.md` |
-| Workspace UI | `frontend-design` |
-| Marketing SEO | `nextjs-seo` |
-| Manual QA (post-MVP optional) | `agent-browser` — not required for MVP; no Playwright CI |
+All agents must follow the **Superpowers protocol** when operating in this repository:
 
-### Discover more skills
+1.  **Instruction Priority:**
+    1.  *User Explicit Rules* (CLAUDE.md, GEMINI.md, AGENTS.md, direct requests) — Highest priority.
+    2.  *Superpowers Skills* — Override default system behavior.
+    3.  *Default System Prompt* — Lowest priority.
+2.  **Strict Skill Check:**
+    You **must** search the skills catalog in [SKILLS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/SKILLS.md) and invoke matching skills under `.agents/skills/<name>/SKILL.md` before taking action.
+3.  **Core Process Skills:**
+    *   [using-superpowers](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/using-superpowers/SKILL.md): Read at session start.
+    *   [subagent-driven-development](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/subagent-driven-development/SKILL.md): Launch one fresh subagent per plan task with multi-stage reviews.
+    *   [test-driven-development](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/test-driven-development/SKILL.md): Write failing tests, verify failure, write minimal implementation, verify pass.
+    *   [verification-before-completion](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/verification-before-completion/SKILL.md): Run build and tests before claiming success.
+    *   [systematic-debugging](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/systematic-debugging/SKILL.md): Use when encountering bugs or test failures.
 
+---
+
+## 5. Command Quick-Reference
+
+### RTK (Rust Token Killer)
+To save dev-operation tokens, use the global `rtk` proxy wrapper:
 ```bash
-npx skills find <query>   # e.g. supabase, vitest, nextjs
+rtk gain              # Show token savings analytics
+rtk gain --history    # Show command usage history with savings
+rtk discover          # Analyze history for missed optimization opportunities
+rtk proxy <cmd>       # Execute raw command without filtering (debug only)
 ```
+*Note: Git status, logs, and other commands are automatically proxied via the Claude Code hook.*
 
-See `.agents/skills/find-skills/SKILL.md`. Prefer official sources (vercel-labs, supabase, stripe, triggerdotdev, google-gemini) with high install counts on [skills.sh](https://skills.sh/).
-
-## Current codebase (phase 1)
-
-Marketing homepage with interactive demo map, static negotiation/AI previews, waitlist API stub, and legal pages.
-
-```
-app/           routes, metadata, api/waitlist
-components/    page sections; client islands for map + forms
-lib/           personas, map profiles, SEO helpers, demo copy
-public/        llms.txt
-```
-
-**Home flow:** Navbar → Hero → Persona map → How it works → Negotiation demo → AI export demo → FAQ → Waitlist → Footer.
-
-Phase 2+ (per PRD) adds auth, workspace, offer parsing, reports, and negotiation under `app/(app)/` **without changing** the existing marketing homepage or demo.
-
-## Persistent product rules
-
-- **Brand:** "What's My Offer" in user-facing copy (domain may be `whatsmyoffer.app`)
-- **Adjusted Value:** `gross + tax + COL + benefits + flex` — see `docs/implementation/CONVENTIONS.md`
-- **US-only** in v1
-- **Not financial advice** — modeled estimates; say so in copy
-- **No scroll-snap / full-viewport section layouts**
-- **Minimal edits** — match existing style; no unrelated refactors
-
-## Commands
-
+### Standard Projects Commands
 ```bash
-npm install --legacy-peer-deps   # react-simple-maps peer conflict
-npm run dev
-npm run build                    # required before deploy
-npm run lint
-npx vercel --prod
+npm install --legacy-peer-deps   # Resolve peer conflicts
+npm run dev                      # Run dev server locally
+npm run build                    # Build production bundle (required before deploy)
+npm run lint                     # Run linter
+npx vitest run                   # Run automated tests
 ```
-
-## Before finishing work
-
-- `npm run build` and `npm run lint` pass
-- If offer/map/copy numbers changed: reconcile per `docs/implementation/CONVENTIONS.md` and verify math passes
-- If routes or metadata changed: update sitemap and `public/llms.txt`
-
-## Status
-
-See `docs/STATUS.md` for current deploy state and open items.

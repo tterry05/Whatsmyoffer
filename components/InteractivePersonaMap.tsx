@@ -14,7 +14,46 @@ import {
 import { personas, type PersonaPin } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { mapPinProfiles, type MetricTone } from "@/lib/map-data";
-import { buildPinEntries } from "@/components/UsOfferMap";
+import { getPinCoordinates } from "@/lib/city-coordinates";
+
+interface PinEntry {
+  pin: PersonaPin;
+  coordinates: [number, number];
+  adjustedValue: string;
+  theme: {
+    badge: string;
+    glow: string;
+    icon: string;
+  };
+  occurrenceIndex: number;
+}
+
+function buildPinEntries(
+  pins: PersonaPin[],
+  sortedPins: PersonaPin[],
+  getRankTheme: (rankIndex: number) => PinEntry["theme"],
+  stackValues: Record<string, string>,
+): PinEntry[] {
+  const locationCounts: Record<string, number> = {};
+
+  return pins.map((pin) => {
+    const loc = pin.location;
+    const count = locationCounts[loc] ?? 0;
+    locationCounts[loc] = count + 1;
+
+    const rankIndex = sortedPins.findIndex(
+      (candidate) => candidate.label === pin.label && candidate.location === pin.location,
+    );
+
+    return {
+      pin,
+      coordinates: getPinCoordinates(pin.location, count),
+      adjustedValue: stackValues[pin.label] ?? pin.value,
+      theme: getRankTheme(rankIndex >= 0 ? rankIndex : 3),
+      occurrenceIndex: count,
+    };
+  });
+}
 
 const UsOfferMap = dynamic(
   () => import("@/components/UsOfferMap").then((mod) => mod.UsOfferMap),

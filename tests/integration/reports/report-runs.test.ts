@@ -9,6 +9,12 @@ vi.mock("@/lib/supabase/server", () => ({
   createClient: vi.fn(),
 }));
 
+vi.mock("@/lib/enrichment/teaser-enrichment", () => ({
+  getTeaserEnrichmentHighlights: vi.fn().mockResolvedValue([
+    { category: "tax", label: "State tax drag", value: "8.9% effective", source: "state-seed" },
+  ]),
+}));
+
 interface WorkspaceRow {
   id: string;
   user_id: string;
@@ -19,6 +25,8 @@ interface OfferRow {
   id: string;
   workspace_id: string;
   company_name: string;
+  city?: string | null;
+  state?: string | null;
   adjusted_value: number;
   offer_order: number;
 }

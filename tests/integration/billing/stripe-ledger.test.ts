@@ -100,7 +100,7 @@ function buildAdminMock() {
             id: (item.id as string) || `uuid-${Math.random()}`,
             ...item,
           };
-          (store as Record<string, unknown>[]).push(newRec);
+          (store as unknown as Record<string, unknown>[]).push(newRec);
           return newRec;
         });
         chain.data = inserted;
@@ -112,7 +112,7 @@ function buildAdminMock() {
       }),
       update: vi.fn().mockImplementation((updates: Record<string, unknown>) => {
         terminalOnEq = true;
-        const filtered = (store as Record<string, unknown>[]).filter(currentFilter);
+        const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
         filtered.forEach((row) => Object.assign(row, updates));
         chain.data = filtered;
         return chain;
@@ -122,7 +122,7 @@ function buildAdminMock() {
         currentFilter = (row) => prevFilter(row) && row[column] === value;
         if (terminalOnEq) {
           terminalOnEq = false;
-          const filtered = (store as Record<string, unknown>[]).filter(currentFilter);
+          const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
           return Promise.resolve({ data: filtered, error: null });
         }
         return chain;
@@ -140,7 +140,7 @@ function buildAdminMock() {
         if (chain.data && chain.data.length > 0) {
           return { data: chain.data[0], error: null };
         }
-        const filtered = (store as Record<string, unknown>[]).filter(currentFilter);
+        const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
         if (filtered.length === 0) {
           return { data: null, error: { message: "Row not found", code: "PGRST116" } };
         }

@@ -5,10 +5,14 @@ import {
 import { readEnrichmentCache, writeEnrichmentCache } from "@/lib/enrichment/cache";
 import {
   benefitsBenchmarkCacheKey,
+  blindSummaryCacheKey,
   companyHealthCacheKey,
   costOfLivingCacheKey,
   enrichmentDataYear,
+  glassdoorSummaryCacheKey,
   healthcareAccessCacheKey,
+  layoffsEventsCacheKey,
+  levelsSalaryCacheKey,
   localEconomyCacheKey,
   newsMacroCacheKey,
   qualityOfLifeCacheKey,
@@ -16,7 +20,10 @@ import {
   schoolsFamilyCacheKey,
   taxCacheKey,
 } from "@/lib/enrichment/cache-keys";
-import { resolveAliasSlug, resolveCompanyEntity } from "@/lib/enrichment/company-slug";
+import {
+  resolveAliasSlug,
+  resolveCompanyEntity,
+} from "@/lib/enrichment/company-slug";
 import { fetchCompanyNews } from "@/lib/enrichment/finnhub";
 import {
   type EnrichmentCategory,
@@ -24,9 +31,17 @@ import {
   type EnrichmentProvider,
   type EnrichmentResult,
   isDegradedCategory,
-  isHardFailCategory,
 } from "@/lib/enrichment/providers";
-import { scrapeCompanyHealth } from "@/lib/enrichment/scrapers/apify";
+import {
+  buildHealthcareAccessPayload,
+  buildQualityOfLifeComposite,
+  buildSchoolsFamilyPayload,
+} from "@/lib/enrichment/seeds/state-reference-data";
+import {
+  scrapeCompanyIntelligence,
+  scrapeLevelsSalaries,
+} from "@/lib/enrichment/scrapers/apify";
+import { fetchWalkScore } from "@/lib/enrichment/walk-score";
 
 const DEFAULT_SALARY_FOR_TAX = 120_000;
 const DEFAULT_ROLE = "software engineer";
@@ -167,16 +182,17 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     };
   }
 
-  private async fetchSalaryBenchmark(context: {
-    city?: string;
-    state?: string;
-  }): Promise<EnrichmentResult> {
-    const location = context.city && context.state
-      ? `${context.city}, ${context.state}`
-      : "US";
+  private async fetchSalaryBenchmark(context: EnrichmentContext): Promise<EnrichmentResult> {
+    const location =
+      context.city && context.state ? `${context.city}, ${context.state}` : "US";
+    const slug = resolveAliasSlug(context.companyName);
+    const levelsKey = levelsSalaryCacheKey(slug, DEFAULT_ROLE, "all", location);
+    const genericKey = salaryBenchmarkCacheKey(DEFAULT_ROLE, location);
 
-    const cacheKey = salaryBenchmarkCacheKey(DEFAULT_ROLE, location);
-    const cached = await readEnrichmentCache(cacheKey, "salary_benchmark");
+    const cached =
+      (await readEnrichmentCache(levelsKey, "salary_benchmark")) ??
+      (await readEnrichmentCache(genericKey, "salary_benchmark"));
+
     if (cached) {
       return {
         category: "salary_benchmark",
@@ -186,18 +202,46 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    if (isHardFailCategory("salary_benchmark")) {
+    try {
+      const live = await scrapeLevelsSalaries({
+        companyName: context.companyName,
+        role: DEFAULT_ROLE,
+        location,
+      });
+
+      const payload = {
+        companySlug: slug,
+        role: live.role,
+        location: live.location,
+        sampleCount: live.sampleCount,
+        medianTotalComp: live.medianTotalComp,
+        p25TotalComp: live.p25TotalComp,
+        p75TotalComp: live.p75TotalComp,
+      };
+
+      await writeEnrichmentCache({
+        cacheKey: levelsKey,
+        provider: live.source,
+        category: "salary_benchmark",
+        sourceVersion: String(enrichmentDataYear()),
+        confidence: live.sampleCount > 0 ? 0.8 : 0.35,
+        payload,
+        expiresAt: ttlDays(7),
+      });
+
+      return {
+        category: "salary_benchmark",
+        payload,
+        degraded: live.sampleCount === 0,
+        provider: live.source,
+      };
+    } catch (error) {
       throw new Error(
-        "Salary benchmark cache miss. Run the refresh-enrichment-cache Trigger.dev job first."
+        error instanceof Error
+          ? `Salary benchmark enrichment failed: ${error.message}`
+          : "Salary benchmark enrichment failed"
       );
     }
-
-    return {
-      category: "salary_benchmark",
-      payload: { status: "unknown" },
-      degraded: true,
-      provider: "cache-miss",
-    };
   }
 
   private async fetchBenefitsBenchmark(): Promise<EnrichmentResult> {
@@ -254,7 +298,10 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const live = await fetchCompanyNews(context.companyName);
+    const live = await fetchCompanyNews({
+      companyName: context.companyName,
+      companySlug: slug,
+    });
     if (live) {
       const payload = {
         companySlug: slug,
@@ -310,11 +357,37 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
+    const address = `${context.city}, ${context.state}`;
+    const walkScore = await fetchWalkScore({ address });
+    const payload = buildQualityOfLifeComposite(context.state, {
+      city: context.city,
+      walkScore,
+    });
+
+    if (!payload) {
+      return {
+        category: "quality_of_life",
+        payload: { status: "unknown", reason: "unsupported_state" },
+        degraded: true,
+        provider: "cache-miss",
+      };
+    }
+
+    await writeEnrichmentCache({
+      cacheKey,
+      provider: walkScore ? "state-seed+walkscore" : "state-seed",
+      category: "quality_of_life",
+      sourceVersion: String(enrichmentDataYear()),
+      confidence: walkScore ? 0.75 : 0.65,
+      payload,
+      expiresAt: ttlDays(90),
+    });
+
     return {
       category: "quality_of_life",
-      payload: { status: "unknown" },
-      degraded: true,
-      provider: "cache-miss",
+      payload,
+      degraded: isDegradedCategory("quality_of_life"),
+      provider: walkScore ? "state-seed+walkscore" : "state-seed",
     };
   }
 
@@ -339,11 +412,31 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
+    const payload = buildHealthcareAccessPayload(context.state);
+    if (!payload) {
+      return {
+        category: "healthcare_access",
+        payload: { status: "unknown", reason: "unsupported_state" },
+        degraded: true,
+        provider: "cache-miss",
+      };
+    }
+
+    await writeEnrichmentCache({
+      cacheKey,
+      provider: "commonwealth-fund-seed",
+      category: "healthcare_access",
+      sourceVersion: String(enrichmentDataYear()),
+      confidence: 0.7,
+      payload,
+      expiresAt: ttlDays(365),
+    });
+
     return {
       category: "healthcare_access",
-      payload: { status: "unknown" },
-      degraded: true,
-      provider: "cache-miss",
+      payload,
+      degraded: isDegradedCategory("healthcare_access"),
+      provider: "commonwealth-fund-seed",
     };
   }
 
@@ -377,11 +470,31 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
+    const payload = buildSchoolsFamilyPayload(context.city, context.state);
+    if (!payload) {
+      return {
+        category: "schools_family",
+        payload: { status: "unknown", reason: "unsupported_state" },
+        degraded: true,
+        provider: "cache-miss",
+      };
+    }
+
+    await writeEnrichmentCache({
+      cacheKey,
+      provider: "nces-state-proxy",
+      category: "schools_family",
+      sourceVersion: String(enrichmentDataYear()),
+      confidence: 0.6,
+      payload,
+      expiresAt: ttlDays(365),
+    });
+
     return {
       category: "schools_family",
-      payload: { status: "unknown" },
-      degraded: true,
-      provider: "cache-miss",
+      payload,
+      degraded: false,
+      provider: "nces-state-proxy",
     };
   }
 
@@ -400,7 +513,10 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
 
     try {
-      const live = await scrapeCompanyHealth(entity.displayName);
+      const live = await scrapeCompanyIntelligence(entity.displayName);
+      const reviewCount =
+        (live.glassdoor?.reviewCount ?? 0) + (live.blind?.reviewCount ?? 0);
+
       const payload = {
         companySlug: slug,
         companyName: live.companyName,
@@ -409,26 +525,79 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
           blind: entity.blindCompanyId,
           levels: entity.levelsCompanySlug,
         },
-        glassdoorRating: live.glassdoorRating,
-        reviewCount: live.reviewCount,
+        glassdoor: live.glassdoor,
+        blind: live.blind,
+        layoffs: live.layoffs,
+        glassdoorRating: live.glassdoor?.rating ?? null,
+        recommendPercent: live.glassdoor?.recommendPercent ?? null,
+        blindAverageRating: live.blind?.averageRating ?? null,
+        layoffEventCount: live.layoffs?.eventCount ?? 0,
+        reviewCount,
         sentiment: live.sentiment,
+        sources: live.sources,
       };
 
-      await writeEnrichmentCache({
-        cacheKey,
-        provider: live.source,
-        category: "company_health",
-        sourceVersion: String(enrichmentDataYear()),
-        confidence: live.reviewCount > 0 ? 0.75 : 0.35,
-        payload,
-        expiresAt: ttlDays(7),
-      });
+      const cacheWrites = [
+        writeEnrichmentCache({
+          cacheKey,
+          provider: live.sources.join("+") || "apify",
+          category: "company_health",
+          sourceVersion: String(enrichmentDataYear()),
+          confidence: reviewCount > 0 ? 0.8 : 0.35,
+          payload,
+          expiresAt: ttlDays(7),
+        }),
+      ];
+
+      if (live.glassdoor) {
+        cacheWrites.push(
+          writeEnrichmentCache({
+            cacheKey: glassdoorSummaryCacheKey(slug),
+            provider: live.glassdoor.source,
+            category: "company_health",
+            sourceVersion: String(enrichmentDataYear()),
+            confidence: live.glassdoor.reviewCount > 0 ? 0.75 : 0.3,
+            payload: live.glassdoor as unknown as Record<string, unknown>,
+            expiresAt: ttlDays(7),
+          })
+        );
+      }
+
+      if (live.blind) {
+        cacheWrites.push(
+          writeEnrichmentCache({
+            cacheKey: blindSummaryCacheKey(slug),
+            provider: live.blind.source,
+            category: "company_health",
+            sourceVersion: String(enrichmentDataYear()),
+            confidence: live.blind.reviewCount > 0 ? 0.75 : 0.3,
+            payload: live.blind as unknown as Record<string, unknown>,
+            expiresAt: ttlDays(7),
+          })
+        );
+      }
+
+      if (live.layoffs) {
+        cacheWrites.push(
+          writeEnrichmentCache({
+            cacheKey: layoffsEventsCacheKey(slug),
+            provider: live.layoffs.source,
+            category: "company_health",
+            sourceVersion: String(enrichmentDataYear()),
+            confidence: 0.7,
+            payload: live.layoffs as unknown as Record<string, unknown>,
+            expiresAt: ttlDays(7),
+          })
+        );
+      }
+
+      await Promise.all(cacheWrites);
 
       return {
         category: "company_health",
         payload,
         degraded: isDegradedCategory("company_health") || live.sentiment === "unknown",
-        provider: live.source,
+        provider: live.sources.join("+") || "apify",
       };
     } catch (error) {
       throw new Error(

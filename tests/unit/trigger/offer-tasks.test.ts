@@ -25,7 +25,15 @@ describe("trigger offer task wrappers", () => {
     const result = await generateFullReportSnapshot({
       workspaceId: "ws-1",
       reportRunId: "run-1",
-      companyName: "fail-scrape",
+      inputVersion: 1,
+      offers: [
+        {
+          id: "offer-1",
+          companyName: "fail-scrape",
+          city: "Austin",
+          state: "TX",
+        },
+      ],
       reportRun: {
         id: "run-1",
         status: "running",
@@ -55,7 +63,15 @@ describe("trigger offer task wrappers", () => {
     const result = await generateFullReportSnapshot({
       workspaceId: "ws-1",
       reportRunId: "run-2",
-      companyName: "Acme Corp",
+      inputVersion: 1,
+      offers: [
+        {
+          id: "offer-1",
+          companyName: "Acme Corp",
+          city: "Austin",
+          state: "TX",
+        },
+      ],
       reportRun: {
         id: "run-2",
         status: "running",

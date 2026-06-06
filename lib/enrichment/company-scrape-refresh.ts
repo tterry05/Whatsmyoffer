@@ -1,10 +1,16 @@
 import { writeEnrichmentCache } from "@/lib/enrichment/cache";
-import { companyHealthCacheKey, enrichmentDataYear } from "@/lib/enrichment/cache-keys";
+import {
+  blindSummaryCacheKey,
+  companyHealthCacheKey,
+  enrichmentDataYear,
+  glassdoorSummaryCacheKey,
+  layoffsEventsCacheKey,
+} from "@/lib/enrichment/cache-keys";
 import {
   resolveAliasSlug,
   upsertCompanyEntity,
 } from "@/lib/enrichment/company-slug";
-import { scrapeCompanyHealth } from "@/lib/enrichment/scrapers/apify";
+import { scrapeCompanyIntelligence } from "@/lib/enrichment/scrapers/apify";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const MAX_COMPANIES_PER_RUN = 200;
@@ -49,24 +55,80 @@ export async function refreshCompanyScrapes(): Promise<{
 
   for (const [slug, companyName] of targets) {
     try {
-      const live = await scrapeCompanyHealth(companyName);
+      const live = await scrapeCompanyIntelligence(companyName);
+      const reviewCount =
+        (live.glassdoor?.reviewCount ?? 0) + (live.blind?.reviewCount ?? 0);
+
       const payload = {
         companySlug: slug,
         companyName: live.companyName,
-        glassdoorRating: live.glassdoorRating,
-        reviewCount: live.reviewCount,
+        glassdoor: live.glassdoor,
+        blind: live.blind,
+        layoffs: live.layoffs,
+        glassdoorRating: live.glassdoor?.rating ?? null,
+        recommendPercent: live.glassdoor?.recommendPercent ?? null,
+        blindAverageRating: live.blind?.averageRating ?? null,
+        layoffEventCount: live.layoffs?.eventCount ?? 0,
+        reviewCount,
         sentiment: live.sentiment,
+        sources: live.sources,
       };
 
-      await writeEnrichmentCache({
-        cacheKey: companyHealthCacheKey(slug),
-        provider: live.source,
-        category: "company_health",
-        sourceVersion: String(enrichmentDataYear()),
-        confidence: live.reviewCount > 0 ? 0.75 : 0.35,
-        payload,
-        expiresAt: ttlDays(TTL_DAYS),
-      });
+      const writes = [
+        writeEnrichmentCache({
+          cacheKey: companyHealthCacheKey(slug),
+          provider: live.sources.join("+") || "apify",
+          category: "company_health",
+          sourceVersion: String(enrichmentDataYear()),
+          confidence: reviewCount > 0 ? 0.8 : 0.35,
+          payload,
+          expiresAt: ttlDays(TTL_DAYS),
+        }),
+      ];
+
+      if (live.glassdoor) {
+        writes.push(
+          writeEnrichmentCache({
+            cacheKey: glassdoorSummaryCacheKey(slug),
+            provider: live.glassdoor.source,
+            category: "company_health",
+            sourceVersion: String(enrichmentDataYear()),
+            confidence: 0.75,
+            payload: live.glassdoor as unknown as Record<string, unknown>,
+            expiresAt: ttlDays(TTL_DAYS),
+          })
+        );
+      }
+
+      if (live.blind) {
+        writes.push(
+          writeEnrichmentCache({
+            cacheKey: blindSummaryCacheKey(slug),
+            provider: live.blind.source,
+            category: "company_health",
+            sourceVersion: String(enrichmentDataYear()),
+            confidence: 0.75,
+            payload: live.blind as unknown as Record<string, unknown>,
+            expiresAt: ttlDays(TTL_DAYS),
+          })
+        );
+      }
+
+      if (live.layoffs) {
+        writes.push(
+          writeEnrichmentCache({
+            cacheKey: layoffsEventsCacheKey(slug),
+            provider: live.layoffs.source,
+            category: "company_health",
+            sourceVersion: String(enrichmentDataYear()),
+            confidence: 0.7,
+            payload: live.layoffs as unknown as Record<string, unknown>,
+            expiresAt: ttlDays(TTL_DAYS),
+          })
+        );
+      }
+
+      await Promise.all(writes);
 
       await upsertCompanyEntity({
         slug,

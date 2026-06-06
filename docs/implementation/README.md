@@ -2,7 +2,7 @@
 
 All technical design and execution artifacts for building the full What's My Offer application live here.
 
-**New agent?** Open [`START_HERE.md`](START_HERE.md) — it explains read order, locked decisions, subagent workflow, and the copy-paste session prompt.
+**New agent?** Read [`PRD.md`](PRD.md), then [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md), then [`CONVENTIONS.md`](CONVENTIONS.md).
 
 **Execute:** [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md)
 

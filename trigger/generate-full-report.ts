@@ -1,5 +1,6 @@
-import { task } from "@trigger.dev/sdk";
+import { AbortTaskRunError, metadata, tags, task } from "@trigger.dev/sdk";
 import { executeFullReportJob } from "@/trigger/offer-tasks";
+import { runFullEnrichmentTask } from "@/trigger/run-full-enrichment";
 
 export const generateFullReportTask = task({
   id: "generate-full-report",
@@ -17,11 +18,40 @@ export const generateFullReportTask = task({
     decisionPassId: string;
     inputVersion: number;
   }) => {
-    return executeFullReportJob({
+    await tags.add(`user_${payload.userId}`);
+    await tags.add(`report_${payload.reportRunId}`);
+
+    metadata.set("step", "validate").set("progress", 5);
+    metadata.set("step", "enrichment").set("progress", 15);
+
+    const enrichmentResult = await runFullEnrichmentTask.triggerAndWait({
+      workspaceId: payload.workspaceId,
+      reportRunId: payload.reportRunId,
+      userId: payload.userId,
+    });
+
+    if (!enrichmentResult.ok) {
+      const errorMessage =
+        enrichmentResult.error instanceof Error
+          ? enrichmentResult.error.message
+          : "unknown error";
+      throw new AbortTaskRunError(
+        `Report enrichment failed. Quota must remain unchanged. ${errorMessage}`
+      );
+    }
+
+    metadata.set("step", "narrative").set("progress", 70);
+
+    const result = await executeFullReportJob({
       workspaceId: payload.workspaceId,
       reportRunId: payload.reportRunId,
       userId: payload.userId,
       decisionPassId: payload.decisionPassId,
+      enrichmentByOfferId: enrichmentResult.output.enrichmentByOfferId,
     });
+
+    metadata.set("step", "completed").set("progress", 100);
+
+    return result;
   },
 });

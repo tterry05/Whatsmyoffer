@@ -25,6 +25,19 @@ export const ParsedOfferSchema = z.object({
 export type ParsedOffer = z.infer<typeof ParsedOfferSchema>;
 export type AiModelRoute = "flash_lite" | "flash" | "pro";
 
+export const GEMINI_MODEL_FLASH_LITE = "gemini-2.5-flash-lite";
+export const GEMINI_MODEL_FLASH = "gemini-2.5-flash";
+export const GEMINI_MODEL_PRO = "gemini-2.5-pro";
+
+export function geminiModelForRoute(route: AiModelRoute = "flash_lite"): string {
+  const modelByRoute: Record<AiModelRoute, string> = {
+    flash_lite: GEMINI_MODEL_FLASH_LITE,
+    flash: GEMINI_MODEL_FLASH,
+    pro: GEMINI_MODEL_PRO,
+  };
+  return modelByRoute[route];
+}
+
 export interface ParseOfferInput {
   text: string;
   modelRoute?: AiModelRoute;
@@ -45,14 +58,9 @@ export function setParseOfferImpl(impl: ParseOfferImpl | null) {
 }
 
 function routeToModel(route: AiModelRoute = "flash_lite"): AiProviderMetadata {
-  const modelByRoute: Record<AiModelRoute, string> = {
-    flash_lite: "gemini-2.5-flash-lite",
-    flash: "gemini-2.5-flash",
-    pro: "gemini-2.5-pro",
-  };
   return {
     provider: "google",
-    model: modelByRoute[route],
+    model: geminiModelForRoute(route),
     route,
   };
 }
