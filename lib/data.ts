@@ -83,16 +83,16 @@ export const personas: Persona[] = [
     id: "marcus",
     name: "Marcus T.",
     title: "Senior Software Engineer",
-    city: "Chicago, IL",
+    city: "Seattle, WA",
     offerCount: 3,
     adjustedValue: "$116,061",
     headlineSignal: "Epic Verona ($116.1k) chosen as best family fit",
     recommendation:
       "Epic in Verona, WI is recommended as your best fit ($116.1k adjusted) despite a lower adjusted value than Remote ($126.8k). Your priority weighting for top-tier family healthcare and Verona's school systems makes it the optimal choice. Negotiate base pay using your remote and NYC offers as leverage.",
     summary:
-      "Four offers, one narrative: a $180k New York headline that collapses to $96.8k under progressive tax and Manhattan rent indexing, a $85.2k Chicago floor with a weak 401k match, and an Epic Verona offer that stands out for family fit despite trailing Remote's $126.8k peak.",
+      "Four offers, one narrative: a $180k New York headline that collapses to $96.8k under progressive tax and Manhattan rent indexing, a $85.2k Seattle floor with a weak 401k match, and an Epic Verona offer that stands out for family fit despite trailing Remote's $126.8k peak.",
     pins: [
-      { label: "Current job", location: "Chicago", value: "$85.2k", kind: "current", nextStep: "Leverage: Ask for a 401k match adjustment to match the market standard (6%)." },
+      { label: "Current job", location: "Seattle", value: "$85.2k", kind: "current", nextStep: "Leverage: Ask for a 401k match adjustment to match the market standard (6%)." },
       { label: "Offer A", location: "New York", value: "$96.8k", kind: "offer", nextStep: "Negotiate: Request a $25k signing bonus + housing stipend to offset the NYC tax/rent stack." },
       { label: "Offer B", location: "Remote", value: "$126.8k", kind: "offer", nextStep: "Hold: Excellent cash/WLB balance. Use as primary leverage to bump Verona's base." },
       { label: "Offer C", location: "Verona", value: "$116.1k", kind: "best", nextStep: "RECOMMENDED FIT (Family/Schools focus). Next step: Negotiate base to $185k using NYC/Remote numbers." },
@@ -103,7 +103,7 @@ export const personas: Persona[] = [
       { label: "Remote cash lead", tone: "teal" },
     ],
     stack: [
-      { label: "Offer B", value: "$126,780", note: "+$41,542 vs Chicago floor — commute avoided, no rent penalty", weight: 100 },
+      { label: "Offer B", value: "$126,780", note: "+$41,542 vs Seattle floor — commute avoided, no rent penalty", weight: 100 },
       { label: "Offer C", value: "$116,061", note: "Epic Verona — top schools + 100% premium health coverage", weight: 88, highlight: true },
       { label: "Offer A", value: "$96,863", note: "$180k headline → $96.8k adjusted. State + city tax and rent erase the raise", weight: 62 },
       { label: "Current job", value: "$85,238", note: "Leverage baseline — 3% 401k match costs $4,230/yr vs market", weight: 48 },

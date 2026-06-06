@@ -115,7 +115,7 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
   const effectiveSelectedLabel =
     selectedPinLabel && active.pins.some((pin) => pin.label === selectedPinLabel)
       ? selectedPinLabel
-      : (sortedPins[0]?.label ?? null);
+      : (active.pins.find((p) => p.kind === "best")?.label ?? sortedPins[0]?.label ?? null);
 
   const pinEntries = useMemo(
     () => buildPinEntries(active.pins, sortedPins, getRankTheme, stackValues),
@@ -171,12 +171,8 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
                   aria-pressed={isActive}
                   onClick={() => {
                     setActivePersonaId(persona.id);
-                    setSelectedPinLabel(
-                      sortPinsByValue(
-                        persona.pins,
-                        Object.fromEntries(persona.stack.map((entry) => [entry.label, entry.value])),
-                      )[0]?.label ?? null,
-                    );
+                    const bestPin = persona.pins.find((p) => p.kind === "best") ?? persona.pins[0];
+                    setSelectedPinLabel(bestPin.label);
                   }}
                   className={cn(
                     "group flex shrink-0 min-w-[160px] flex-col rounded-[22px] border p-3.5 text-left transition-all duration-300 md:min-w-0",
@@ -239,6 +235,33 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
             <div className="relative z-10 grid gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(256px,300px)_1fr] lg:gap-4 lg:p-4">
               {/* Breakdown panel */}
               <div className="flex min-h-[385px] flex-col rounded-[20px] border border-white/10 bg-[#0a1219]/95 p-4 backdrop-blur-sm">
+                {/* Offer selector for mobile (swipes horizontally) */}
+                <div className="lg:hidden mb-4 border-b border-white/8 pb-3">
+                  <label className="text-[9px] font-semibold uppercase tracking-[0.25em] text-white/45 block mb-2">
+                    Select Offer
+                  </label>
+                  <div className="-mx-4 flex overflow-x-auto gap-2 px-4 pb-1 scrollbar-none snap-x snap-mandatory">
+                    {sortedPins.map((pin) => {
+                      const isSelected = effectiveSelectedLabel === pin.label;
+                      return (
+                        <button
+                          key={pin.label}
+                          type="button"
+                          onClick={() => setSelectedPinLabel(pin.label)}
+                          className={cn(
+                            "flex shrink-0 snap-start items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-medium transition-all duration-200",
+                            isSelected
+                              ? "border-brand-gold/40 bg-brand-gold/10 text-brand-gold"
+                              : "border-white/10 bg-white/4 text-white/60 hover:bg-white/7"
+                          )}
+                        >
+                          {pin.label}
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+
                 {selectedPin && selectedProfile && selectedTheme ? (
                   <div key={`${active.id}-${selectedPin.label}`} className="flex h-full flex-col transition-opacity duration-300">
                     <div className="flex items-start justify-between gap-3 border-b border-white/8 pb-3">

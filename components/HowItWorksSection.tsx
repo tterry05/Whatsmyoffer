@@ -40,12 +40,12 @@ export function HowItWorksSection() {
           </h2>
         </div>
 
-        <div className="mt-12 grid gap-6 sm:grid-cols-3">
+        <div className="mt-12 -mx-6 flex overflow-x-auto gap-6 px-6 pb-6 snap-x snap-mandatory scrollbar-none sm:mx-0 sm:px-0 sm:grid sm:grid-cols-3">
           {steps.map((step, i) => {
             const { badge, icon: iconColor, step: stepColor } = colorMap[step.color];
             const Icon = step.icon;
             return (
-              <div key={step.step} className="surface-soft group relative rounded-[24px] p-7 transition-all duration-300 hover:bg-white/[0.06]">
+              <div key={step.step} className="surface-soft group relative w-[280px] shrink-0 snap-start sm:w-auto rounded-[24px] p-7 transition-all duration-300 hover:bg-white/[0.06]">
                 {i < steps.length - 1 && (
                   <div className={`absolute right-0 top-1/2 hidden h-px w-8 -translate-y-1/2 translate-x-full bg-gradient-to-r ${colorMap[step.color].connector} to-transparent sm:block`} />
                 )}

@@ -23,9 +23,9 @@ I've already completed a full adjusted-value analysis in What's My Offer. The ta
 
 ── COMPLETED REPORT (authoritative) ──
 • Top adjusted value: Offer B (Remote) — $126,780/yr
-• Runner-up: Offer C (Seattle) — $116,061/yr
+• Runner-up: Offer C (Verona) — $116,061/yr
 • Headline trap flagged: Offer A (NYC) — $96,863 adjusted on a $180k letter
-• Baseline: Current job (Chicago) — $85,238/yr
+• Baseline: Current job (Seattle) — $85,238/yr
 • Key insight: $41,542 purchasing-power spread between best and worst
 • Gap vs NYC offer: $29,917/yr in favor of remote
 • Gap drivers: NY + NYC tax withholding (−$62k), Manhattan housing index (−$29k), commute friction (−$5.3k/yr)
@@ -41,11 +41,11 @@ I'm leaning toward Offer B. Pressure-test this decision: what non-financial fact
     description:
       "Export a briefing for a partner, mentor, or parent. Your AI translates the completed analysis into plain language — without redoing any of the work.",
     prompt: `You are helping me explain a completed job offer analysis to someone who wasn't in the weeds.
-
+    
 Important: I already ran this through What's My Offer. All adjusted values, tax drag (modeled) adjustments, and cost-of-living corrections are final. Do not redo the math. Your job is translation, not analysis.
 
 ── COMPLETED REPORT (authoritative) ──
-• I'm comparing my current Chicago role against a few competing packages
+• I'm comparing my current Seattle role against a few competing packages
 • Best real value: Remote offer at $126,780 adjusted (not the NYC headline that looks higher)
 • Worst adjusted value in the set: Current job at $85,238
 • The surprise: New York's $180k offer letter only adjusts to $96,863 after tax and rent

@@ -48,14 +48,14 @@ export function ProofSection() {
           </p>
         </div>
 
-        <div className="mt-12 grid gap-4 sm:grid-cols-2">
+        <div className="mt-12 -mx-6 flex overflow-x-auto gap-4 px-6 pb-6 snap-x snap-mandatory scrollbar-none sm:mx-0 sm:px-0 sm:grid sm:grid-cols-2">
           {proofPoints.map((point) => {
             const { border, icon } = colorMap[point.color];
             const Icon = point.icon;
             return (
               <div
                 key={point.headline}
-                className={`surface-soft group rounded-[24px] border-l-2 p-7 transition-all duration-300 hover:bg-white/[0.06] ${border}`}
+                className={`surface-soft group w-[280px] shrink-0 snap-start sm:w-auto rounded-[24px] border-l-2 p-7 transition-all duration-300 hover:bg-white/[0.06] ${border}`}
               >
                 <Icon className={`size-6 ${icon}`} />
                 <h3 className="mt-4 font-display text-lg leading-snug tracking-tight text-brand-text">{point.headline}</h3>

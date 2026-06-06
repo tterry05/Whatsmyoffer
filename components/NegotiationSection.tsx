@@ -44,14 +44,14 @@ export function NegotiationSection() {
               <label className="text-[9px] font-semibold uppercase tracking-[0.3em] text-white/42">
                 Writing to
               </label>
-              <div className="mt-2.5 flex flex-col gap-2">
+              <div className="-mx-6 mt-2.5 flex overflow-x-auto gap-2 px-6 pb-2 scrollbar-none snap-x snap-mandatory lg:mx-0 lg:px-0 lg:pb-0 lg:flex-col">
                 {audiences.map((aud) => (
                   <button
                     key={aud}
                     type="button"
                     aria-pressed={audience === aud}
                     onClick={() => setAudience(aud)}
-                    className={`rounded-xl border px-4 py-2.5 text-left text-sm transition-all ${
+                    className={`w-[145px] shrink-0 snap-start lg:w-auto rounded-xl border px-4 py-2.5 text-center lg:text-left text-sm transition-all ${
                       audience === aud
                         ? "border-brand-gold/30 bg-brand-gold/8 text-brand-text"
                         : "border-white/10 bg-white/4 text-white/55 hover:bg-white/7"
@@ -67,14 +67,14 @@ export function NegotiationSection() {
               <label className="text-[9px] font-semibold uppercase tracking-[0.3em] text-white/42">
                 Tone
               </label>
-              <div className="mt-2.5 flex flex-col gap-2">
+              <div className="-mx-6 mt-2.5 flex overflow-x-auto gap-2 px-6 pb-2 scrollbar-none snap-x snap-mandatory lg:mx-0 lg:px-0 lg:pb-0 lg:flex-col">
                 {tones.map((t) => (
                   <button
                     key={t}
                     type="button"
                     aria-pressed={tone === t}
                     onClick={() => setTone(t)}
-                    className={`rounded-xl border px-4 py-2.5 text-left text-sm transition-all ${
+                    className={`w-[165px] shrink-0 snap-start lg:w-auto rounded-xl border px-4 py-2.5 text-center lg:text-left text-sm transition-all ${
                       tone === t
                         ? "border-brand-teal/30 bg-brand-teal/8 text-brand-text"
                         : "border-white/10 bg-white/4 text-white/55 hover:bg-white/7"

@@ -49,7 +49,7 @@ export function AIExportSection() {
         </div>
 
         <div className="mt-12 grid gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)] lg:gap-10">
-          <div className="flex flex-col gap-2">
+          <div className="-mx-6 flex overflow-x-auto gap-2 px-6 pb-4 scrollbar-none snap-x snap-mandatory lg:mx-0 lg:px-0 lg:pb-0 lg:flex-col">
             {aiExportScenarios.map((item) => {
               const isActive = item.id === activeExport;
               const TabIcon = item.icon;
@@ -60,7 +60,7 @@ export function AIExportSection() {
                   onClick={() => setActiveExport(item.id)}
                   aria-pressed={isActive}
                   className={cn(
-                    "rounded-[20px] border p-4 text-left transition-all duration-200",
+                    "w-[260px] shrink-0 snap-start lg:w-auto rounded-[20px] border p-4 text-left transition-all duration-200",
                     isActive
                       ? "border-brand-gold/30 bg-brand-gold/8"
                       : "border-white/10 bg-white/4 hover:bg-white/7",

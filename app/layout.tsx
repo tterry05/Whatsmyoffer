@@ -3,6 +3,9 @@ import type { ReactNode } from "react";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
+import { SpeedInsights } from "@vercel/speed-insights/next";
+import { Analytics } from "@vercel/analytics/next";
+
 import { organizationJsonLd, safeJsonLd, websiteJsonLd } from "@/lib/seo";
 import { siteConfig, siteUrl } from "@/lib/site";
 
@@ -99,6 +102,8 @@ export default function RootLayout({
       </head>
       <body className="min-h-screen bg-brand-ink font-sans text-brand-text antialiased selection:bg-brand-gold selection:text-brand-ink">
         {children}
+        <SpeedInsights />
+        <Analytics />
       </body>
     </html>
   );

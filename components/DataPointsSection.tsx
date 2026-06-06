@@ -160,14 +160,14 @@ export function DataPointsSection() {
           </p>
         </div>
 
-        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+        <div className="mt-14 -mx-6 grid grid-rows-2 grid-flow-col gap-4 overflow-x-auto px-6 pb-6 snap-x snap-mandatory scrollbar-none sm:mx-0 sm:px-0 sm:grid-rows-none sm:grid-flow-row sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
           {formulaLayers.map((layer) => {
             const { badge, icon: iconColor, border, glow } = colorMap[layer.color];
             const Icon = layer.icon;
             return (
               <div
                 key={layer.label}
-                className={`surface-soft group relative overflow-hidden rounded-[28px] border p-6 transition-all duration-300 hover:bg-white/[0.05] ${border}`}
+                className={`surface-soft group relative w-[280px] shrink-0 snap-start sm:w-auto overflow-hidden rounded-[28px] border p-6 transition-all duration-300 hover:bg-white/[0.05] ${border}`}
               >
                 <div className={`pointer-events-none absolute -right-8 -top-8 h-32 w-32 rounded-full opacity-0 blur-2xl transition-opacity duration-500 group-hover:opacity-100 ${glow}`} />
                 <div className="relative">

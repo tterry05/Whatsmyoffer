@@ -1,7 +1,8 @@
 "use client";
 
-import { Briefcase, MapPin, Sparkles } from "lucide-react";
-import { ComposableMap, Geographies, Geography, useMapContext } from "react-simple-maps";
+import { useEffect, useState } from "react";
+import { Briefcase, MapPin, Sparkles, Plus, Minus, RotateCcw } from "lucide-react";
+import { ComposableMap, Geographies, Geography, useMapContext, ZoomableGroup } from "react-simple-maps";
 import statesTopo from "us-atlas/states-10m.json";
 
 import type { PersonaPin } from "@/lib/data";
@@ -30,6 +31,10 @@ interface UsOfferMapProps {
   onSelectPin: (label: string) => void;
   formatCurrency: (value: number) => string;
   parseCurrencyValue: (value: string) => number;
+}
+
+interface MapPinsProps extends UsOfferMapProps {
+  isMobile: boolean;
 }
 
 function projectCoordinates(
@@ -71,7 +76,8 @@ function MapPins({
   onSelectPin,
   formatCurrency,
   parseCurrencyValue,
-}: UsOfferMapProps) {
+  isMobile,
+}: MapPinsProps) {
   const { projection } = useMapContext();
 
   return (
@@ -84,19 +90,39 @@ function MapPins({
         const isSelected = selectedPinLabel === pin.label;
 
         // Apply a visual pixel nudge for duplicate pins in the same city (non-Remote)
+        // Shifting left (towards center) for Eastern cities (x > 500) to prevent ocean landing
         if (pin.location !== "Remote" && occurrenceIndex > 0) {
-          x += occurrenceIndex * 112; // 112px right offset
-          y += occurrenceIndex * 15;  // 15px down offset
+          const isEastCoast = x > 500;
+          const horizontalOffset = isMobile ? 180 : 128;
+          const verticalOffset = isMobile ? 25 : 15;
+          x += occurrenceIndex * horizontalOffset * (isEastCoast ? -1 : 1);
+          y += occurrenceIndex * verticalOffset;
         }
         const totalValue = parseCurrencyValue(adjustedValue);
         const Icon =
           pin.kind === "current" ? Briefcase : pin.location === "Remote" ? Sparkles : MapPin;
 
+        // Scale sizes up on mobile coordinates to counter SVG scale-down on narrow viewports
+        const outerRadius = isMobile ? (isSelected ? 26 : 18) : (isSelected ? 14 : 10);
+        const innerRadius = isMobile ? (isSelected ? 11 : 8) : (isSelected ? 6 : 4.5);
+
+        // Badge foreignObject dimensions - widened to prevent labels like "Current job" from being cut off
+        const badgeW = isMobile ? (isSelected ? 200 : 170) : (isSelected ? 135 : 120);
+        const badgeX = isMobile ? (isSelected ? -100 : -85) : (isSelected ? -67.5 : -60);
+        const badgeY = isMobile ? -85 : -48;
+        const badgeH = isMobile ? 44 : 28;
+
+        // Value text foreignObject dimensions
+        const valX = isMobile ? -75 : -40;
+        const valY = isMobile ? -38 : -22;
+        const valW = isMobile ? 150 : 80;
+        const valH = isMobile ? 30 : 20;
+
         return (
           <g
             key={`${pin.label}-${pin.location}`}
             transform={`translate(${x}, ${y})`}
-            className="cursor-pointer"
+            className="cursor-pointer select-none"
             onClick={() => onSelectPin(pin.label)}
             onKeyDown={(event) => {
               if (event.key === "Enter" || event.key === " ") {
@@ -110,39 +136,45 @@ function MapPins({
             aria-label={`${pin.label} in ${pin.location}, ${formatCurrency(totalValue)} adjusted value`}
           >
             <circle
-              r={isSelected ? 14 : 10}
+              r={outerRadius}
               className={cn("transition-all duration-300", theme.glow)}
               fill="currentColor"
               opacity={isSelected ? 0.35 : 0.2}
               filter="url(#pinGlow)"
             />
             <circle
-              r={isSelected ? 6 : 4.5}
+              r={innerRadius}
               className={cn("transition-all duration-300", theme.icon)}
               fill="currentColor"
               stroke="rgba(255,255,255,0.35)"
               strokeWidth={1}
             />
             <foreignObject
-              x={isSelected ? -52 : -46}
-              y={-48}
-              width={isSelected ? 104 : 92}
-              height={28}
+              x={badgeX}
+              y={badgeY}
+              width={badgeW}
+              height={badgeH}
               className="overflow-visible"
             >
               <div
                 className={cn(
-                  "flex items-center justify-center gap-1 rounded-full border px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em] backdrop-blur transition-all duration-300",
+                  "flex items-center justify-center gap-1 rounded-full border backdrop-blur transition-all duration-300",
                   theme.badge,
+                  isMobile
+                    ? "px-4 py-1.5 text-[15px] font-bold tracking-[0.14em] border-2"
+                    : "px-2.5 py-0.5 text-[10px] font-semibold uppercase tracking-[0.12em]",
                   isSelected && "scale-105 shadow-[0_0_16px_rgba(84,231,216,0.15)]",
                 )}
               >
-                <Icon className="size-2.5 shrink-0" />
+                <Icon className={cn("shrink-0", isMobile ? "size-4" : "size-2.5")} />
                 <span className="truncate">{pin.label}</span>
               </div>
             </foreignObject>
-            <foreignObject x={-40} y={-22} width={80} height={20} className="overflow-visible">
-              <div className="text-center font-mono text-[11px] font-medium text-brand-gold">
+            <foreignObject x={valX} y={valY} width={valW} height={valH} className="overflow-visible">
+              <div className={cn(
+                "text-center font-mono font-bold text-brand-gold",
+                isMobile ? "text-[16px]" : "text-[11px] font-medium"
+              )}>
                 {adjustedValue}
               </div>
             </foreignObject>
@@ -161,10 +193,58 @@ export function UsOfferMap(props: UsOfferMapProps) {
     { color: "bg-brand-rose", label: "Trailing" },
   ];
 
+  const [isMobile, setIsMobile] = useState(false);
+
+  useEffect(() => {
+    const checkMobile = () => {
+      setIsMobile(window.innerWidth < 768);
+    };
+    checkMobile();
+    window.addEventListener("resize", checkMobile);
+    return () => window.removeEventListener("resize", checkMobile);
+  }, []);
+
+  const [position, setPosition] = useState({ coordinates: [-96, 38] as [number, number], zoom: 1 });
+
+  // Reset zoom and center when window size mode changes or when pins change (different scenario)
+  useEffect(() => {
+    // eslint-disable-next-line react-hooks/set-state-in-effect
+    setPosition({
+      coordinates: [-96, 38],
+      zoom: isMobile ? 1.6 : 1,
+    });
+  }, [isMobile, props.pinEntries]);
+
+  function handleZoomIn() {
+    setPosition((prev) => ({
+      ...prev,
+      zoom: Math.min(prev.zoom + 0.3, 4),
+    }));
+  }
+
+  function handleZoomOut() {
+    setPosition((prev) => ({
+      ...prev,
+      zoom: Math.max(prev.zoom - 0.3, 1),
+    }));
+  }
+
+  function handleReset() {
+    setPosition({
+      coordinates: [-96, 38],
+      zoom: isMobile ? 1.6 : 1,
+    });
+  }
+
+  function handleMoveEnd(newPosition: { coordinates: [number, number]; zoom: number }) {
+    setPosition(newPosition);
+  }
+
   return (
     <div className="relative h-full min-h-[inherit] w-full flex-1 overflow-hidden rounded-[20px] border border-white/10 bg-[#071017]">
       <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_50%_30%,rgba(84,231,216,0.06),transparent_45%)]" />
 
+      {/* Map Legend */}
       <div className="pointer-events-none absolute bottom-3 left-3 z-10 flex flex-col gap-1 rounded-xl border border-white/10 bg-[#0a1219]/90 px-2.5 py-2 backdrop-blur-sm">
         {legendItems.map((item) => (
           <span key={item.label} className="flex items-center gap-1.5 text-[8px] uppercase tracking-[0.12em] text-white/45">
@@ -172,6 +252,34 @@ export function UsOfferMap(props: UsOfferMapProps) {
             {item.label}
           </span>
         ))}
+      </div>
+
+      {/* Zoom / Reset Controls */}
+      <div className="absolute right-3 top-3 z-20 flex flex-col gap-1.5">
+        <button
+          type="button"
+          onClick={handleZoomIn}
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#0a1219]/90 text-white/60 hover:bg-white/15 hover:text-white transition-all shadow-md active:scale-95 cursor-pointer"
+          aria-label="Zoom in"
+        >
+          <Plus className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={handleZoomOut}
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#0a1219]/90 text-white/60 hover:bg-white/15 hover:text-white transition-all shadow-md active:scale-95 cursor-pointer"
+          aria-label="Zoom out"
+        >
+          <Minus className="size-4" />
+        </button>
+        <button
+          type="button"
+          onClick={handleReset}
+          className="flex h-8 w-8 items-center justify-center rounded-lg border border-white/10 bg-[#0a1219]/90 text-white/60 hover:bg-white/15 hover:text-white transition-all shadow-md active:scale-95 cursor-pointer"
+          aria-label="Reset map view"
+        >
+          <RotateCcw className="size-3.5" />
+        </button>
       </div>
 
       <ComposableMap
@@ -190,26 +298,42 @@ export function UsOfferMap(props: UsOfferMapProps) {
           </filter>
         </defs>
 
-        <Geographies geography={statesTopo}>
-          {({ geographies }) =>
-            geographies.map((geo) => (
-              <Geography
-                key={geo.rsmKey}
-                geography={geo}
-                fill={STATE_FILL}
-                stroke={STATE_STROKE}
-                strokeWidth={0.6}
-                style={{
-                  default: { outline: "none" },
-                  hover: { fill: "#223544", outline: "none" },
-                  pressed: { outline: "none" },
-                }}
-              />
-            ))
-          }
-        </Geographies>
+        <ZoomableGroup
+          zoom={position.zoom}
+          center={position.coordinates}
+          onMoveEnd={handleMoveEnd}
+          minZoom={1}
+          maxZoom={4}
+          translateExtent={[
+            [0, 0],
+            [1000, 560]
+          ]}
+          filterZoomEvent={(ev) => {
+            const event = ev as unknown as { type: string };
+            return event.type !== "wheel";
+          }}
+        >
+          <Geographies geography={statesTopo}>
+            {({ geographies }) =>
+              geographies.map((geo) => (
+                <Geography
+                  key={geo.rsmKey}
+                  geography={geo}
+                  fill={STATE_FILL}
+                  stroke={STATE_STROKE}
+                  strokeWidth={0.6}
+                  style={{
+                    default: { outline: "none" },
+                    hover: { fill: "#223544", outline: "none" },
+                    pressed: { outline: "none" },
+                  }}
+                />
+              ))
+            }
+          </Geographies>
 
-        <MapPins {...props} />
+          <MapPins {...props} isMobile={isMobile} />
+        </ZoomableGroup>
       </ComposableMap>
     </div>
   );

@@ -41,11 +41,11 @@ export const mapPinProfiles: Record<string, Record<string, PinProfile>> = {
   marcus: {
     "Current job": makeProfile(
       141_000,
-      "Chicago baseline at $85.2k adjusted on a $141k gross package — total tax withholding, rent, a weak 3% 401k match, and daily commute friction quietly take away $55k in purchasing power.",
-      ["Below-market 401k", "IL flat tax", "Stable WLB"],
+      "Seattle baseline at $85.2k adjusted on a $141k gross package — total tax withholding, rent, a weak 3% 401k match, and daily office commute friction quietly take away $55k in purchasing power.",
+      ["Below-market 401k", "WA no tax", "Stable WLB"],
       [
-        "IL flat 4.95% state tax + progressive federal + FICA: $40,532 total tax burden",
-        "Chicago housing and local living expenses: $14,820/yr cost",
+        "WA no state tax (modeled tax overlay): $40,532 total tax burden",
+        "Seattle housing and local living expenses: $14,820/yr cost",
         "Weak 3% 401k match (employer match $4,230) leaves value behind",
         "45-min daily office commute costs $8,650/yr in transit and time",
       ],
@@ -71,11 +71,11 @@ export const mapPinProfiles: Record<string, Record<string, PinProfile>> = {
     ),
     "Offer B": makeProfile(
       165_000,
-      "Remote clears the field at $126.7k adjusted on a $165k base — no state income tax, eliminated commute, and a flexibility stipend convert to +$41k over Chicago baseline.",
+      "Remote clears the field at $126.7k adjusted on a $165k base — no state income tax, eliminated commute, and a flexibility stipend convert to +$41k over Seattle baseline.",
       ["Commute avoided", "CoL premium", "Flex stipend"],
       [
         "Federal + FICA tax (no state or local income tax): $41,290 total tax",
-        "Suburban Chicago cost-of-living/housing baseline: $11,200/yr cost",
+        "Suburban Seattle cost-of-living/housing baseline: $11,200/yr cost",
         "Startup benefits (5% 401k match + health): $11,820/yr value",
         "Fully remote eliminates commute and adds +$1,200 office stipend: +$2,450/yr value",
       ],
@@ -90,7 +90,7 @@ export const mapPinProfiles: Record<string, Record<string, PinProfile>> = {
       ["Epic Verona WI", "Wisconsin state tax", "Premium family health"],
       [
         "WI state tax + federal + FICA total withholding: $42,239",
-        "Verona housing cost index vs Chicago baseline: -$18,740/yr cost",
+        "Verona housing cost index vs Seattle baseline: -$18,740/yr cost",
         "Epic campus benefits (100% employer-paid family health): $12,880/yr value",
         "5-day office commute (Verona transit and time drag): $3,840/yr cost",
       ],
