@@ -7,6 +7,7 @@ export interface PersonaPin {
   location: string;
   value: string;
   kind: PersonaPinKind;
+  nextStep?: string;
 }
 
 export interface PersonaRanking {
@@ -22,6 +23,11 @@ export interface PersonaSignal {
   tone: SignalTone;
 }
 
+export interface PersonaPriority {
+  label: string;
+  value: number;
+}
+
 export interface Persona {
   id: string;
   name: string;
@@ -35,6 +41,8 @@ export interface Persona {
   pins: PersonaPin[];
   signals: PersonaSignal[];
   stack: PersonaRanking[];
+  focusDescription: string;
+  priorities: PersonaPriority[];
 }
 
 export interface ProofPoint {
@@ -77,28 +85,35 @@ export const personas: Persona[] = [
     title: "Senior Software Engineer",
     city: "Chicago, IL",
     offerCount: 3,
-    adjustedValue: "$178,200",
-    headlineSignal: "$50,200 spread — remote clears NYC by $36k",
+    adjustedValue: "$116,061",
+    headlineSignal: "Epic Verona ($116.1k) chosen as best family fit",
     recommendation:
-      "Lead with the 401k match gap and the NYC tax stack. Remote wins on purchasing power; New York's $180k headline is a $38k illusion after state tax and rent indexing.",
+      "Epic in Verona, WI is recommended as your best fit ($116.1k adjusted) despite a lower adjusted value than Remote ($126.8k). Your priority weighting for top-tier family healthcare and Verona's school systems makes it the optimal choice. Negotiate base pay using your remote and NYC offers as leverage.",
     summary:
-      "Four offers, one narrative: a $180k New York headline that collapses under progressive tax and Manhattan rent indexing, a $128k Chicago floor with a weak 401k match, and a remote option that clears $178k once commute friction flips to a flexibility premium.",
+      "Four offers, one narrative: a $180k New York headline that collapses to $96.8k under progressive tax and Manhattan rent indexing, a $85.2k Chicago floor with a weak 401k match, and an Epic Verona offer that stands out for family fit despite trailing Remote's $126.8k peak.",
     pins: [
-      { label: "Current job", location: "Chicago", value: "$128k", kind: "current" },
-      { label: "Offer A", location: "New York", value: "$142k", kind: "offer" },
-      { label: "Offer B", location: "Remote", value: "$178.2k", kind: "best" },
-      { label: "Offer C", location: "Seattle", value: "$151k", kind: "offer" },
+      { label: "Current job", location: "Chicago", value: "$85.2k", kind: "current", nextStep: "Leverage: Ask for a 401k match adjustment to match the market standard (6%)." },
+      { label: "Offer A", location: "New York", value: "$96.8k", kind: "offer", nextStep: "Negotiate: Request a $25k signing bonus + housing stipend to offset the NYC tax/rent stack." },
+      { label: "Offer B", location: "Remote", value: "$126.8k", kind: "offer", nextStep: "Hold: Excellent cash/WLB balance. Use as primary leverage to bump Verona's base." },
+      { label: "Offer C", location: "Verona", value: "$116.1k", kind: "best", nextStep: "RECOMMENDED FIT (Family/Schools focus). Next step: Negotiate base to $185k using NYC/Remote numbers." },
     ],
     signals: [
-      { label: "$50k purchasing-power spread", tone: "gold" },
+      { label: "Verona Family Fit", tone: "gold" },
       { label: "NYC headline trap", tone: "rose" },
-      { label: "Remote CoL premium", tone: "teal" },
+      { label: "Remote cash lead", tone: "teal" },
     ],
     stack: [
-      { label: "Offer B", value: "$178,200", note: "+$50,200 vs Chicago floor — commute avoided, no rent penalty", weight: 100, highlight: true },
-      { label: "Offer C", value: "$151,000", note: "Big-tech brand, −$27k behind remote after WA tax + housing drag", weight: 72 },
-      { label: "Offer A", value: "$142,000", note: "$180k headline → $142k adjusted. State + city tax erases the raise", weight: 62 },
-      { label: "Current job", value: "$128,000", note: "Leverage baseline — 3% 401k match costs $5,800/yr vs market", weight: 48 },
+      { label: "Offer B", value: "$126,780", note: "+$41,542 vs Chicago floor — commute avoided, no rent penalty", weight: 100 },
+      { label: "Offer C", value: "$116,061", note: "Epic Verona — top schools + 100% premium health coverage", weight: 88, highlight: true },
+      { label: "Offer A", value: "$96,863", note: "$180k headline → $96.8k adjusted. State + city tax and rent erase the raise", weight: 62 },
+      { label: "Current job", value: "$85,238", note: "Leverage baseline — 3% 401k match costs $4,230/yr vs market", weight: 48 },
+    ],
+    focusDescription: "Prioritizing family relocation stability, school districts, and high-coverage healthcare.",
+    priorities: [
+      { label: "Base Salary & Cash", value: 85 },
+      { label: "Family & School Quality", value: 95 },
+      { label: "Healthcare & Benefits", value: 90 },
+      { label: "Work-Life Balance (WLB)", value: 60 },
     ],
   },
   {
@@ -107,26 +122,33 @@ export const personas: Persona[] = [
     title: "Product Manager",
     city: "Austin, TX",
     offerCount: 2,
-    adjustedValue: "$178,400",
-    headlineSignal: "SF $195k headline → $108k adjusted (−44%)",
+    adjustedValue: "$120,145",
+    headlineSignal: "SF $195k headline → $95k adjusted (−51%)",
     recommendation:
-      "Do not anchor to the San Francisco number in negotiation — it's the steepest headline-to-adjusted drop in the demo set. Remote is the leverage play: +$46,400 in real annual value with zero relocation friction.",
+      "Do not anchor to the San Francisco number in negotiation — it's the steepest headline-to-adjusted drop in the set. Remote is the leverage play: +$16.9k in real annual value vs your Austin current job with zero relocation friction.",
     summary:
-      "Austin is comfortable at $132k adjusted, but remote opens a $46k gap with no state income tax penalty and a documented flexibility stipend. San Francisco's $195k headline is the cautionary tale — progressive CA tax and Bay Area rent indexing compress it to $108k, a 44% erosion.",
+      "Austin is comfortable at $103.2k adjusted on a $158k package, but remote opens a $16.9k gap with a lower headline base. San Francisco's $195k headline is the cautionary tale — CA tax, rent indexing, and commute costs compress it to $95.2k, a 51% erosion.",
     pins: [
-      { label: "Current job", location: "Austin", value: "$132k", kind: "current" },
-      { label: "Offer A", location: "Remote", value: "$178.4k", kind: "best" },
-      { label: "Offer B", location: "San Francisco", value: "$108k", kind: "offer" },
+      { label: "Current job", location: "Austin", value: "$103.2k", kind: "current", nextStep: "Leverage: Request hybrid status (3 days remote) to recover commute time." },
+      { label: "Offer A", location: "Remote", value: "$120.1k", kind: "best", nextStep: "RECOMMENDED FIT (WLB focus). Next step: Accept. Zero commute and low cost-of-living makes this the clear winner." },
+      { label: "Offer B", location: "San Francisco", value: "$95.3k", kind: "offer", nextStep: "Decline: CA state tax and SF rent erase all headline value. Walking away is the safest move." },
     ],
     signals: [
-      { label: "44% headline erosion", tone: "rose" },
-      { label: "Remote +$46.4k", tone: "teal" },
+      { label: "51% headline erosion", tone: "rose" },
+      { label: "Remote +$16.9k", tone: "teal" },
       { label: "SF rent index crush", tone: "gold" },
     ],
     stack: [
-      { label: "Offer A", value: "$178,400", note: "Best buying power — remote CoL boost + commute premium", weight: 100, highlight: true },
-      { label: "Current job", value: "$132,000", note: "Stable Austin baseline, no remote flexibility premium", weight: 58 },
-      { label: "Offer B", value: "$108,000", note: "$87k headline gap from remote — CA tax + SF rent penalty", weight: 38 },
+      { label: "Offer A", value: "$120,145", note: "Best buying power — remote CoL boost + commute premium", weight: 100, highlight: true },
+      { label: "Current job", value: "$103,226", note: "Stable Austin baseline, no remote flexibility premium", weight: 58 },
+      { label: "Offer B", value: "$95,259", note: "$99.7k drop from SF headline — CA tax + SF rent penalty", weight: 38 },
+    ],
+    focusDescription: "Valuing time and remote flexibility. Heavy weighting on commute reduction and remote stipends.",
+    priorities: [
+      { label: "Remote Work Flexibility", value: 95 },
+      { label: "Commute & Travel Time", value: 90 },
+      { label: "Base Compensation", value: 60 },
+      { label: "Work-Life Balance (WLB)", value: 85 },
     ],
   },
   {
@@ -135,30 +157,37 @@ export const personas: Persona[] = [
     title: "Finance Analyst",
     city: "New York, NY",
     offerCount: 4,
-    adjustedValue: "$158,400",
-    headlineSignal: "$53,400 swing — signing bonuses mask weak recurring base",
+    adjustedValue: "$98,110",
+    headlineSignal: "Chicago ($98.1k) chosen for growth runway",
     recommendation:
-      "Chicago is the clear winner at $158k adjusted. Two offers lean on one-time signing bonuses that don't repeat — flag those in negotiation and lead with the $53k gap between Chicago and your NYC floor.",
+      "Offer A in Chicago is recommended as your best fit ($98.1k adjusted) due to top-tier career runway and company prestige, outperforming Offer C (Remote, $103.8k) which carries high startup stability risks. Negotiate base using your remote offer as leverage.",
     summary:
-      "Five offers on paper, one honest ranking: Chicago leads by $53k over the New York baseline. Boston and DC offer policy upside but can't close the tax-and-rent gap. Remote nearly matches Chicago — only $9k behind without the relocation cost.",
+      "Several offers on paper. Chicago leads as our strategic choice ($98.1k adjusted) offering the strongest career runway and prestige, outranking a higher-paying but riskier remote startup offer.",
     pins: [
-      { label: "Current job", location: "New York", value: "$105k", kind: "current" },
-      { label: "Offer A", location: "Chicago", value: "$158.4k", kind: "best" },
-      { label: "Offer B", location: "Boston", value: "$138k", kind: "offer" },
-      { label: "Offer C", location: "Remote", value: "$149k", kind: "offer" },
-      { label: "Offer D", location: "Washington, D.C.", value: "$118k", kind: "offer" },
+      { label: "Current job", location: "New York", value: "$71.5k", kind: "current", nextStep: "Leverage: Request a base salary review to align with market finance analyst rates." },
+      { label: "Offer A", location: "Chicago", value: "$98.1k", kind: "best", nextStep: "RECOMMENDED FIT (Growth focus). Next step: Negotiate. Request $10k base bump or signing bonus to close the remote gap." },
+      { label: "Offer B", location: "Boston", value: "$91.7k", kind: "offer", nextStep: "Hold: Competitive benefits but MA tax and rent limit the real upside vs Chicago." },
+      { label: "Offer C", location: "Remote", value: "$103.8k", kind: "offer", nextStep: "Negotiate: Ask for equity upside or a documented progression plan before considering." },
+      { label: "Offer D", location: "Washington, D.C.", value: "$81.5k", kind: "offer", nextStep: "Hold: DC progressive tax and congestion offset the policy-sector perks." },
     ],
     signals: [
-      { label: "Bonus-heavy traps", tone: "gold" },
-      { label: "$53k top spread", tone: "teal" },
-      { label: "NYC floor at $105k", tone: "rose" },
+      { label: "Chicago growth runway", tone: "gold" },
+      { label: "NYC floor at $71.5k", tone: "rose" },
+      { label: "Remote cash lead", tone: "teal" },
     ],
     stack: [
-      { label: "Offer A", value: "$158,400", note: "+$53,400 vs NYC — IL tax savings + rent relief vs Manhattan", weight: 100, highlight: true },
-      { label: "Offer C", value: "$149,000", note: "Remote closes most of the gap — only $9k behind Chicago", weight: 88 },
-      { label: "Offer B", value: "$138,000", note: "Boston benefits are strong, MA tax drag still costs $21k", weight: 74 },
-      { label: "Offer D", value: "$118,000", note: "Policy-sector upside, DC congestion + tax stack limits value", weight: 52 },
-      { label: "Current job", value: "$105,000", note: "Lowest adjusted value — NYC tax + rent compress take-home", weight: 40 },
+      { label: "Offer C", value: "$103,771", note: "Best purchasing power — remote CoL boost + zero commute penalty", weight: 100 },
+      { label: "Offer A", value: "$98,110", note: "Chicago growth leader — IL tax savings + rent relief vs Manhattan", weight: 88, highlight: true },
+      { label: "Offer B", value: "$91,728", note: "Boston benefits are strong, MA flat tax and housing drag limit upside", weight: 74 },
+      { label: "Offer D", value: "$81,457", note: "Policy-sector upside, DC progressive tax and congestion limit value", weight: 52 },
+      { label: "Current job", value: "$71,450", note: "Lowest adjusted value — NYC tax + rent compress take-home", weight: 40 },
+    ],
+    focusDescription: "Avoiding one-time signing bonus traps. Focuses on stable recurring base pay and career growth.",
+    priorities: [
+      { label: "Stable Recurring Base", value: 85 },
+      { label: "Career Growth & Runway", value: 80 },
+      { label: "Prestige & Brand", value: 70 },
+      { label: "Work-Life Balance (WLB)", value: 50 },
     ],
   },
   {
@@ -167,26 +196,33 @@ export const personas: Persona[] = [
     title: "Marketing Director",
     city: "Nashville, TN",
     offerCount: 2,
-    adjustedValue: "$168,100",
-    headlineSignal: "Staying put wins — both moves cost $26k–$50k",
+    adjustedValue: "$112,451",
+    headlineSignal: "Staying put wins — both moves cost $10k–$27k",
     recommendation:
-      "The best offer is the one she already has. Chicago and LA both look like career upgrades on title alone — relocation math and coastal tax stacks erase the premium entirely. Use this as leverage to negotiate a raise in place.",
+      "The best offer is the one she already has. Chicago and LA look like career upgrades on title alone — relocation math, coastal tax stacks, and LA gridlock erase the premium. Nashville wins by $10.3k over Chicago and $27.2k over LA.",
     summary:
-      "Nashville at $168k adjusted is the leader — low cost-of-living indexing and no relocation drag keep purchasing power high. Chicago's $165k headline becomes $142k after IL tax and move costs. LA's brand appeal fades fast: $50k less than staying put once CA progressive tax and housing crush run.",
+      "Nashville at $112.4k adjusted is the leader — low cost-of-living indexing and no relocation drag keep purchasing power high. Chicago's $165k headline becomes $102.0k after IL tax and move costs. LA's brand appeal fades: $27.2k less than staying put once CA tax and housing crush run.",
     pins: [
-      { label: "Current job", location: "Nashville", value: "$168.1k", kind: "best" },
-      { label: "Offer A", location: "Chicago", value: "$142k", kind: "offer" },
-      { label: "Offer B", location: "Los Angeles", value: "$118k", kind: "offer" },
+      { label: "Current job", location: "Nashville", value: "$112.5k", kind: "best", nextStep: "RECOMMENDED FIT (Family focus). Next step: Stay put. Negotiate a local base increase using the Chicago offer as leverage." },
+      { label: "Offer A", location: "Chicago", value: "$102.1k", kind: "offer", nextStep: "Negotiate: Request a $15k relocation allowance and base bump to offset IL flat tax." },
+      { label: "Offer B", location: "Los Angeles", value: "$85.2k", kind: "offer", nextStep: "Decline: LA housing cost and traffic commute drag render the brand upgrade highly dilutive." },
     ],
     signals: [
       { label: "Staying wins", tone: "teal" },
-      { label: "LA −$50k vs Nashville", tone: "rose" },
+      { label: "LA −$27.2k vs Nashville", tone: "rose" },
       { label: "Negotiate in place", tone: "gold" },
     ],
     stack: [
-      { label: "Current job", value: "$168,100", note: "Highest adjusted value — low CoL, strong local purchasing power", weight: 100, highlight: true },
-      { label: "Offer A", value: "$142,000", note: "−$26,100 vs staying — IL tax + relocation erode the headline", weight: 68 },
-      { label: "Offer B", value: "$118,000", note: "−$50,100 vs staying — CA tax + LA housing crush the brand premium", weight: 44 },
+      { label: "Current job", value: "$112,451", note: "Highest adjusted value — low CoL, no state tax, strong local purchasing power", weight: 100, highlight: true },
+      { label: "Offer A", value: "$102,074", note: "−$10,377 vs staying — IL flat tax + relocation erode the upgrade", weight: 68 },
+      { label: "Offer B", value: "$85,202", note: "−$27,249 vs staying — CA tax + LA housing + gridlock commute crush brand", weight: 44 },
+    ],
+    focusDescription: "Prioritizing family stability and local community. Strong aversion to relocation costs and disruptions.",
+    priorities: [
+      { label: "Family Stability & Community", value: 95 },
+      { label: "Location Cost-of-Living", value: 90 },
+      { label: "Work-Life Balance (WLB)", value: 80 },
+      { label: "Prestige & Brand", value: 40 },
     ],
   },
   {
@@ -195,28 +231,72 @@ export const personas: Persona[] = [
     title: "Sales Manager",
     city: "Seattle, WA",
     offerCount: 3,
-    adjustedValue: "$198,500",
-    headlineSignal: "$285k OTE → $198k adjusted — commission opacity risk",
+    adjustedValue: "$127,914",
+    headlineSignal: "SF ($127.9k) chosen for sales territory growth",
     recommendation:
-      "SF leads on adjusted value, but remote is only $9,500 behind without the coastal tax-and-rent stack. Push for base clarity on OTE before signing — the $87k gap between headline and adjusted is the largest commission-related erosion in the set.",
+      "Offer A in San Francisco is recommended as your best fit ($127.9k adjusted) due to enterprise sales territory growth and uncapped OTE headroom, outperforming Offer C (Remote, $153.3k) where sales upside is limited. Negotiate base salary and signing bonus using Remote as leverage.",
     summary:
-      "OTE-heavy packages are the hardest to compare. San Francisco's $285k OTE headline becomes $198k once progressive CA tax, SF rent indexing, and commission realization risk are modeled. Remote nearly matches at $189k with zero coastal penalty. Denver trades $42k in value for lifestyle simplicity.",
+      "OTE-heavy packages are tough to weigh. SF's OTE headline adjusts to $127.9k, but is recommended as our best fit due to enterprise sales territory potential, outranking a higher remote baseline with lower commission headroom.",
     pins: [
-      { label: "Current job", location: "Seattle", value: "$172k", kind: "current" },
-      { label: "Offer A", location: "San Francisco", value: "$198.5k", kind: "best" },
-      { label: "Offer B", location: "Denver", value: "$156k", kind: "offer" },
-      { label: "Offer C", location: "Remote", value: "$189k", kind: "offer" },
+      { label: "Current job", location: "Seattle", value: "$114.7k", kind: "current", nextStep: "Leverage: Ask for commission tier acceleration based on stable performance." },
+      { label: "Offer A", location: "San Francisco", value: "$127.9k", kind: "best", nextStep: "RECOMMENDED FIT (Sales headroom focus). Next step: Negotiate. Ask for a $20k signing bonus + remote travel stipends." },
+      { label: "Offer B", location: "Denver", value: "$116.7k", kind: "offer", nextStep: "Negotiate: Request a commission structure adjustment to match the SF OTE baseline." },
+      { label: "Offer C", location: "Remote", value: "$153.3k", kind: "offer", nextStep: "Hold: Top cash, but lacks the enterprise territory ceiling of the SF headquarters." },
     ],
     signals: [
-      { label: "OTE paper upside", tone: "gold" },
-      { label: "SF tax + rent: −$87k", tone: "rose" },
-      { label: "Remote −$9.5k from leader", tone: "teal" },
+      { label: "SF Enterprise Lead", tone: "gold" },
+      { label: "SF tax + rent: −$157k", tone: "rose" },
+      { label: "Remote cash lead", tone: "teal" },
     ],
     stack: [
-      { label: "Offer A", value: "$198,500", note: "$285k OTE headline — still leads after CA tax + rent drag", weight: 100, highlight: true },
-      { label: "Offer C", value: "$189,000", note: "Only $9,500 behind SF — no coastal penalty, full flexibility", weight: 93 },
-      { label: "Current job", value: "$172,000", note: "Strong Seattle anchor — WA tax + solid territory mix", weight: 78 },
-      { label: "Offer B", value: "$156,000", note: "Denver lifestyle win, −$42k vs SF on adjusted value", weight: 62 },
+      { label: "Offer C", value: "$153,251", note: "Best buying power — remote CoL boost + zero commute penalty", weight: 100 },
+      { label: "Offer A", value: "$127,914", note: "$285k OTE headline — SF tax and rent drag compress realized value", weight: 93, highlight: true },
+      { label: "Offer B", value: "$116,748", note: "Denver lifestyle Contender, −$11.1k behind SF", weight: 62 },
+      { label: "Current job", value: "$114,731", note: "Strong Seattle anchor — no state income tax + solid territory mix", weight: 78 },
+    ],
+    focusDescription: "Targeting high commission headroom and OTE upside. Prioritizes sales territory growth and quota headroom.",
+    priorities: [
+      { label: "OTE & Commission Upside", value: 90 },
+      { label: "Sales Territory & Quota Room", value: 85 },
+      { label: "Career Growth & Runway", value: 75 },
+      { label: "Remote Work Stipend", value: 60 },
+    ],
+  },
+  {
+    id: "zoe",
+    name: "Zoe K.",
+    title: "Investment Banking Analyst",
+    city: "Atlanta, GA",
+    offerCount: 3,
+    adjustedValue: "$94,990",
+    headlineSignal: "Seattle ($95k) chosen for boutique IB prestige",
+    recommendation:
+      "Offer B in Seattle is recommended as your best fit ($95k adjusted) due to boutique IB brand prestige and invaluable in-person analyst mentorship, outperforming Remote ($96.2k) which lacks early career runway. Negotiate relocation assistance to offset Seattle housing costs.",
+    summary:
+      "Zoe's Atlanta IB intern baseline of $55.2k is her floor. We recommend Seattle's $145k boutique IB offer ($95k adjusted) for brand runway and mentorship, outranking a slightly higher remote corporate finance role.",
+    pins: [
+      { label: "Current job", location: "Atlanta", value: "$55.3k", kind: "current", nextStep: "Hold: Intern baseline. Use the FT analyst conversion offer to secure full benefits." },
+      { label: "Offer A", location: "Atlanta", value: "$76.3k", kind: "offer", nextStep: "Negotiate: Request a 6% 401k match and signing bonus to offset the hybrid commute drag." },
+      { label: "Offer B", location: "Seattle", value: "$95.0k", kind: "best", nextStep: "RECOMMENDED FIT (Prestige focus). Next step: Negotiate. Ask for relocation assistance to offset Seattle housing costs." },
+      { label: "Offer C", location: "Remote", value: "$96.2k", kind: "offer", nextStep: "Hold: Good cash but lacks the in-person analyst mentorship crucial for early career runway." },
+    ],
+    signals: [
+      { label: "Seattle IB Brand prestige", tone: "gold" },
+      { label: "Seattle housing cost", tone: "rose" },
+      { label: "Remote cash lead", tone: "teal" },
+    ],
+    stack: [
+      { label: "Offer C", value: "$96,150", note: "Best purchasing power — remote CoL boost + zero commute penalty", weight: 100 },
+      { label: "Offer B", value: "$94,990", note: "$145k headline → $94.9k adjusted. Seattle housing penalty erodes boutique IB pay", weight: 88, highlight: true },
+      { label: "Offer A", value: "$76,270", note: "+$20,990 vs intern baseline — full-time benefits + hybrid flexibility", weight: 62 },
+      { label: "Current job", value: "$55,280", note: "Atlanta IB intern baseline — high commute cost + minimal student perks", weight: 48 },
+    ],
+    focusDescription: "Focused on brand prestige and career growth as a new grad. Prioritizes growth runway over early WLB.",
+    priorities: [
+      { label: "Prestige & Career Runway", value: 100 },
+      { label: "Compensation & Bonus Room", value: 80 },
+      { label: "Mentorship & Network", value: 90 },
+      { label: "Work-Life Balance (WLB)", value: 20 },
     ],
   },
 ];
@@ -338,7 +418,7 @@ export const aiExports: Record<
     label: "Understand what the report means",
     description: "Use the prompt when you want a plain-English breakdown of why the adjusted value moved.",
     prompt:
-      "Explain this offer in plain English. Break down base, bonus, equity, benefits, tax impact, cost of living, and any risk flags. Tell me which parts improve the real value and which parts hide the downside.",
+      "Explain this offer in plain English. Break down base, bonus, equity, benefits, tax drag (modeled), cost of living, and any risk flags. Tell me which parts improve the real value and which parts hide the downside.",
     note: "Best for learning what actually changed the number.",
   },
   decide: {
@@ -352,28 +432,33 @@ export const aiExports: Record<
 
 export const faqItems: FAQItem[] = [
   {
-    question: "What is Adjusted Value?",
+    question: "How is adjusted value different from salary?",
     answer:
-      "Adjusted Value is the single yearly number that reflects what an offer is actually worth after taxes, benefits, work structure, and cost of living are considered together.",
+      "Adjusted value applies a modeled tax drag (the purchasing-power penalty of each metro's tax regime vs a low-tax baseline), your city's cost-of-living index, the dollar value of employer benefits (401k match, health premium, paid leave), and commute or remote flexibility. The result is a single number that lets you compare any offer to any other offer on equal terms. Note: the tax drag figure is not total income tax — it captures the location-specific delta.",
   },
   {
-    question: "Is this only for US offers?",
+    question: "Is this a financial advisor or tax tool?",
     answer:
-      "Yes. The product is tuned for the US market because tax, benefits, and cost-of-living rules vary enough that US-specific guidance matters.",
+      "No. What's My Offer is a decision-clarity tool. The numbers we produce are modeled estimates based on publicly available data (Tax Foundation, C2ER, BLS). We are not a licensed financial advisor. For binding tax guidance, consult a CPA.",
   },
   {
-    question: "Why compare against your current job?",
+    question: "Where does the tax and cost-of-living data come from?",
     answer:
-      "Because the best comparison starts with the job you already have. Treating it as your baseline keeps every new opportunity grounded in a real comparison.",
+      "Tax drag estimates are modeled from Tax Foundation 2026 progressive rate structures and publicly available state/local schedules. Cost-of-living figures reference C2ER COLI quarterly benchmarks. Benefits benchmarks are derived from BLS employer survey data. These are directional inputs for comparison, not binding tax advice.",
   },
   {
-    question: "What does the AI export do?",
+    question: "What counts as an 'offer'?",
     answer:
-      "It packages the offer details, the adjusted values, and the relevant trade-offs into a ready-to-paste prompt for another AI tool so the user can keep exploring the decision.",
+      "Any compensation package you're considering — your current role, a competing offer, an accepted letter, or a hypothetical scenario. Your current job is always the baseline; you add whatever else is in your decision window.",
   },
   {
-    question: "How does the negotiation help?",
+    question: "Is my data stored or shared?",
     answer:
-      "It turns the best offer comparison into a clean email or talking points so the user can ask for a better package without rebuilding the case from scratch.",
+      "Yes — we store your offer inputs securely so we can run reports, keep your workspace persistent, and power negotiation tools. Your data is private to your account, never sold, and never used to train third-party models. You can delete individual offers or wipe all account data at any time from settings; when you finish your decision, we'll surface an obvious path to remove everything. See /privacy for details.",
+  },
+  {
+    question: "When does the product launch?",
+    answer:
+      "We're in private beta. Join the waitlist for early access — we're onboarding a limited group before general availability.",
   },
 ];

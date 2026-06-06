@@ -79,19 +79,17 @@ function getValueColor(value: number) {
 }
 
 function getPinProfile(personaId: string, pinLabel: string) {
-  return mapPinProfiles[personaId]?.[pinLabel] ?? { summary: "", signals: [], sourceNotes: [], adjustments: [] };
-}
-
-function MetricRow({ label, value, signed = true }: { label: string; value: number; signed?: boolean }) {
   return (
-    <div className="flex min-h-[44px] flex-col justify-center rounded-xl border border-white/10 bg-[#0a1219] px-3 py-2.5">
-      <span className="text-[9px] font-medium uppercase tracking-[0.2em] text-white/42">{label}</span>
-      <span className={cn("mt-0.5 font-mono text-[12px] font-medium", getValueColor(value))}>
-        {signed ? formatSignedCurrency(value) : formatCurrency(value)}
-      </span>
-    </div>
+    mapPinProfiles[personaId]?.[pinLabel] ?? {
+      grossPackage: 0,
+      summary: "",
+      signals: [],
+      sourceNotes: [],
+      adjustments: [],
+    }
   );
 }
+
 
 function SignalBadge({ label, tone }: { label: string; tone?: MetricTone }) {
   return (
@@ -132,8 +130,7 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
   const selectedProfile = selectedPin ? getPinProfile(active.id, selectedPin.label) : null;
   const selectedTotal = selectedPin ? parseCurrencyValue(stackValues[selectedPin.label] ?? selectedPin.value) : 0;
   const selectedAdjustments = selectedProfile?.adjustments ?? [];
-  const selectedAdjustmentTotal = selectedAdjustments.reduce((s, r) => s + r.value, 0);
-  const grossPackage = selectedTotal - selectedAdjustmentTotal;
+  const grossPackage = selectedProfile?.grossPackage ?? selectedTotal;
   const spread =
     sortedPins.length >= 2
       ? parseCurrencyValue(stackValues[sortedPins[0].label] ?? sortedPins[0].value) -
@@ -164,7 +161,7 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
           </div>
 
           {/* Scenario picker */}
-          <div className="relative mt-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-5">
+          <div className="relative mt-4 flex gap-2 overflow-x-auto pb-1 [-ms-overflow-style:none] [scrollbar-width:none] [&::-webkit-scrollbar]:hidden md:grid md:grid-cols-6">
             {personas.map((persona) => {
               const isActive = persona.id === active.id;
               return (
@@ -203,13 +200,45 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
             })}
           </div>
 
+          {/* Priorities / weights visualization */}
+          <div className="relative mt-4 rounded-[24px] border border-white/6 bg-[#091219]/60 p-4 lg:p-5">
+            <div className="flex flex-col gap-4 md:flex-row md:items-center md:justify-between">
+              <div className="max-w-md">
+                <h4 className="font-display text-base font-semibold tracking-tight text-brand-text">
+                  How {active.name.split(" ")[0]} evaluates offers
+                </h4>
+                <p className="mt-1.5 text-[11px] leading-5 text-white/50">
+                  {active.focusDescription}
+                </p>
+              </div>
+
+              <div className="grid grid-cols-2 gap-4 flex-1 max-w-xl">
+                {active.priorities.map((p) => (
+                  <div key={p.label} className="flex flex-col justify-center">
+                    <div className="flex items-center justify-between text-[10px] uppercase tracking-[0.1em] text-white/45">
+                      <span>{p.label}</span>
+                      <span className="font-mono text-brand-gold font-semibold">{p.value}%</span>
+                    </div>
+                    {/* Read-only slider style */}
+                    <div className="mt-1.5 relative h-2 w-full rounded-full bg-white/10 overflow-hidden">
+                      <div
+                        className="h-full rounded-full bg-gradient-to-r from-brand-gold/60 to-brand-gold shadow-[0_0_8px_rgba(217,175,77,0.3)]"
+                        style={{ width: `${p.value}%` }}
+                      />
+                    </div>
+                  </div>
+                ))}
+              </div>
+            </div>
+          </div>
+
           {/* Map area */}
           <div className="relative mt-4 overflow-hidden rounded-[28px] border border-white/10 bg-[#071017]">
             <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_60%_20%,rgba(84,231,216,0.05),transparent_40%)]" />
 
             <div className="relative z-10 grid gap-3 p-3 sm:p-4 lg:grid-cols-[minmax(256px,300px)_1fr] lg:gap-4 lg:p-4">
               {/* Breakdown panel */}
-              <div className="flex min-h-[420px] flex-col rounded-[20px] border border-white/10 bg-[#0a1219]/95 p-4 backdrop-blur-sm">
+              <div className="flex min-h-[385px] flex-col rounded-[20px] border border-white/10 bg-[#0a1219]/95 p-4 backdrop-blur-sm">
                 {selectedPin && selectedProfile && selectedTheme ? (
                   <div key={`${active.id}-${selectedPin.label}`} className="flex h-full flex-col transition-opacity duration-300">
                     <div className="flex items-start justify-between gap-3 border-b border-white/8 pb-3">
@@ -237,16 +266,35 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
 
                     <p className="mt-3 text-[11px] leading-5 text-white/52">{selectedProfile.summary}</p>
 
-                    <div className="mt-3 grid grid-cols-2 gap-2">
-                      <MetricRow label="Gross package" value={grossPackage} signed={false} />
+                    <div className="mt-3.5 space-y-2 rounded-xl border border-white/8 bg-[#0a1219]/60 p-3">
+                      <div className="flex items-center justify-between text-[11px]">
+                        <span className="text-white/45">Gross package</span>
+                        <span className="font-mono text-white/80">{formatCurrency(grossPackage)}</span>
+                      </div>
                       {selectedAdjustments.map((adj) => (
-                        <MetricRow key={adj.label} label={adj.label} value={adj.value} />
+                        <div key={adj.label} className="flex items-center justify-between text-[11px] border-t border-white/4 pt-1.5">
+                          <span className="text-white/45">{adj.label}</span>
+                          <span className={cn("font-mono font-medium", getValueColor(adj.value))}>
+                            {formatSignedCurrency(adj.value)}
+                          </span>
+                        </div>
                       ))}
                     </div>
 
                     <div className="mt-3 flex flex-wrap gap-1.5">
                       {selectedProfile.signals.map((s) => <SignalBadge key={s} label={s} />)}
                     </div>
+
+                    {selectedPin.nextStep && (
+                      <div className="mt-3 rounded-xl border border-brand-teal/20 bg-brand-teal/5 p-3">
+                        <p className="text-[8px] font-semibold uppercase tracking-[0.15em] text-brand-teal">
+                          Next steps & action plan
+                        </p>
+                        <p className="mt-1 text-[10.5px] leading-4 text-white/80">
+                          {selectedPin.nextStep}
+                        </p>
+                      </div>
+                    )}
 
                     <div className="mt-auto border-t border-white/6 pt-3">
                       <p className="text-[8px] uppercase tracking-[0.18em] text-white/30">Key drivers</p>
@@ -271,7 +319,7 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
               </div>
 
               {/* Map */}
-              <div className="flex min-h-[420px] flex-col lg:min-h-0">
+              <div className="flex min-h-[385px] flex-col lg:min-h-0">
                 <div className="flex-1">
                   <UsOfferMap
                     pinEntries={pinEntries}
@@ -280,27 +328,6 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
                     formatCurrency={formatCurrency}
                     parseCurrencyValue={parseCurrencyValue}
                   />
-                </div>
-                {/* Pin switcher */}
-                <div className="mt-2 flex shrink-0 flex-wrap gap-1.5">
-                  {sortedPins.map((pin) => {
-                    const isSelected = effectiveSelectedLabel === pin.label;
-                    const theme = getRankTheme(sortedPins.indexOf(pin));
-                    return (
-                      <button
-                        key={pin.label}
-                        type="button"
-                        aria-pressed={isSelected}
-                        onClick={() => setSelectedPinLabel(pin.label)}
-                        className={cn(
-                          "rounded-full border px-2.5 py-1 text-[10px] font-medium transition-all duration-200",
-                          isSelected ? theme.badge : "border-white/10 text-white/45 hover:text-white/70",
-                        )}
-                      >
-                        {pin.label} · {stackValues[pin.label] ?? pin.value}
-                      </button>
-                    );
-                  })}
                 </div>
               </div>
             </div>
@@ -313,7 +340,7 @@ export function InteractivePersonaMap({ activePersonaId, setActivePersonaId }: I
               <p className="text-[9px] uppercase tracking-[0.22em] text-white/35">Source disclosures</p>
             </div>
             <p className="mt-1.5 max-w-3xl text-[11px] leading-4 text-white/35">
-              Tax Foundation 2026 progressive schedules · C2ER COLI quarterly benchmarks · BLS employer benefit surveys · Role schedule and location friction signals
+              Tax Foundation 2026 progressive schedules · C2ER COLI quarterly benchmarks · BLS employer benefit surveys · Role schedule and location friction signals · Tax drag figures are modeled purchasing-power deltas, not total tax liability
             </p>
           </div>
         </div>

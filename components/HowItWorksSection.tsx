@@ -6,7 +6,7 @@ const steps = [
     icon: ClipboardList,
     color: "gold",
     title: "Enter your offers",
-    body: "Paste in your current total comp and up to five new offers. Base, equity, bonus, benefits. We guide you through each field.",
+    body: "Enter your current total comp and every package you're comparing. Base, equity, bonus, benefits — we guide you through each field.",
   },
   {
     step: "02",

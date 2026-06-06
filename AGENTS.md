@@ -1,5 +1,85 @@
-<!-- BEGIN:nextjs-agent-rules -->
-# This is NOT the Next.js you know
+# What's My Offer — Agent Instructions
 
-This version has breaking changes — APIs, conventions, and file structure may all differ from your training data. Read the relevant guide in `node_modules/next/dist/docs/` before writing any code. Heed deprecation notices.
-<!-- END:nextjs-agent-rules -->
+Agent-agnostic guide for any coding assistant working in this repository.
+
+## What this is
+
+**What's My Offer (WMO)** is a US job-offer comparison product. Users compare their current job and competing offers using **Adjusted Value** — one yearly number after taxes, cost of living, benefits, and work-structure trade-offs.
+
+| | |
+|---|---|
+| **Repo** | This folder (`prototypes/landing`) is the git root and will grow into the full application |
+| **Phase** | Public marketing site today → authenticated workspace, offer input, live report, negotiation loop per PRD |
+| **PRD** | `../docs/PRD.md` — source of truth for product scope and flows |
+| **Stack** | Next.js 16 App Router, React 19, TypeScript, Tailwind 4, Vercel |
+| **Domain** | `whatsmyoffer.app` (`NEXT_PUBLIC_SITE_URL`) |
+
+Do not treat this as a throwaway landing-only repo. Preserve patterns that will carry into the full app (data model, Adjusted Value math, component structure, SEO).
+
+## Read first
+
+1. `../docs/PRD.md` — what we are building toward
+2. `docs/ARCHITECTURE.md` — current layout and planned evolution
+3. `docs/CONVENTIONS.md` — coding, data, and SEO rules
+4. `docs/DEMO_DATA_AUDIT.md` — demo number credibility audit (required before marketing)
+
+## Current codebase (phase 1)
+
+Marketing homepage with interactive demo map, static negotiation/AI previews, waitlist API stub, and legal pages.
+
+```
+app/           routes, metadata, api/waitlist
+components/    page sections; client islands for map + forms
+lib/           personas, map profiles, SEO helpers, demo copy
+public/        llms.txt
+```
+
+**Home flow:** Navbar → Hero → Persona map → How it works → Negotiation demo → AI export demo → FAQ → Waitlist → Footer.
+
+Phase 2+ (per PRD) will add auth, persistent workspace, offer parsing, weighted report, and negotiation dashboard — likely under `app/(app)/` or similar without discarding existing marketing routes.
+
+## Persistent product rules
+
+- **Brand:** "What's My Offer" in user-facing copy (domain may be `whatsmyoffer.app`)
+- **Adjusted Value:** `gross + tax + COL + benefits + flex` — see `docs/CONVENTIONS.md`
+- **US-only** in v1
+- **Not financial advice** — modeled estimates; say so in copy
+- **No scroll-snap / full-viewport section layouts**
+- **Minimal edits** — match existing style; no unrelated refactors
+
+## Commands
+
+```bash
+npm install --legacy-peer-deps   # react-simple-maps peer conflict
+npm run dev
+npm run build                    # required before deploy
+npm run lint
+npx vercel --prod
+```
+
+## Key Engineering & Product Patterns
+
+### 1. Demo Data & Math Validation
+- **Mathematical Reconciliation**: We use a validation script (`scripts/verify-demo-math.mjs`) to assert that the sum of adjustments reconciles exactly to the adjusted total (`grossPackage + sum(adjustments) === adjustedValue`) across all 23 pins in both `lib/data.ts` and `lib/map-data.ts`.
+- **Pre-Commit Requirement**: If you change any compensation, tax, COL, or benefits figures, you **must** run `node scripts/verify-demo-math.mjs` and verify it outputs `All 23 pins reconcile. ✅` with exit code 0.
+
+### 2. Map Pin Overlap Prevention
+- **Base Projections**: All cities use precise longitude/latitude coordinates from `lib/city-coordinates.ts` to project correctly.
+- **Pixel-Space Offsets**: Rather than shifting coordinate degrees (which risks pushing pins off-land or breaking the Albers USA projection bounds), duplicate city locations use an `occurrenceIndex` tracked in `buildPinEntries` (see `components/UsOfferMap.tsx`). Subsequent pins in the same city are offset in SVG pixel space (`x += occurrenceIndex * 112`, `y += occurrenceIndex * 15`). This renders label bubbles side-by-side cleanly.
+
+### 3. Dynamic Priority Sliders
+- **Tailored Sliders**: Sliders are dynamic per-persona (e.g. Zoe K. gets "Prestige & Career Runway" and "Mentorship & Network", whereas Marcus T. gets "Family & School Quality" and "Healthcare & Benefits"). Interactive UI renders these directly from the `priorities` array in `lib/data.ts`.
+
+### 4. Recommendation & Next Steps Logic
+- **Value-Driven Best Fit**: The `kind: "best"` (recommended) pin is **not** necessarily the highest adjusted value. It is selected based on the persona's non-financial priorities (e.g. Marcus chooses Verona WI/Epic at $116.1k over Remote at $126.8k due to family priorities).
+- **Next Steps Field**: Every pin in `lib/data.ts` has a `nextStep` string containing actionable next steps (negotiate, hold, leverage, decline) that renders in a stylized card in the sidebar breakdown panel.
+
+## Before finishing work
+
+- `npm run build` and `npm run lint` pass
+- If offer/map/copy numbers changed: reconcile per `docs/CONVENTIONS.md` and verify math passes
+- If routes or metadata changed: update sitemap and `public/llms.txt`
+
+## Status
+
+See `docs/STATUS.md` for current deploy state and open items.

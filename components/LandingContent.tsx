@@ -11,6 +11,7 @@ import { ProofSection } from "@/components/ProblemSection";
 import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { NegotiationSection } from "@/components/NegotiationSection";
 import { AIExportSection } from "@/components/AIExportSection";
+import { ReportUnlockSection } from "@/components/ReportUnlockSection";
 import { FAQSection } from "@/components/FAQSection";
 import { CTASection } from "@/components/CTASection";
 import { Footer } from "@/components/Footer";
@@ -28,6 +29,7 @@ export function LandingContent() {
       <HowItWorksSection />
       <NegotiationSection />
       <AIExportSection />
+      <ReportUnlockSection />
       <FAQSection />
       <CTASection />
       <Footer />

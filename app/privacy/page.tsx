@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, Shield } from "lucide-react";
 import { Footer } from "@/components/Footer";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Privacy Policy",
   description: "Learn how we protect and manage your job offer data and workspace calculations.",
-};
+  path: "/privacy",
+});
 
 export default function PrivacyPage() {
   return (
@@ -83,10 +84,18 @@ export default function PrivacyPage() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="font-display text-2xl text-brand-text">5. Data Retention & Deletion</h2>
+              <h2 className="font-display text-2xl text-brand-text">5. Data Storage, Retention & Deletion</h2>
               <p>
-                You retain complete ownership of your workspace. You may edit, update, or completely delete individual offers, baseline profiles, or your entire account history at any time. Deleted variables are immediately expunged from our operational databases.
+                We store your offer inputs, calculations, and workspace state so we can generate reports, keep your comparison persistent across sessions, and power negotiation tools. This storage is required for the product to function — we do not offer a meaningful anonymous mode for the full workspace.
               </p>
+              <p>
+                Your compensation data is private to your account. We do not sell it, publish it, or share it with employers, recruiters, or data brokers. We do not use your offer details to train third-party AI models.
+              </p>
+              <ul className="list-disc pl-6 space-y-2">
+                <li><strong>Anytime deletion:</strong> Delete individual offers, negotiation drafts, or your entire account from workspace settings.</li>
+                <li><strong>After you finish:</strong> When you mark your decision complete, we surface a clear &quot;delete all my data&quot; path so you can wipe everything in one step.</li>
+                <li><strong>Effect:</strong> Deleted data is removed from operational systems; backups age out on our standard retention schedule.</li>
+              </ul>
             </section>
 
             <section className="space-y-4">

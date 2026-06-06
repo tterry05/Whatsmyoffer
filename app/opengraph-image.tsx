@@ -44,7 +44,7 @@ export default function Image() {
             fontWeight: 700,
           }}
         >
-          $
+          W
         </div>
         <div style={{ display: "flex", flexDirection: "column" }}>
           <div style={{ fontSize: "22px", letterSpacing: "0.2em", textTransform: "uppercase", color: "rgba(245,242,234,0.72)" }}>
@@ -62,7 +62,7 @@ export default function Image() {
             Adjusted Value, negotiation signals, and AI-ready exports for US job offers.
           </div>
           <div style={{ display: "flex", gap: "12px", flexWrap: "wrap" }}>
-            {["Current job baseline", "40+ offer fields", "Generative SEO ready"].map((chip) => (
+            {["Current job baseline", "40+ offer fields", "Negotiation-ready"].map((chip) => (
               <div
                 key={chip}
                 style={{

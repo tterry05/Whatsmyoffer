@@ -3,7 +3,8 @@ import type { ReactNode } from "react";
 import { Fraunces, Inter, JetBrains_Mono } from "next/font/google";
 import "./globals.css";
 
-import { siteUrl } from "@/lib/site";
+import { organizationJsonLd, safeJsonLd, websiteJsonLd } from "@/lib/seo";
+import { siteConfig, siteUrl } from "@/lib/site";
 
 const displayFont = Fraunces({
   subsets: ["latin"],
@@ -37,13 +38,17 @@ export const viewport: Viewport = {
 export const metadata: Metadata = {
   metadataBase: new URL(siteUrl),
   title: {
-    default: "What's My Offer",
-    template: "%s | What's My Offer",
+    default: siteConfig.name,
+    template: `%s | ${siteConfig.name}`,
   },
-  description:
-    "What's My Offer turns job offers into one adjusted value after taxes, cost of living, benefits, and negotiation signals are considered.",
+  description: siteConfig.description,
+  applicationName: siteConfig.name,
   alternates: {
     canonical: "/",
+  },
+  icons: {
+    icon: [{ url: "/icon", type: "image/png" }],
+    apple: [{ url: "/apple-icon", type: "image/png" }],
   },
   robots: {
     index: true,
@@ -58,32 +63,16 @@ export const metadata: Metadata = {
   },
   openGraph: {
     type: "website",
-    locale: "en_US",
+    locale: siteConfig.locale,
     url: siteUrl,
-    siteName: "What's My Offer",
-    title: "What's My Offer",
-    description:
-      "Know the true value of every offer before you negotiate.",
+    siteName: siteConfig.name,
+    title: siteConfig.name,
+    description: siteConfig.tagline,
   },
   twitter: {
     card: "summary_large_image",
-    title: "What's My Offer",
-    description:
-      "Know the true value of every offer before you negotiate.",
-  },
-};
-
-const structuredData = {
-  "@context": "https://schema.org",
-  "@type": "WebSite",
-  name: "What's My Offer",
-  url: siteUrl,
-  description:
-    "A job-offer comparison tool that calculates adjusted value after taxes, cost of living, benefits, and negotiation signals.",
-  potentialAction: {
-    "@type": "SearchAction",
-    target: `${siteUrl}/?q={search_term_string}`,
-    "query-input": "required name=search_term_string",
+    title: siteConfig.name,
+    description: siteConfig.tagline,
   },
 };
 
@@ -98,7 +87,13 @@ export default function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{
-            __html: JSON.stringify(structuredData).replace(/</g, "\\u003c"),
+            __html: safeJsonLd(websiteJsonLd()),
+          }}
+        />
+        <script
+          type="application/ld+json"
+          dangerouslySetInnerHTML={{
+            __html: safeJsonLd(organizationJsonLd()),
           }}
         />
       </head>

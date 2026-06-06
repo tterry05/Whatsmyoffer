@@ -5,7 +5,7 @@ const proofPoints = [
     icon: Eye,
     color: "rose",
     headline: "The highest base salary usually isn't the best offer",
-    body: "Once taxes, cost of living, and a weak 401k match enter the picture, a $180k New York offer can trail a $145k remote one by $20k+.",
+    body: "Once taxes, cost of living, and a weak 401k match enter the picture, a $180k New York offer can trail a $165k remote one by $36k+.",
   },
   {
     icon: TrendingUp,

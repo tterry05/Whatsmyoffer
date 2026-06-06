@@ -11,18 +11,32 @@ import {
   Users,
 } from "lucide-react";
 
-const inputLayers = [
+type LayerColor = "gold" | "teal" | "rose";
+
+interface FormulaLayer {
+  icon: typeof Coins;
+  color: LayerColor;
+  group: "input" | "enrichment";
+  label: string;
+  title: string;
+  fields: string[];
+  insight: string;
+}
+
+const formulaLayers: FormulaLayer[] = [
   {
     icon: Coins,
     color: "gold",
+    group: "input",
     label: "Compensation",
     title: "Everything on the letter — and behind it",
     fields: ["Base & target bonus", "Signing & commission", "RSU vesting schedules", "Equity stage & liquidity"],
-    insight: "A $20% target bonus is $26k/year — invisible unless you model it.",
+    insight: "A 20% target bonus is $26k/year — invisible unless you model it.",
   },
   {
     icon: Heart,
     color: "teal",
+    group: "input",
     label: "Benefits economics",
     title: "The line items recruiters never total up",
     fields: ["Health premium & deductible", "401k match schedules", "HSA / FSA contributions", "Commuter & childcare stipends"],
@@ -31,6 +45,7 @@ const inputLayers = [
   {
     icon: Sparkles,
     color: "gold",
+    group: "input",
     label: "Work structure",
     title: "How the role actually runs",
     fields: ["Remote / hybrid / in-office", "PTO & parental leave", "Weekly hours & on-call load", "Schedule flexibility"],
@@ -39,6 +54,7 @@ const inputLayers = [
   {
     icon: MapPin,
     color: "rose",
+    group: "input",
     label: "Location & tax",
     title: "Where you earn it changes what you keep",
     fields: ["Federal + state + local tax", "Housing & rent indices", "Food & transport COL", "Commute time & annual cost"],
@@ -47,6 +63,7 @@ const inputLayers = [
   {
     icon: TrendingUp,
     color: "teal",
+    group: "input",
     label: "Role & growth",
     title: "Trajectory signals beyond the paycheck",
     fields: ["Company stage & runway", "Career growth path", "Brand & prestige value", "Industry stability"],
@@ -55,21 +72,51 @@ const inputLayers = [
   {
     icon: Users,
     color: "gold",
+    group: "input",
     label: "Intangibles",
     title: "What you feel — quantified for comparison",
     fields: ["Work-life balance", "Job security", "Mission alignment", "Culture fit"],
     insight: "Your priority sliders decide how much these signals move the final ranking.",
   },
+  {
+    icon: Landmark,
+    color: "teal",
+    group: "enrichment",
+    label: "Tax intelligence",
+    title: "Progressive rates, not back-of-napkin math",
+    fields: ["Federal brackets", "State effective rates", "Local tax overlays", "Take-home modeling"],
+    insight: "Pulled from current tax tables — surfaced as impact, not a spreadsheet.",
+  },
+  {
+    icon: Building2,
+    color: "teal",
+    group: "enrichment",
+    label: "COL indices",
+    title: "Metro-level purchasing power",
+    fields: ["Housing & rent benchmarks", "Food & transport indices", "Healthcare access", "Quality-of-life composites"],
+    insight: "Same salary, different city — the index gap shows up in your adjusted value.",
+  },
+  {
+    icon: Shield,
+    color: "gold",
+    group: "enrichment",
+    label: "Benefits benchmarking",
+    title: "Above or below market for your level",
+    fields: ["401k match norms", "Premium vs. deductible trade-offs", "PTO & leave benchmarks", "Stipend comparisons"],
+    insight: "We monetize the gap between your package and role-level norms.",
+  },
+  {
+    icon: Brain,
+    color: "rose",
+    group: "enrichment",
+    label: "Company signals",
+    title: "Context behind the offer letter",
+    fields: ["Funding stage & runway", "Hiring sentiment", "Layoff & macro signals", "Industry headwinds"],
+    insight: "Feeds risk flags and narrative callouts — never shown as raw data dumps.",
+  },
 ];
 
-const enrichmentSources = [
-  { icon: Landmark, label: "Tax intelligence", detail: "Progressive federal, state, and local effective rates" },
-  { icon: Building2, label: "COL indices", detail: "Housing, rent, food, and transport benchmarks by metro" },
-  { icon: Shield, label: "Benefits benchmarking", detail: "Above/below market for role level and industry" },
-  { icon: Brain, label: "Company signals", detail: "Funding stage, sentiment, and macro hiring context" },
-];
-
-const colorMap: Record<string, { badge: string; icon: string; border: string; glow: string }> = {
+const colorMap: Record<LayerColor, { badge: string; icon: string; border: string; glow: string }> = {
   gold: {
     badge: "border-brand-gold/20 bg-brand-gold/10 text-brand-gold",
     icon: "text-brand-gold",
@@ -103,18 +150,18 @@ export function DataPointsSection() {
         <div className="mx-auto max-w-3xl text-center">
           <p className="text-xs uppercase tracking-[0.34em] text-brand-gold/70">The formula</p>
           <h2 className="mt-4 font-display text-4xl tracking-tight text-brand-text sm:text-5xl">
-            Six input layers. One enrichment engine.
+            What you enter. What we enrich.
             <span className="mt-2 block text-brand-gold">One honest number.</span>
           </h2>
           <p className="mt-5 text-base leading-7 text-white/60 sm:text-lg">
-            Offer letters show you a headline. Our model ingests 40+ variables across compensation,
-            benefits, work structure, location, growth signals, and intangibles — then normalizes
-            everything into a single adjusted value you can actually compare.
+            Offer letters show a headline. We model compensation, benefits, work structure, location,
+            growth signals, and intangibles — then layer in tax, cost-of-living, and market benchmarks
+            so everything normalizes into a single adjusted value.
           </p>
         </div>
 
-        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {inputLayers.map((layer) => {
+        <div className="mt-14 grid gap-4 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
+          {formulaLayers.map((layer) => {
             const { badge, icon: iconColor, border, glow } = colorMap[layer.color];
             const Icon = layer.icon;
             return (
@@ -128,7 +175,7 @@ export function DataPointsSection() {
                     <Icon className={`size-3 ${iconColor}`} />
                     {layer.label}
                   </span>
-                  <h3 className="mt-4 font-display text-xl leading-snug tracking-tight text-brand-text">{layer.title}</h3>
+                  <h3 className="mt-4 font-display text-lg leading-snug tracking-tight text-brand-text">{layer.title}</h3>
                   <ul className="mt-3 space-y-1.5">
                     {layer.fields.map((field) => (
                       <li key={field} className="flex items-center gap-2 text-[11px] text-white/50">
@@ -146,52 +193,7 @@ export function DataPointsSection() {
           })}
         </div>
 
-        <div className="surface relative mt-6 overflow-hidden rounded-[32px] p-6 sm:p-8">
-          <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(circle_at_30%_0%,rgba(84,231,216,0.06),transparent_50%)]" />
-          <div className="relative flex flex-col gap-6 lg:flex-row lg:items-center lg:justify-between">
-            <div className="max-w-xl">
-              <p className="text-[10px] uppercase tracking-[0.3em] text-brand-teal">Enrichment engine</p>
-              <h3 className="mt-2 font-display text-2xl tracking-tight text-brand-text">
-                External intelligence woven in — not shown raw.
-              </h3>
-              <p className="mt-3 text-sm leading-6 text-white/55">
-                Tax schedules, cost-of-living indices, salary benchmarks, and company health signals
-                feed the model continuously. You see the insight surfaced as callouts and risk flags —
-                not a spreadsheet of sources.
-              </p>
-            </div>
-            <div className="grid gap-3 sm:grid-cols-2 lg:max-w-lg">
-              {enrichmentSources.map((source) => {
-                const Icon = source.icon;
-                return (
-                  <div key={source.label} className="rounded-2xl border border-white/8 bg-white/[0.03] px-4 py-3">
-                    <div className="flex items-center gap-2">
-                      <Icon className="size-3.5 text-brand-teal" />
-                      <span className="text-[11px] font-semibold text-brand-text">{source.label}</span>
-                    </div>
-                    <p className="mt-1 text-[10px] leading-4 text-white/42">{source.detail}</p>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
-        </div>
 
-        <div className="mt-8 flex flex-wrap items-center justify-center gap-3 text-center">
-          {[
-            "40+ variables per offer",
-            "7 priority dimensions",
-            "6 offers compared at once",
-            "Live ranking as you weight",
-          ].map((stat) => (
-            <span
-              key={stat}
-              className="rounded-full border border-white/10 bg-white/[0.04] px-4 py-2 text-[10px] uppercase tracking-[0.16em] text-white/50"
-            >
-              {stat}
-            </span>
-          ))}
-        </div>
       </div>
     </section>
   );

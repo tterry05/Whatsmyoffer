@@ -1,12 +1,13 @@
-import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, FileText } from "lucide-react";
 import { Footer } from "@/components/Footer";
+import { pageMetadata } from "@/lib/seo";
 
-export const metadata: Metadata = {
+export const metadata = pageMetadata({
   title: "Terms and Conditions",
   description: "Read the Terms and Conditions of service for the What's My Offer compensation analysis platform.",
-};
+  path: "/terms",
+});
 
 export default function TermsPage() {
   return (

@@ -2,12 +2,15 @@ import type { Metadata } from "next";
 
 import { LandingContent } from "@/components/LandingContent";
 import { faqItems } from "@/lib/data";
-import { siteUrl } from "@/lib/site";
+import { pageMetadata, safeJsonLd } from "@/lib/seo";
+import { siteConfig, siteUrl } from "@/lib/site";
+
+const title = "Know the true value of every job offer";
+const description =
+  "What's My Offer is a desktop web app for US professionals that compares the current job against new offers using adjusted value, hidden signals, and negotiation-ready previews.";
 
 export const metadata: Metadata = {
-  title: "Know the true value of every job offer",
-  description:
-    "What's My Offer is a desktop web app for US professionals that compares the current job against new offers using adjusted value, hidden signals, and negotiation-ready previews.",
+  ...pageMetadata({ title, description, path: "/" }),
   keywords: [
     "job offer calculator",
     "salary negotiation",
@@ -16,38 +19,21 @@ export const metadata: Metadata = {
     "equity value",
     "offer comparison",
     "desktop web app",
-    "generative seo",
+    "US job offers",
   ],
-  openGraph: {
-    type: "website",
-    locale: "en_US",
-    url: siteUrl,
-    siteName: "What's My Offer",
-    title: "Know the true value of every job offer",
-    description:
-      "Compare your current job and competing offers using adjusted value, negotiation signals, and AI export previews.",
-  },
-  twitter: {
-    card: "summary_large_image",
-    title: "Know the true value of every job offer",
-    description:
-      "Compare your current job and competing offers using adjusted value, negotiation signals, and AI export previews.",
-  },
-  alternates: {
-    canonical: "/",
-  },
 };
 
 const softwareApplicationJsonLd = {
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
-  name: "What's My Offer",
+  name: siteConfig.name,
   applicationCategory: "BusinessApplication",
   operatingSystem: "Web",
   offers: {
     "@type": "Offer",
-    price: "0",
+    price: "10",
     priceCurrency: "USD",
+    description: "Monthly subscription for full report access during an active offer decision",
   },
   featureList: [
     "Adjusted Value offer comparison",
@@ -55,8 +41,7 @@ const softwareApplicationJsonLd = {
     "Negotiation email generation",
     "AI prompt export",
   ],
-  description:
-    "A job offer comparison tool that turns salary, benefits, taxes, and location into one adjusted value.",
+  description: siteConfig.description,
   url: siteUrl,
 };
 
@@ -73,9 +58,18 @@ const faqJsonLd = {
   })),
 };
 
-function safeJsonLd(value: unknown) {
-  return JSON.stringify(value).replace(/</g, "\\u003c");
-}
+const webPageJsonLd = {
+  "@context": "https://schema.org",
+  "@type": "WebPage",
+  name: title,
+  description,
+  url: siteUrl,
+  isPartOf: {
+    "@type": "WebSite",
+    name: siteConfig.name,
+    url: siteUrl,
+  },
+};
 
 export default function Home() {
   return (
@@ -89,6 +83,10 @@ export default function Home() {
       <script
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: safeJsonLd(faqJsonLd) }}
+      />
+      <script
+        type="application/ld+json"
+        dangerouslySetInnerHTML={{ __html: safeJsonLd(webPageJsonLd) }}
       />
     </>
   );

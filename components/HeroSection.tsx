@@ -1,12 +1,6 @@
 import Link from "next/link";
 import { ArrowRight, Sparkles, Monitor } from "lucide-react";
 
-const heroPills = [
-  "Desktop web app",
-  "Current job baseline",
-  "Up to 5 new offers",
-  "US-only · v1",
-];
 
 export function HeroSection() {
   return (
@@ -29,8 +23,8 @@ export function HeroSection() {
         </h1>
 
         <p className="mt-6 max-w-2xl text-base leading-7 text-white/65 sm:text-lg">
-          One adjusted number for your current job and up to five new offers — after taxes, cost of living,
-          and benefits. See how far apart they really land.
+          One adjusted number for every package you&apos;re weighing — current role included — after taxes,
+          cost of living, and benefits. See how far apart they really land.
         </p>
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
@@ -54,16 +48,7 @@ export function HeroSection() {
           Best experienced on desktop · the full workspace is desktop-only
         </div>
 
-        <div className="mt-10 flex flex-wrap justify-center gap-2">
-          {heroPills.map((pill) => (
-            <span
-              key={pill}
-              className="rounded-full border border-white/8 bg-white/4 px-4 py-1.5 text-[10px] uppercase tracking-[0.18em] text-white/55"
-            >
-              {pill}
-            </span>
-          ))}
-        </div>
+
       </div>
     </section>
   );

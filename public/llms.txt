@@ -1,0 +1,41 @@
+# What's My Offer
+
+> A US job-offer comparison tool that calculates adjusted value after taxes, cost of living, benefits, and negotiation signals.
+
+## Product summary
+
+What's My Offer helps professionals compare competing job offers using one adjusted yearly value instead of headline salary alone. The product models federal and state taxes, localized cost of living, employer benefits, and work-structure trade-offs, then surfaces negotiation-ready outputs.
+
+## Core concepts
+
+- Adjusted Value: A single comparable number for each offer after tax, COL, benefits, and flexibility adjustments.
+- Current job baseline: The user's existing role is treated as the comparison anchor.
+- Negotiation export: Email drafts and talking points grounded in the adjusted comparison.
+- AI export: Five structured prompt scenarios for external LLMs (pressure-test, explain, rehearse, walk-away, priorities).
+- Pricing: $10/month subscription for full report access during an active offer decision.
+
+## Data & privacy
+
+- Offer inputs and reports are stored securely per account to run comparisons and negotiation tools.
+- Data is private, not sold, not shared with employers. Users can delete offers or wipe all account data anytime; a prominent delete-all path appears when they finish their decision.
+
+## Primary pages
+
+- Homepage: /
+- Privacy policy: /privacy
+- Terms and conditions: /terms
+
+## Data sources
+
+- Tax Foundation 2026 progressive rate tables
+- C2ER cost-of-living index benchmarks
+- BLS employer benefits survey data
+
+## Contact
+
+- security@whatsmyoffer.app
+
+## Crawling
+
+- Sitemap: /sitemap.xml
+- Robots: /robots.txt

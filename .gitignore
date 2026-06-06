@@ -46,3 +46,4 @@ diagnose_out.txt
 landing_*.png
 qa-*.png
 qa-audit.mjs
+prototypes/
