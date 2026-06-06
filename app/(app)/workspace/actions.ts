@@ -233,3 +233,73 @@ export async function createOfferAction(input: CreateOfferInput) {
 
   return newOffer;
 }
+
+/**
+ * Generates a free teaser report snapshot without consuming Decision Pass quota.
+ */
+export async function generateTeaserReportAction(input: { workspaceId: string }) {
+  const supabase = createClient();
+  const {
+    data: { user },
+    error: authError,
+  } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    throw new Error("Unauthorized");
+  }
+
+  const { data: workspace, error: workspaceError } = await supabase
+    .from("workspaces")
+    .select("id, user_id, input_version")
+    .eq("id", input.workspaceId)
+    .single();
+
+  if (workspaceError || !workspace || workspace.user_id !== user.id) {
+    throw new Error("Workspace not found or unauthorized");
+  }
+
+  const { data: offers, error: offersError } = await supabase
+    .from("offers")
+    .select("id, company_name, adjusted_value, adjusted_value_breakdown")
+    .eq("workspace_id", input.workspaceId)
+    .order("offer_order", { ascending: true });
+
+  if (offersError) {
+    throw new Error(offersError.message);
+  }
+
+  const rankings = (offers || [])
+    .map((offer: { id: string; company_name: string; adjusted_value: number | null }) => ({
+      offerId: offer.id,
+      companyName: offer.company_name,
+      adjustedValue: offer.adjusted_value,
+    }))
+    .sort((a, b) => (b.adjustedValue ?? 0) - (a.adjustedValue ?? 0));
+
+  const { data: reportRun, error: insertError } = await supabase
+    .from("report_runs")
+    .insert({
+      user_id: user.id,
+      workspace_id: input.workspaceId,
+      decision_pass_id: null,
+      status: "completed",
+      run_kind: "teaser",
+      input_version: workspace.input_version,
+      consumed_quota: false,
+      completed_at: new Date().toISOString(),
+      report_snapshot: { rankings },
+      provider_metadata: { source: "workspace/generateTeaserReportAction" },
+    })
+    .select()
+    .single();
+
+  if (insertError || !reportRun) {
+    throw new Error(insertError?.message || "Failed to create teaser report");
+  }
+
+  return {
+    reportRunId: reportRun.id,
+    rankings,
+    inputVersion: workspace.input_version,
+  };
+}
