@@ -210,15 +210,17 @@ export async function executeFullReportJob(input: {
       throw new Error("Report run not found");
     }
 
-    if (reportRun.status === "completed" && !reportRun.consumed_quota) {
-      taskLogger.info("report_job_quota_retry_triggered");
-      taskLogger.info("report_job_step_started", { step: "quota_consume" });
-      await consumeFullReportQuota({
-        reportRunId: input.reportRunId,
-        decisionPassId: input.decisionPassId,
-        userId: input.userId,
-      });
-      taskLogger.info("report_job_step_completed", { step: "quota_consume" });
+    if (reportRun.status === "completed") {
+      if (!reportRun.consumed_quota) {
+        taskLogger.info("report_job_quota_retry_triggered");
+        taskLogger.info("report_job_step_started", { step: "quota_consume" });
+        await consumeFullReportQuota({
+          reportRunId: input.reportRunId,
+          decisionPassId: input.decisionPassId,
+          userId: input.userId,
+        });
+        taskLogger.info("report_job_step_completed", { step: "quota_consume" });
+      }
       return { status: "completed" };
     }
 
@@ -289,14 +291,14 @@ export async function executeFullReportJob(input: {
 
     taskLogger.info("report_job_step_completed", { step: "loading_offers" });
 
-    taskLogger.info("report_job_step_started", { step: "enrichment" });
+    taskLogger.info("report_job_step_started", { step: "initialize_run" });
 
     await supabase
       .from("report_runs")
       .update({ status: "running", started_at: new Date().toISOString() })
       .eq("id", input.reportRunId);
 
-    taskLogger.info("report_job_step_completed", { step: "enrichment" });
+    taskLogger.info("report_job_step_completed", { step: "initialize_run" });
 
     taskLogger.info("report_job_step_started", { step: "snapshot" });
 
