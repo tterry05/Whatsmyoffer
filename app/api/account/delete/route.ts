@@ -1,8 +1,12 @@
 import { deleteUserAccount } from "@/lib/account/delete-account";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logging/logger";
 
 export async function POST() {
+  const requestId = crypto.randomUUID();
+  const routeLogger = logger.child({ requestId, route: "api/account/delete" });
+
   const supabase = createClient();
   const {
     data: { user },
@@ -13,10 +17,19 @@ export async function POST() {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
 
-  const result = await deleteUserAccount(user.id);
-  if (!result.success) {
-    return NextResponse.json({ error: result.error }, { status: 500 });
-  }
+  routeLogger.info("account_deletion_started", { userId: user.id });
 
-  return NextResponse.json({ deleted: true });
+  try {
+    const result = await deleteUserAccount(user.id);
+    if (!result.success) {
+      routeLogger.error("account_deletion_failed", { error: result.error });
+      return NextResponse.json({ error: "Failed to delete account", errorId: requestId }, { status: 500 });
+    }
+
+    routeLogger.info("account_deletion_completed");
+    return NextResponse.json({ deleted: true });
+  } catch (error) {
+    routeLogger.error("account_deletion_failed", { error });
+    return NextResponse.json({ error: "Failed to delete account", errorId: requestId }, { status: 500 });
+  }
 }

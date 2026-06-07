@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 import { getSupabaseAnonKey, getSupabaseUrl } from "@/lib/supabase/url";
+import { logger } from "@/lib/logging/logger";
 
 export async function proxy(request: NextRequest) {
   let response = NextResponse.next({
@@ -59,19 +60,57 @@ export async function proxy(request: NextRequest) {
 
   const isResetPasswordRoute = pathname === "/login/reset-password";
 
+  const redirectCountStr = request.cookies.get("auth_redirect_count")?.value;
+  let redirectCount = redirectCountStr ? parseInt(redirectCountStr, 10) : 0;
+  if (isNaN(redirectCount)) {
+    redirectCount = 0;
+  }
+
   if (!user && isProtectedRoute) {
     // Redirect to login with ?next={pathname}
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = "/login";
     redirectUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(redirectUrl);
+    
+    redirectCount++;
+    if (redirectCount > 5) {
+      logger.warn("auth_redirect_loop_detected", {
+        count: redirectCount,
+        pathname,
+        target: "/login",
+      });
+    }
+
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    redirectResponse.cookies.set("auth_redirect_count", String(redirectCount), {
+      maxAge: 10,
+    });
+    return redirectResponse;
   }
 
   if (user && isLoginEntryRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = request.nextUrl.searchParams.get("next") || "/workspace";
     redirectUrl.searchParams.delete("next");
-    return NextResponse.redirect(redirectUrl);
+    
+    redirectCount++;
+    if (redirectCount > 5) {
+      logger.warn("auth_redirect_loop_detected", {
+        count: redirectCount,
+        pathname,
+        target: redirectUrl.pathname,
+      });
+    }
+
+    const redirectResponse = NextResponse.redirect(redirectUrl);
+    redirectResponse.cookies.set("auth_redirect_count", String(redirectCount), {
+      maxAge: 10,
+    });
+    return redirectResponse;
+  }
+
+  if (user && isProtectedRoute) {
+    response.cookies.delete("auth_redirect_count");
   }
 
   if (user && isResetPasswordRoute) {

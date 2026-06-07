@@ -1,4 +1,5 @@
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logging/logger";
 
 export interface DeleteAccountResult {
   success: boolean;
@@ -19,6 +20,7 @@ export async function deleteUserAccount(userId: string): Promise<DeleteAccountRe
   });
 
   if (auditError) {
+    logger.error("delete_account_db_failed", { error: auditError, userId });
     return { success: false, error: auditError.message };
   }
 
@@ -29,11 +31,13 @@ export async function deleteUserAccount(userId: string): Promise<DeleteAccountRe
   });
 
   if (completionAuditError) {
+    logger.error("delete_account_db_failed", { error: completionAuditError, userId });
     return { success: false, error: completionAuditError.message };
   }
 
   const { error: authDeleteError } = await admin.auth.admin.deleteUser(userId);
   if (authDeleteError) {
+    logger.error("delete_account_auth_failed", { error: authDeleteError, userId });
     return { success: false, error: authDeleteError.message };
   }
 
