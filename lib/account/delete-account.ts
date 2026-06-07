@@ -6,10 +6,18 @@ export interface DeleteAccountResult {
   error?: string;
 }
 
-export async function deleteUserAccount(userId: string): Promise<DeleteAccountResult> {
+export async function deleteUserAccount(
+  userId: string,
+  options?: { correlationId?: string }
+): Promise<DeleteAccountResult> {
   if (!userId) {
     return { success: false, error: "Missing user ID" };
   }
+
+  const log = logger.child({
+    correlationId: options?.correlationId,
+    userId,
+  });
 
   const admin = createAdminClient();
 
@@ -20,7 +28,7 @@ export async function deleteUserAccount(userId: string): Promise<DeleteAccountRe
   });
 
   if (auditError) {
-    logger.error("delete_account_db_failed", { error: auditError, userId });
+    log.error("delete_account_db_failed", { error: auditError });
     return { success: false, error: auditError.message };
   }
 
@@ -31,13 +39,25 @@ export async function deleteUserAccount(userId: string): Promise<DeleteAccountRe
   });
 
   if (completionAuditError) {
-    logger.error("delete_account_db_failed", { error: completionAuditError, userId });
+    log.error("delete_account_db_failed", { error: completionAuditError });
+    // Compensate database state: delete the requested event
+    await admin
+      .from("audit_events")
+      .delete()
+      .eq("user_id", userId)
+      .eq("event_type", "account_delete_requested");
     return { success: false, error: completionAuditError.message };
   }
 
   const { error: authDeleteError } = await admin.auth.admin.deleteUser(userId);
   if (authDeleteError) {
-    logger.error("delete_account_auth_failed", { error: authDeleteError, userId });
+    log.error("delete_account_auth_failed", { error: authDeleteError });
+    // Compensate database state: delete both requested and completed events
+    await admin
+      .from("audit_events")
+      .delete()
+      .eq("user_id", userId)
+      .in("event_type", ["account_delete_requested", "account_delete_completed"]);
     return { success: false, error: authDeleteError.message };
   }
 

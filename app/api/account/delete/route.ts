@@ -20,7 +20,7 @@ export async function POST() {
   routeLogger.info("account_deletion_started", { userId: user.id });
 
   try {
-    const result = await deleteUserAccount(user.id);
+    const result = await deleteUserAccount(user.id, { correlationId: requestId });
     if (!result.success) {
       routeLogger.error("account_deletion_failed", { error: result.error });
       return NextResponse.json({ error: "Failed to delete account", errorId: requestId }, { status: 500 });
