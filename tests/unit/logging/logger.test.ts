@@ -61,6 +61,70 @@ describe("Logger", () => {
     expect(logger.redact(null)).toBeNull();
   });
 
+  it("handles non-string, null, and undefined inputs in redact()", () => {
+    const logger = new Logger();
+    expect(logger.redact(null)).toBeNull();
+    expect(logger.redact(undefined)).toBeNull();
+    expect(logger.redact(123)).toBe("[redacted]");
+    expect(logger.redact(true)).toBe("[redacted]");
+    expect(logger.redact("a".repeat(120))).toBe("[redacted: 120 chars]");
+  });
+
+  it("serializes an array of Error objects recursively", () => {
+    const logger = new Logger();
+    const error1 = new Error("err1");
+    const error2 = new Error("err2");
+    
+    logger.error("fail", { errorsList: [error1, error2] });
+
+    expect(consoleSpy.error).toHaveBeenCalledTimes(1);
+    const output = JSON.parse(consoleSpy.error.mock.calls[0][0]);
+    expect(output.errorsList).toBeInstanceOf(Array);
+    expect(output.errorsList[0].name).toBe("Error");
+    expect(output.errorsList[0].message).toBe("err1");
+    expect(output.errorsList[0].stack).toBeDefined();
+    expect(output.errorsList[1].name).toBe("Error");
+    expect(output.errorsList[1].message).toBe("err2");
+    expect(output.errorsList[1].stack).toBeDefined();
+  });
+
+  it("serializes AggregateError objects and their nested errors recursively", () => {
+    const logger = new Logger();
+    const error1 = new Error("sub-error 1");
+    const error2 = new Error("sub-error 2");
+    const aggregateError = new AggregateError([error1, error2], "bulk failure");
+
+    logger.error("fail", { error: aggregateError });
+
+    expect(consoleSpy.error).toHaveBeenCalledTimes(1);
+    const output = JSON.parse(consoleSpy.error.mock.calls[0][0]);
+    expect(output.error).toBeDefined();
+    expect(output.error.name).toBe("AggregateError");
+    expect(output.error.message).toBe("bulk failure");
+    expect(output.error.errors).toBeInstanceOf(Array);
+    expect(output.error.errors[0].name).toBe("Error");
+    expect(output.error.errors[0].message).toBe("sub-error 1");
+    expect(output.error.errors[1].name).toBe("Error");
+    expect(output.error.errors[1].message).toBe("sub-error 2");
+  });
+
+  it("handles objects with throwing getters defensively during serialization", () => {
+    const logger = new Logger();
+    const badObject = {
+      goodProp: "value",
+      get badProp() {
+        throw new Error("Getter failed");
+      }
+    };
+
+    logger.info("msg", { data: badObject });
+
+    expect(consoleSpy.info).toHaveBeenCalledTimes(1);
+    const output = JSON.parse(consoleSpy.info.mock.calls[0][0]);
+    expect(output.data.goodProp).toBe("value");
+    expect(output.data.badProp).toBe("[Unserializable]");
+  });
+
   it("serializes Error objects and their properties correctly", () => {
     const logger = new Logger();
     const testError = new Error("db down");

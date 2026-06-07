@@ -49,6 +49,9 @@ export class Logger {
 
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   private serializeValue(val: any): any {
+    if (Array.isArray(val)) {
+      return val.map((item) => this.serializeValue(item));
+    }
     if (val instanceof Error) {
       const { name, message, stack, ...rest } = val;
       const serializedRest: Record<string, unknown> = {};
@@ -78,7 +81,11 @@ export class Logger {
       // eslint-disable-next-line @typescript-eslint/no-explicit-any
       const res: Record<string, any> = {};
       for (const k of Object.keys(val)) {
-        res[k] = this.serializeValue(val[k]);
+        try {
+          res[k] = this.serializeValue((val as Record<string, unknown>)[k]);
+        } catch {
+          res[k] = "[Unserializable]";
+        }
       }
       return res;
     }
@@ -121,10 +128,11 @@ export class Logger {
     }
   }
 
-  redact(val: string | undefined | null, maxLen = 100): string | null {
-    if (!val) return null;
-    if (val.length <= maxLen) return "[redacted]";
-    return `[redacted: ${val.length} chars]`;
+  redact(val: unknown, maxLen = 100): string | null {
+    if (val === null || val === undefined) return null;
+    const str = typeof val === "string" ? val : String(val);
+    if (str.length <= maxLen) return "[redacted]";
+    return `[redacted: ${str.length} chars]`;
   }
 }
 
