@@ -25,6 +25,8 @@ All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 
 **Google OAuth** is configured in the Supabase dashboard (not via `.env`). See [`GOOGLE_OAUTH_SETUP.md`](GOOGLE_OAUTH_SETUP.md).
 
+**Auth email (Resend)** is configured as Supabase custom SMTP (not via `.env`). See [`RESEND_SETUP.md`](RESEND_SETUP.md).
+
 ## Local development
 
 Copy `.env.example` → `.env` and follow [`DATABASE_SETUP.md`](DATABASE_SETUP.md).

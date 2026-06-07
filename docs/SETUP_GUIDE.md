@@ -1,0 +1,656 @@
+# Platform Setup Guide
+
+**One document for everything you configure outside the codebase** — API keys, dashboards, webhooks, OAuth, and deployment.
+
+Use this checklist in order. Each section ends with the exact `.env` variables to copy.
+
+**Templates:** [`.env.example`](../.env.example) · **Variable reference:** [`docs/implementation/ENV_VARS.md`](implementation/ENV_VARS.md)
+
+---
+
+## Recommended order
+
+| Step | Service | Why this order |
+|------|---------|----------------|
+| 1 | [Supabase](#1-supabase-database--auth) | Database, auth, and API keys everything else depends on |
+| 1b | [Resend](#16-resend-auth-email-via-supabase-smtp) | Production sign-up confirmation + password reset (dashboard only) |
+| 2 | [Local `.env`](#2-local-environment-file) | Unblocks `npm run dev` |
+| 3 | [Google OAuth](#3-google-oauth-sign-in) | Login (optional but expected in prod) |
+| 4 | [Google Gemini](#4-google-gemini-ai) | Offer parsing and report narratives |
+| 5 | [API Ninjas + Apify](#5-enrichment-api-keys) | Live enrichment for paid reports |
+| 6 | [Stripe](#6-stripe-payments) | Decision Pass checkout |
+| 7 | [Trigger.dev](#7-triggerdev-background-jobs) | Full report generation + cron |
+| 8 | [Vercel](#8-vercel-deployment) | Production hosting |
+| 9 | [Smoke test](#9-end-to-end-verification) | Confirm it all works |
+
+Optional later: [Walk Score](#optional-walk-score), [Finnhub](#optional-finnhub), [Google Maps](#optional-google-maps).
+
+---
+
+## 1. Supabase (database + auth)
+
+### 1.1 Create or open your project
+
+1. Go to [supabase.com/dashboard](https://supabase.com/dashboard).
+2. **New project** (or open existing).
+3. Choose a region close to your users (e.g. `us-east-1`).
+4. Set a strong database password and save it in a password manager.
+5. Note your **project ref** from the URL:  
+   `https://supabase.com/dashboard/project/<PROJECT_REF>`
+
+### 1.2 Copy API keys
+
+1. Dashboard → **Project Settings** (gear) → **API**.
+2. Copy into a scratch pad:
+
+| Dashboard field | `.env` variable |
+|-----------------|-----------------|
+| Project URL | `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_URL` (same value) |
+| `anon` / publishable key | `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| `service_role` secret | `SUPABASE_SERVICE_ROLE_KEY` |
+
+**Never** put `SUPABASE_SERVICE_ROLE_KEY` in the browser or commit it to git.
+
+### 1.3 Apply database migrations
+
+From the repo root (requires [Supabase CLI](https://supabase.com/docs/guides/cli)):
+
+```bash
+supabase login
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push
+```
+
+Confirm in Dashboard → **Table Editor** that you see tables such as `users`, `workspaces`, `offers`, `decision_passes`, `report_runs`, `enrichment_cache`.
+
+**Important:** Migration `20260607000000_report_quota_rpc.sql` adds atomic report quota functions. Full report generation fails without it.
+
+### 1.4 Email/password auth (default)
+
+1. Dashboard → **Authentication** → **Providers** → **Email**.
+2. Leave **Enable Email provider** on.
+3. Leave **Confirm email** enabled if you want the sign-up flow the app expects (login page tells users to check email after sign-up).
+4. **Production:** configure [Resend SMTP (§1.6)](#16-resend-auth-email-via-supabase-smtp). Supabase’s built-in mailer is rate-limited and only suitable for quick tests.
+
+### 1.4b Password requirements (match the app)
+
+The app enforces password rules on **sign-up** and **password reset** in [`lib/auth/password-policy.ts`](../lib/auth/password-policy.ts) (client + server actions). Configure Supabase Auth to enforce the same rules at the identity layer so weak passwords are rejected even if someone bypasses the UI.
+
+Dashboard → **Authentication** → **Sign In / Providers** → **Email** (or **Authentication** → **Auth Settings** / **Password**, depending on your dashboard version):
+
+| Setting | Value |
+|---------|-------|
+| **Minimum password length** | `8` |
+| **Required characters** | Enable **lowercase**, **uppercase**, and **symbols** (digits optional; enabling them is fine and matches Supabase’s strongest preset) |
+
+Allowed symbols in Supabase match standard punctuation, e.g. `! @ # $ % ^ & * ( ) _ + - =`.
+
+**Optional (Pro plan and above):** enable **Leaked password protection** (Have I Been Pwned) under Auth settings.
+
+After saving, test:
+
+1. `/login` → **Sign up** with `short1!` → should fail (too short / missing uppercase).
+2. `/login/forgot-password` → reset flow with `abcdefgh!` → should fail (no uppercase).
+3. `Abcdef1!` → should succeed.
+
+Reference: [Supabase password security](https://supabase.com/docs/guides/auth/password-security).
+
+### 1.5 URL configuration (required for OAuth + redirects)
+
+Dashboard → **Authentication** → **URL Configuration**:
+
+| Field | Local dev | Production |
+|-------|-----------|------------|
+| **Site URL** | `http://localhost:3000` | `https://whatsmyoffer.com` (your real domain) |
+| **Redirect URLs** | `http://localhost:3000/auth/callback` | `https://whatsmyoffer.com/auth/callback` |
+
+Add every domain you use (`https://whatsmyoffer.app/auth/callback`, preview URLs, etc.).
+
+The app handles OAuth at `/auth/callback` ([`app/auth/callback/route.ts`](../app/auth/callback/route.ts)).
+
+### 1.6 Resend (auth email via Supabase SMTP)
+
+**No application code or `.env` changes.** Supabase Auth sends sign-up confirmation, password reset, and magic-link emails through SMTP. The Next.js app already points sign-up redirects at `/auth/callback` ([`app/(app)/login/page.tsx`](../app/(app)/login/page.tsx)); you only configure Resend + Supabase dashboards.
+
+#### Why Resend
+
+Supabase’s default mailer is fine for quick tests but **not for production** (low rate limits, deliverability issues). Resend replaces it as custom SMTP.
+
+#### 1.6.1 Resend account + domain
+
+1. Sign up at [resend.com](https://resend.com).
+2. **Domains** → **Add domain** → enter your sending domain (e.g. `whatsmyoffer.com`).
+3. Resend shows DNS records (SPF, DKIM, etc.). Add them in your DNS provider (same place as Vercel domain DNS).
+4. Wait until Resend shows the domain as **Verified** (can take a few minutes to 48 hours).
+
+Pick a sender address on that domain, e.g. `noreply@whatsmyoffer.com` or `auth@whatsmyoffer.com`.
+
+#### 1.6.2 Resend API key (used as SMTP password)
+
+1. Resend → **API Keys** → **Create API Key**.
+2. Name it e.g. `supabase-smtp`.
+3. Permission: **Sending access** is enough if the key is scoped to your verified domain; use **Full access** if you hit “domain not verified” errors with a restricted key.
+4. Copy the key (`re_...`) — you paste this into Supabase as the SMTP password, **not** into `.env`.
+
+#### 1.6.3 Enable custom SMTP in Supabase
+
+1. Supabase Dashboard → **Authentication** → **SMTP Settings** (under **Emails** / **Notifications**, depending on UI version).
+2. Toggle **Enable custom SMTP** on.
+3. Enter:
+
+| Field | Value |
+|-------|-------|
+| **Sender email** | `noreply@yourdomain.com` (must be on your verified Resend domain) |
+| **Sender name** | `What's My Offer` |
+| **Host** | `smtp.resend.com` (no trailing spaces) |
+| **Port** | `465` |
+| **Username** | `resend` |
+| **Password** | Your Resend API key (`re_...`) |
+
+4. **Save**.
+
+Official reference: [Resend — Send with Supabase SMTP](https://resend.com/docs/send-with-supabase-smtp).
+
+#### 1.6.4 Raise Supabase email rate limits
+
+After enabling custom SMTP, Supabase often caps outbound auth email around **30/hour** until you change it.
+
+1. **Authentication** → **Rate Limits**.
+2. Increase **Email sent** (e.g. `100` or higher for production traffic).
+3. Save.
+
+#### 1.6.5 Email templates (optional branding)
+
+**Authentication** → **Email Templates**:
+
+| Template | Used when |
+|----------|-----------|
+| **Confirm signup** | Email/password sign-up ([login page](../app/(app)/login/page.tsx) shows “check your email”) |
+| **Reset password** | Forgot-password flow at `/login/forgot-password` |
+| **Magic link** | Magic-link sign-in (if enabled) |
+
+Set the confirmation link redirect to your app — Supabase uses **Site URL** and **Redirect URLs** from [§1.5](#15-url-configuration-required-for-oauth--redirects). Confirm links should land on your domain; the app’s sign-up flow uses `emailRedirectTo: …/auth/callback?next=…`.
+
+**Password reset flow (built in):**
+
+1. User opens `/login` → **Forgot password?** → `/login/forgot-password`.
+2. App calls `resetPasswordForEmail` with `redirectTo: …/auth/callback?next=/login/reset-password`.
+3. User clicks the email link → `/auth/callback` exchanges the code for a session → `/login/reset-password`.
+4. User sets a new password → redirected to `/workspace`.
+
+No extra redirect URLs beyond `/auth/callback` ([§1.5](#15-url-configuration-required-for-oauth--redirects)) are required — the `next` query param is handled in-app.
+
+You can edit subject/body HTML in the dashboard; no repo changes.
+
+#### 1.6.6 Test
+
+1. Ensure [§1.5](#15-url-configuration-required-for-oauth--redirects) redirect URLs include `http://localhost:3000/auth/callback` (local) and production `/auth/callback`.
+2. `npm run dev` → `/login` → **Sign up** with a real inbox you control.
+3. Confirm:
+   - Resend dashboard → **Logs** shows the message as delivered (or bounced with a clear reason).
+   - Inbox receives “Confirm your signup” (or your custom template).
+   - Clicking the link returns to the app and completes sign-in.
+4. Supabase **Authentication** → **Users** — user moves from unconfirmed to confirmed after clicking the link.
+5. **Password reset:** `/login/forgot-password` → enter the same email → inbox receives reset email → link opens `/login/reset-password` → set a new password → lands in `/workspace`.
+
+#### Resend troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| `Error sending confirmation mail` | Domain not verified in Resend; fix DNS and wait for verification |
+| Resend log: domain not verified | Use sender address on verified domain; recreate API key with correct domain scope |
+| Emails stop after ~30/hour | Raise **Rate Limits** in Supabase ([§1.6.4](#164-raise-supabase-email-rate-limits)) |
+| Confirmation link goes to wrong site | Fix Supabase **Site URL** + **Redirect URLs** ([§1.5](#15-url-configuration-required-for-oauth--redirects)) |
+| Link opens but `auth_callback_failed` | Add that exact callback URL to Supabase redirect allow list |
+| Nothing in Resend logs | SMTP host typo (trailing space), wrong port, or custom SMTP not saved |
+
+**Not required in this repo:** `RESEND_API_KEY` in `.env` / Vercel — unless you later add app-sent transactional email outside Supabase Auth.
+
+---
+
+## 2. Local environment file
+
+```bash
+cp .env.example .env
+```
+
+Fill in keys as you complete each section below. Minimum to boot the marketing site + login UI:
+
+```env
+NEXT_PUBLIC_SITE_URL=http://localhost:3000
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
+SUPABASE_SERVICE_ROLE_KEY=eyJ...
+```
+
+Then:
+
+```bash
+npm install --legacy-peer-deps
+npm run dev
+```
+
+Open [http://localhost:3000](http://localhost:3000).
+
+---
+
+## 3. Google OAuth (sign-in)
+
+Google OAuth is configured in **Supabase**, not in `.env`. You need a Google Cloud OAuth client.
+
+### 3.1 Google Cloud Console
+
+1. [console.cloud.google.com](https://console.cloud.google.com/) → select or create a project.
+2. **APIs & Services** → **OAuth consent screen** → configure (External is fine for a public app) → add your email as test user if still in “Testing”.
+3. **APIs & Services** → **Credentials** → **Create credentials** → **OAuth client ID**.
+4. Application type: **Web application**.
+5. **Authorized redirect URIs** — add exactly one URI (Supabase’s callback, not your Next.js URL):
+
+   ```
+   https://YOUR_PROJECT_REF.supabase.co/auth/v1/callback
+   ```
+
+   Example: `https://kxhuxzhdnzwelikhxgza.supabase.co/auth/v1/callback`
+
+6. Copy **Client ID** and **Client secret**.
+
+### 3.2 Enable Google in Supabase
+
+1. Supabase Dashboard → **Authentication** → **Providers** → **Google**.
+2. Toggle **Enable**.
+3. Paste Client ID + Client secret → **Save**.
+
+### 3.3 Test
+
+1. `npm run dev` → [http://localhost:3000/login](http://localhost:3000/login)
+2. Click **Continue with Google**.
+3. You should land on `/workspace`.
+4. Dashboard → **Table Editor** → `users` — confirm a row was created (trigger from initial migration).
+
+### Troubleshooting
+
+| Symptom | Fix |
+|---------|-----|
+| `redirect_uri_mismatch` (Google) | Redirect URI in Google Console must be `https://<ref>.supabase.co/auth/v1/callback` only |
+| `auth_callback_failed` on return | Add `http://localhost:3000/auth/callback` to Supabase **Redirect URLs** |
+| User in Auth but not in `public.users` | Re-run migrations; check `on_auth_user_created` trigger exists |
+
+---
+
+## 4. Google Gemini (AI)
+
+Used for ephemeral offer parsing, report narratives, negotiation scripts, and exports.
+
+### 4.1 Get an API key
+
+1. [aistudio.google.com/apikey](https://aistudio.google.com/apikey) (Google AI Studio).
+2. **Create API key** → restrict to your Google Cloud project if prompted.
+3. Add to `.env`:
+
+```env
+GOOGLE_GENERATIVE_AI_API_KEY=AIza...
+```
+
+### 4.2 Test
+
+Sign in → workspace → paste offer text into parse flow (or call `POST /api/parse-offer` while authenticated). A missing/invalid key throws at runtime when the route runs.
+
+---
+
+## 5. Enrichment API keys
+
+Paid full reports need live tax/COL data and company scrapers.
+
+### 5.1 API Ninjas (tax + cost of living)
+
+1. [api-ninjas.com](https://api-ninjas.com/) → sign up.
+2. Dashboard → **API Key**.
+3. `.env`:
+
+```env
+API_NINJAS_KEY=...
+```
+
+Free tier has rate limits; paid reports cache results in `enrichment_cache`.
+
+### 5.2 Apify (company intelligence)
+
+1. [console.apify.com](https://console.apify.com/) → sign up.
+2. **Settings** → **Integrations** → **API tokens** → Create token.
+3. `.env`:
+
+```env
+APIFY_TOKEN=apify_api_...
+```
+
+Used for Glassdoor, Blind, Levels.fyi, and Layoffs.fyi scrapers on cache miss.
+
+### 5.3 Prime the enrichment cache (first full report)
+
+Tier-1 location data is populated by the Trigger task `refresh-enrichment-cache` (monthly cron). Before your first full report in a new environment, either:
+
+- Run **refresh-enrichment-cache** once from the Trigger.dev dashboard (after [§7](#7-triggerdev-background-jobs)), or  
+- Rely on on-demand API Ninjas fetches (slower first run).
+
+---
+
+## 6. Stripe (payments)
+
+Product model: **$15 one-time Decision Pass**, 90 days, **10** full report runs. No subscriptions or top-ups.
+
+### 6.1 Choose test vs live mode
+
+| Mode | When to use | Keys |
+|------|-------------|------|
+| **Test** | Local dev, safe card testing | `sk_test_...`, test Price IDs |
+| **Live** | Production charges real money | `sk_live_...`, live Price IDs |
+
+**This repo’s documented Price ID is live mode** (see [`STRIPE_SETUP.md`](implementation/STRIPE_SETUP.md)). For local dev, create matching products in **test mode** or use Stripe’s test cards with live keys only if you accept real charges.
+
+### 6.2 Create product & price (if not already done)
+
+1. [dashboard.stripe.com](https://dashboard.stripe.com) → toggle **Test mode** (top right) for dev.
+2. **Product catalog** → **Add product**.
+   - Name: `What's My Offer - Decision Pass`
+   - Description: 90 days, 10 full reports
+3. Add a **one-time** price: **$15.00 USD**.
+4. Copy the **Price ID** (`price_...`).
+
+Existing live-mode IDs (account `acct_1TWP6SKFBNAOpMA0`):
+
+| Item | Price ID |
+|------|----------|
+| Decision Pass | `price_1TfQIgKFBNAOpMA0GJfONfRt` |
+
+```env
+STRIPE_DECISION_PASS_PRICE_ID=price_...
+```
+
+### 6.3 API secret key
+
+1. **Developers** → **API keys**.
+2. Reveal **Secret key** → `.env`:
+
+```env
+STRIPE_SECRET_KEY=sk_test_...   # or sk_live_...
+```
+
+### 6.4 Webhook — production
+
+1. **Developers** → **Webhooks** → **Add endpoint**.
+2. Endpoint URL:
+
+   ```
+   https://YOUR_DOMAIN/api/stripe/webhook
+   ```
+
+   Example: `https://whatsmyoffer.com/api/stripe/webhook`
+
+3. **Select events** (minimum):
+
+   - `checkout.session.completed` — activates Decision Pass after payment
+   - `checkout.session.expired` — marks pending checkout expired
+   - `charge.refunded` — suspends pass on refund
+   - `payment_intent.payment_failed` — suspends pass on failed payment
+
+4. After creating the endpoint, open it → **Signing secret** → `.env`:
+
+```env
+STRIPE_WEBHOOK_SECRET=whsec_...
+```
+
+5. In **Vercel**, set the same `STRIPE_WEBHOOK_SECRET` for Production (each endpoint has its own secret).
+
+### 6.5 Webhook — local development
+
+Install [Stripe CLI](https://stripe.com/docs/stripe-cli):
+
+```bash
+stripe login
+stripe listen --forward-to localhost:3000/api/stripe/webhook
+```
+
+The CLI prints a **webhook signing secret** (`whsec_...`). Put **that** in `.env` while the listener is your active endpoint (it differs from the dashboard production secret).
+
+Keep `stripe listen` running in a terminal while testing checkout locally.
+
+### 6.6 Test checkout flow
+
+1. Sign in at `/login`.
+2. Open a workspace → purchase Decision Pass (or `POST /api/stripe/checkout` with `{ "purpose": "decision_pass", "workspaceId": "..." }`).
+3. Stripe test card: `4242 4242 4242 4242`, any future expiry, any CVC.
+4. After payment, verify:
+   - Stripe CLI or dashboard shows `checkout.session.completed` delivered.
+   - Supabase **Table Editor** → `decision_passes` → new row, `status: active`, `amount_paid_cents: 1500`, `report_limit: 10`.
+
+---
+
+## 7. Trigger.dev (background jobs)
+
+Handles full report generation, enrichment batches, and monthly cache refresh.
+
+### 7.1 Create a Trigger.dev project
+
+1. [cloud.trigger.dev](https://cloud.trigger.dev) → sign up / log in.
+2. **New project** → name it (e.g. `whatsmyoffer`).
+3. Note **Project ref** (`proj_...`) from project settings.
+
+```env
+TRIGGER_PROJECT_REF=proj_...
+```
+
+### 7.2 API keys
+
+1. Project → **API Keys** (or **Dev** vs **Prod** environments).
+2. Copy **Secret key** for the environment you’re using:
+
+```env
+TRIGGER_SECRET_KEY=tr_dev_...    # local dev
+# TRIGGER_SECRET_KEY=tr_prod_... # production deploy
+```
+
+`trigger.config.ts` reads `TRIGGER_PROJECT_REF` from the environment.
+
+### 7.3 Environment variables on Trigger.dev (production workers)
+
+In Trigger.dev dashboard → your project → **Environment Variables** (Production), set at least:
+
+| Variable | Why |
+|----------|-----|
+| `SUPABASE_SERVICE_ROLE_KEY` | DB writes from tasks |
+| `NEXT_PUBLIC_SUPABASE_URL` | Supabase client |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Narratives |
+| `APIFY_TOKEN` | Company scrapers |
+| `API_NINJAS_KEY` | Tax / COL |
+| `TRIGGER_SECRET_KEY` | (often auto-injected per env) |
+
+Optional: `FINNHUB_API_KEY`, `WALKSCORE_API_KEY`.
+
+### 7.4 Local development
+
+Two terminals:
+
+```bash
+# Terminal 1
+npm run dev
+
+# Terminal 2
+npx trigger login          # once
+npm run trigger:dev
+```
+
+Without `trigger:dev`, full reports stay `queued`.
+
+### 7.5 Deploy tasks to production
+
+```bash
+npm run trigger:deploy
+```
+
+After deploy, check Trigger dashboard:
+
+| Task / schedule | ID | Purpose |
+|-----------------|-----|---------|
+| Full report | `generate-full-report` | Paid report pipeline |
+| Enrichment batch | `run-full-enrichment` | Parallel category workers |
+| Monthly cron | `refresh-enrichment-cache` | `0 6 1 * *` UTC — fills `enrichment_cache` |
+| Company scrapes | `refresh-company-scrapes` | Scheduled company refresh |
+
+Schedules only run in cloud after `trigger:deploy`.
+
+---
+
+## 8. Vercel (deployment)
+
+### 8.1 Connect repository
+
+1. [vercel.com](https://vercel.com) → **Add New** → **Project** → import this Git repo.
+2. Framework preset: **Next.js** (auto-detected).
+3. Build command: `npm run build` (default).
+
+### 8.2 Environment variables
+
+**Project Settings** → **Environment Variables** → add **every** key from [`.env.example`](../.env.example) for **Production** (and Preview if you test PRs).
+
+Critical production values:
+
+```env
+NEXT_PUBLIC_SITE_URL=https://whatsmyoffer.com
+NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
+NEXT_PUBLIC_SUPABASE_ANON_KEY=...
+SUPABASE_SERVICE_ROLE_KEY=...
+STRIPE_SECRET_KEY=sk_live_...
+STRIPE_WEBHOOK_SECRET=whsec_...          # from Stripe *production* webhook endpoint
+STRIPE_DECISION_PASS_PRICE_ID=price_...
+TRIGGER_SECRET_KEY=tr_prod_...
+TRIGGER_PROJECT_REF=proj_...
+GOOGLE_GENERATIVE_AI_API_KEY=...
+APIFY_TOKEN=...
+API_NINJAS_KEY=...
+```
+
+Redeploy after changing env vars.
+
+### 8.3 Custom domain
+
+1. **Settings** → **Domains** → add `whatsmyoffer.com` (and `www` if needed).
+2. Update DNS per Vercel instructions.
+3. Update Supabase **Site URL** and **Redirect URLs** to the production domain.
+4. Update Google OAuth authorized domains if using restricted consent screen.
+5. Update Stripe webhook URL to production domain.
+
+### 8.4 Post-deploy
+
+```bash
+npm run trigger:deploy   # from your machine, with prod Trigger credentials
+```
+
+Confirm Stripe production webhook deliveries succeed (Developers → Webhooks → endpoint → recent events).
+
+---
+
+## Optional providers
+
+### Optional: Walk Score
+
+1. [walkscore.com/professional/api-sign-up.php](https://www.walkscore.com/professional/api-sign-up.php)
+2. `.env`: `WALKSCORE_API_KEY=...`  
+   Improves quality-of-life scores when address is known. Without it, state-seed fallbacks still work.
+
+### Optional: Finnhub
+
+1. [finnhub.io](https://finnhub.io/) → free tier API key.
+2. `.env`: `FINNHUB_API_KEY=...`  
+   Company news sentiment; degrades gracefully if omitted.
+
+### Optional: Google Maps
+
+1. Google Cloud Console → enable **Maps JavaScript API**, **Geocoding API**, **Distance Matrix API** (as needed).
+2. Create API key → restrict by HTTP referrer (production domain).
+3. `.env`: `GOOGLE_MAPS_API_KEY=...`  
+   Only required if commute/map features are enabled in UI.
+
+---
+
+## 9. End-to-end verification
+
+Run locally:
+
+```bash
+npm test
+npx tsc --noEmit
+npm run lint
+npm run build
+```
+
+Manual checklist:
+
+- [ ] `/login` — email sign-up and sign-in work
+- [ ] `/login` — sign-up confirmation email arrives (Resend + Supabase SMTP, [§1.6](#16-resend-auth-email-via-supabase-smtp))
+- [ ] `/login` — Google OAuth works (if configured)
+- [ ] Create workspace + offers
+- [ ] Teaser report generates (no Trigger required)
+- [ ] `npm run trigger:dev` running → full report completes (requires Decision Pass + enrichment keys)
+- [ ] Stripe checkout → webhook → `decision_passes` row
+- [ ] Production: Vercel deploy loads `/workspace` after auth
+- [ ] Production: Trigger dashboard shows successful `generate-full-report` runs
+
+---
+
+## Complete `.env` checklist
+
+Copy this table and check off each variable:
+
+| Variable | Section |
+|----------|---------|
+| `NEXT_PUBLIC_SITE_URL` | [§2](#2-local-environment-file) / [§8](#8-vercel-deployment) |
+| `NEXT_PUBLIC_SUPABASE_URL` | [§1](#1-supabase-database--auth) |
+| `SUPABASE_URL` | [§1](#1-supabase-database--auth) |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | [§1](#1-supabase-database--auth) |
+| `SUPABASE_SERVICE_ROLE_KEY` | [§1](#1-supabase-database--auth) |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | [§4](#4-google-gemini-ai) |
+| `API_NINJAS_KEY` | [§5](#5-enrichment-api-keys) |
+| `APIFY_TOKEN` | [§5](#5-enrichment-api-keys) |
+| `STRIPE_SECRET_KEY` | [§6](#6-stripe-payments) |
+| `STRIPE_WEBHOOK_SECRET` | [§6](#6-stripe-payments) |
+| `STRIPE_DECISION_PASS_PRICE_ID` | [§6](#6-stripe-payments) |
+| `TRIGGER_SECRET_KEY` | [§7](#7-triggerdev-background-jobs) |
+| `TRIGGER_PROJECT_REF` | [§7](#7-triggerdev-background-jobs) |
+| `WALKSCORE_API_KEY` | Optional |
+| `FINNHUB_API_KEY` | Optional |
+| `GOOGLE_MAPS_API_KEY` | Optional |
+
+**Not in `.env`:** Google OAuth Client ID/secret → Supabase dashboard only ([§3](#3-google-oauth-sign-in)). Resend API key → Supabase **SMTP password** only ([§1.6](#16-resend-auth-email-via-supabase-smtp)).
+
+---
+
+## Troubleshooting
+
+| Symptom | Likely cause | Fix |
+|---------|--------------|-----|
+| `Missing required environment variable: X` | `.env` incomplete | Add variable; restart `npm run dev` |
+| `Unauthorized` on API routes | Not signed in or wrong anon key | Sign in; verify `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
+| Google `redirect_uri_mismatch` | Wrong URI in Google Console | Use `https://<ref>.supabase.co/auth/v1/callback` |
+| `auth_callback_failed` | Supabase redirect URLs | Add `https://yourdomain/auth/callback` |
+| `Error sending confirmation mail` | Resend SMTP / domain | [§1.6](#16-resend-auth-email-via-supabase-smtp) — verify domain, API key in SMTP password |
+| Auth emails stop after ~30/hour | Supabase rate limit | Authentication → Rate Limits → increase email cap |
+| Webhook 400 signature | Wrong `STRIPE_WEBHOOK_SECRET` | Local: use CLI `stripe listen` secret; prod: use dashboard endpoint secret |
+| Checkout works, no Decision Pass | Webhook not received | Check Stripe webhook logs; verify URL and events |
+| Full report stuck `queued` | Trigger worker offline | Run `npm run trigger:dev` or deploy Trigger |
+| Full report fails immediately | Quota RPC missing | `supabase db push` (migration `20260607000000_report_quota_rpc`) |
+| Enrichment hard fail | Empty cache + missing API keys | Set `API_NINJAS_KEY` / `APIFY_TOKEN`; run `refresh-enrichment-cache` |
+| Trigger task env error | Vars not on Trigger.dev | Set service role + API keys in Trigger project env |
+
+---
+
+## Related docs (deep dives)
+
+| Doc | Contents |
+|-----|----------|
+| [`implementation/DATABASE_SETUP.md`](implementation/DATABASE_SETUP.md) | Migrations, local Docker Supabase, schema map |
+| [`implementation/STRIPE_SETUP.md`](implementation/STRIPE_SETUP.md) | Existing live Price IDs for this Stripe account |
+| [`implementation/GOOGLE_OAUTH_SETUP.md`](implementation/GOOGLE_OAUTH_SETUP.md) | OAuth-only quick reference |
+| [`implementation/RESEND_SETUP.md`](implementation/RESEND_SETUP.md) | Resend + Supabase SMTP quick reference |
+| [`implementation/ENV_VARS.md`](implementation/ENV_VARS.md) | Variable scope and code references |
+| [`STATUS.md`](STATUS.md) | Current product implementation status |

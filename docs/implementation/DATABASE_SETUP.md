@@ -1,5 +1,7 @@
 # Database & Platform Setup
 
+> **Operators:** For the full step-by-step setup (Stripe, Trigger, OAuth, API keys, Vercel), use **[`docs/SETUP_GUIDE.md`](../SETUP_GUIDE.md)**. This doc is the database-focused supplement.
+
 **Goal:** After migrations, environment variables, Trigger.dev, and external provider keys are configured, the app runs end-to-end with no placeholder data paths.
 
 ---

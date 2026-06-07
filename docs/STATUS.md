@@ -13,7 +13,9 @@
 
 ## Implementation
 
-**Start here:** [`docs/implementation/README.md`](implementation/README.md) → [`PRD.md`](implementation/PRD.md) → [`plans/2026-06-06-whats-my-offer-plan.md`](implementation/plans/2026-06-06-whats-my-offer-plan.md)
+**Start here for operators:** [`docs/SETUP_GUIDE.md`](../SETUP_GUIDE.md) (combined platform setup).
+
+**Start here for implementers:** [`docs/implementation/README.md`](implementation/README.md) → [`PRD.md`](implementation/PRD.md) → [`plans/2026-06-06-whats-my-offer-plan.md`](implementation/plans/2026-06-06-whats-my-offer-plan.md)
 
 | Doc | Path |
 |-----|------|

@@ -40,10 +40,8 @@ Offer letter text is parsed ephemerally and **not** stored in the database.
 
 - Node.js 20+
 - npm
-- Supabase project ([setup guide](docs/implementation/DATABASE_SETUP.md))
-- Stripe account (test mode is fine locally)
-- Trigger.dev project
-- API keys for Gemini, API Ninjas, and Apify (enrichment)
+- Accounts and keys for the services below — **start here:** [`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md) (step-by-step Supabase, Stripe, Trigger.dev, Google OAuth, API keys, Vercel)
+- Supabase CLI for migrations (`supabase db push`)
 
 ---
 
@@ -53,7 +51,7 @@ Offer letter text is parsed ephemerally and **not** stored in the database.
 git clone <repo-url>
 cd Whatsmyoffer
 npm install --legacy-peer-deps
-# Create .env in the project root (see Environment variables below)
+cp .env.example .env   # fill using docs/SETUP_GUIDE.md
 npm run dev
 ```
 
@@ -199,6 +197,7 @@ Point Stripe webhooks to `https://<your-domain>/api/stripe/webhook` and set `STR
 
 | Doc | Description |
 |-----|-------------|
+| **[`docs/SETUP_GUIDE.md`](docs/SETUP_GUIDE.md)** | **Start here — full platform setup (API keys, webhooks, OAuth)** |
 | [`docs/implementation/PRD.md`](docs/implementation/PRD.md) | Product requirements |
 | [`docs/implementation/ARCHITECTURE.md`](docs/implementation/ARCHITECTURE.md) | Routes, auth, data boundaries |
 | [`docs/implementation/CONVENTIONS.md`](docs/implementation/CONVENTIONS.md) | Code and data conventions |

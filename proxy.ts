@@ -53,8 +53,11 @@ export async function proxy(request: NextRequest) {
     pathname.startsWith("/report") ||
     pathname.startsWith("/settings");
 
-  // Path for login page
-  const isLoginRoute = pathname === "/login";
+  // Paths for login / password recovery (reset-password keeps session from email link)
+  const isLoginEntryRoute =
+    pathname === "/login" || pathname === "/login/forgot-password";
+
+  const isResetPasswordRoute = pathname === "/login/reset-password";
 
   if (!user && isProtectedRoute) {
     // Redirect to login with ?next={pathname}
@@ -64,11 +67,15 @@ export async function proxy(request: NextRequest) {
     return NextResponse.redirect(redirectUrl);
   }
 
-  if (user && isLoginRoute) {
+  if (user && isLoginEntryRoute) {
     const redirectUrl = request.nextUrl.clone();
     redirectUrl.pathname = request.nextUrl.searchParams.get("next") || "/workspace";
     redirectUrl.searchParams.delete("next");
     return NextResponse.redirect(redirectUrl);
+  }
+
+  if (user && isResetPasswordRoute) {
+    return response;
   }
 
   return response;
@@ -81,5 +88,6 @@ export const config = {
     "/report/:path*",
     "/settings",
     "/login",
+    "/login/:path*",
   ],
 };

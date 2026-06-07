@@ -1,5 +1,7 @@
 # Google OAuth via Supabase
 
+> **Full walkthrough:** [`docs/SETUP_GUIDE.md`](../SETUP_GUIDE.md#3-google-oauth-sign-in)
+
 What's My Offer uses **Supabase Auth** for Google sign-in. You configure Google in the Supabase dashboard — no Google client secret is stored in this Next.js repo.
 
 ## 1. Google Cloud Console

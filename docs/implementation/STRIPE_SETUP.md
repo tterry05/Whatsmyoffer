@@ -1,5 +1,7 @@
 # Stripe setup (What's My Offer)
 
+> **Full walkthrough:** [`docs/SETUP_GUIDE.md`](../SETUP_GUIDE.md#6-stripe-payments)
+
 Products and prices were created via Stripe MCP on account **whatsmyoffer** (`acct_1TWP6SKFBNAOpMA0`) in **live mode**.
 
 ## Products & prices

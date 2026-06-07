@@ -1,13 +1,14 @@
 "use client";
 
-import { useState, Suspense, useMemo } from "react";
 import Link from "next/link";
+import { useState, Suspense, useMemo } from "react";
 import { createBrowserClient } from "@supabase/ssr";
 import { useRouter, useSearchParams } from "next/navigation";
+import { AuthPageShell, authInputClass } from "@/components/workspace/AuthPageShell";
+import { PasswordRequirementsHint } from "@/components/workspace/PasswordRequirementsHint";
+import { validatePassword } from "@/lib/auth/password-policy";
 import { getBrowserSupabaseConfig } from "@/lib/supabase/client-config";
-
-const inputClass =
-  "w-full rounded-xl border border-white/10 bg-brand-surface-2 px-3 py-2.5 text-sm text-brand-text placeholder:text-brand-muted focus:border-brand-gold/40 focus:outline-none";
+import { signUpWithPasswordAction } from "./actions";
 
 function LoginForm() {
   const supabaseConfig = useMemo(() => getBrowserSupabaseConfig(), []);
@@ -35,16 +36,13 @@ function LoginForm() {
 
   if (!supabase) {
     return (
-      <div className="surface w-full max-w-md space-y-4 rounded-2xl p-8">
-        <h2 className="text-center font-display text-xl text-brand-text">
-          Authentication is not configured
-        </h2>
+      <AuthPageShell title="Authentication is not configured" subtitle="">
         <p className="text-center text-sm text-brand-muted">
           Set <code className="text-xs text-brand-gold">NEXT_PUBLIC_SUPABASE_URL</code> and{" "}
           <code className="text-xs text-brand-gold">NEXT_PUBLIC_SUPABASE_ANON_KEY</code> in your
           environment, then restart the app.
         </p>
-      </div>
+      </AuthPageShell>
     );
   }
 
@@ -79,18 +77,23 @@ function LoginForm() {
     setError(null);
     setMessage(null);
 
-    const { error: authError } = await supabase.auth.signUp({
+    const validation = validatePassword(password);
+    if (!validation.ok) {
+      setError(validation.message);
+      setLoading(false);
+      return;
+    }
+
+    const result = await signUpWithPasswordAction(
       email,
       password,
-      options: {
-        emailRedirectTo: `${authRedirectOrigin}/auth/callback?next=${encodeURIComponent(next)}`,
-      },
-    });
+      `${authRedirectOrigin}/auth/callback?next=${encodeURIComponent(next)}`
+    );
 
-    if (authError) {
-      setError(authError.message);
+    if (!result.ok) {
+      setError(result.error);
     } else {
-      setMessage("Success! Please check your email to confirm your account.");
+      setMessage(result.message ?? "Success! Please check your email to confirm your account.");
     }
     setLoading(false);
   };
@@ -114,24 +117,11 @@ function LoginForm() {
   };
 
   return (
-    <div className="surface w-full max-w-md space-y-8 rounded-2xl p-8">
-      <div>
-        <Link href="/" className="mb-6 inline-flex items-center gap-2.5">
-          <span className="flex h-7 w-7 items-center justify-center rounded-lg border border-brand-gold/25 bg-brand-gold/10 font-display text-sm font-semibold text-brand-gold">
-            W
-          </span>
-          <span className="font-display text-[15px] tracking-tight text-brand-text">
-            What&apos;s My Offer
-          </span>
-        </Link>
-        <h2 className="font-display text-3xl tracking-tight text-brand-text">
-          Sign in to your workspace
-        </h2>
-        <p className="mt-2 text-sm text-brand-muted">
-          Compare offers, run reports, and negotiate from strength.
-        </p>
-      </div>
+    <AuthPageShell
+      title="Sign in to your workspace"
+      subtitle="Compare offers, run reports, and negotiate from strength."
 
+    >
       <button
         type="button"
         onClick={handleGoogleSignIn}
@@ -190,27 +180,38 @@ function LoginForm() {
               type="email"
               autoComplete="email"
               required
-              className={inputClass}
+              className={authInputClass}
               placeholder="Email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
             />
           </div>
           <div>
-            <label htmlFor="password" className="sr-only">
-              Password
-            </label>
+            <div className="mb-1 flex items-center justify-between">
+              <label htmlFor="password" className="sr-only">
+                Password
+              </label>
+              <Link
+                href="/login/forgot-password"
+                className="ml-auto text-xs text-brand-muted transition-colors hover:text-brand-gold"
+              >
+                Forgot password?
+              </Link>
+            </div>
             <input
               id="password"
               name="password"
               type="password"
               autoComplete="current-password"
               required
-              className={inputClass}
+              minLength={8}
+              aria-describedby="password-requirements"
+              className={authInputClass}
               placeholder="Password"
               value={password}
               onChange={(e) => setPassword(e.target.value)}
             />
+            <PasswordRequirementsHint />
           </div>
         </div>
 
@@ -232,22 +233,20 @@ function LoginForm() {
           </button>
         </div>
       </form>
-    </div>
+    </AuthPageShell>
   );
 }
 
 export default function LoginPage() {
   return (
-    <div className="flex min-h-[calc(100vh-3.5rem)] flex-col items-center justify-center px-4 py-12 sm:px-6 lg:px-8">
-      <Suspense
-        fallback={
-          <div className="surface flex w-full max-w-md items-center justify-center rounded-2xl p-8">
-            <div className="text-sm text-brand-muted">Loading login page...</div>
-          </div>
-        }
-      >
-        <LoginForm />
-      </Suspense>
-    </div>
+    <Suspense
+      fallback={
+        <div className="flex min-h-[calc(100vh-3.5rem)] items-center justify-center text-sm text-brand-muted">
+          Loading login page...
+        </div>
+      }
+    >
+      <LoginForm />
+    </Suspense>
   );
 }
