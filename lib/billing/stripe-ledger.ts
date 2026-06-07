@@ -87,11 +87,18 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
       return { success: false, error: `Unsupported checkout purpose: ${purpose}` };
     }
 
-    const { data: localSession } = await adminClient
+    const { data: localSession, error: selectSessionError } = await adminClient
       .from("stripe_checkout_sessions")
       .select("id, amount_cents")
       .eq("stripe_checkout_session_id", sessionObj.id)
       .single();
+
+    if (selectSessionError) {
+      logger.warn("stripe_ledger_local_session_missing", {
+        stripeSessionId: sessionObj.id,
+        error: selectSessionError.message,
+      });
+    }
 
     const { error: updateSessionError } = await adminClient
       .from("stripe_checkout_sessions")

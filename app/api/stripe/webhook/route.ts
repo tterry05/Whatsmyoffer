@@ -11,6 +11,9 @@ function getStripeClient(): Stripe {
 }
 
 export async function POST(request: Request) {
+  const requestId = crypto.randomUUID();
+  const log = logger.child({ requestId });
+
   const payload = await request.text();
   const sig = request.headers.get("stripe-signature");
   const webhookSecret = env.STRIPE_WEBHOOK_SECRET;
@@ -21,20 +24,20 @@ export async function POST(request: Request) {
     event = getStripeClient().webhooks.constructEvent(payload, sig || "", webhookSecret);
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
-    logger.error("stripe_webhook_signature_failed", { error: err instanceof Error ? err : new Error(message) });
+    log.error("stripe_webhook_signature_failed", { error: err instanceof Error ? err : new Error(message) });
     return new Response(`Webhook signature verification failed: ${message}`, {
       status: 400,
     });
   }
 
-  const log = logger.child({ stripeEventId: event.id, eventType: event.type });
-  log.info("stripe_webhook_received");
+  const eventLog = log.child({ stripeEventId: event.id, eventType: event.type });
+  eventLog.info("stripe_webhook_received");
 
   try {
     const result = await processStripeWebhookEvent(event);
     if (!result.success) {
       const dbErr = new Error(result.error || "Unknown database processing error");
-      log.error("stripe_webhook_processing_failed", { error: dbErr });
+      eventLog.error("stripe_webhook_processing_failed", { error: dbErr });
       return new Response("Webhook processing failed", {
         status: 500,
       });
@@ -43,7 +46,7 @@ export async function POST(request: Request) {
     return NextResponse.json({ received: true }, { status: 200 });
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
-    log.error("stripe_webhook_processing_failed", { error: err instanceof Error ? err : new Error(message) });
+    eventLog.error("stripe_webhook_processing_failed", { error: err instanceof Error ? err : new Error(message) });
     return new Response("Webhook processing failed", {
       status: 500,
     });

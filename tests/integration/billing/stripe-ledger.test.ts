@@ -424,6 +424,44 @@ describe("Stripe Decision Pass ledger", () => {
       const calls = consoleErrorSpy.mock.calls;
       const logObj = calls.map(c => JSON.parse(c[0])).find(l => l.msg === "stripe_webhook_signature_failed");
       expect(logObj).toBeDefined();
+      expect(logObj?.requestId).toBeDefined();
+    });
+
+    it("logs warning if local checkout session is missing on completion", async () => {
+      const stripeEvent = {
+        id: "evt_missing_session",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            id: "cs_missing_abc",
+            customer: "cus_logging",
+            payment_intent: "pi_logging",
+            amount_total: 1500,
+            metadata: { user_id: "user-logging", purpose: "decision_pass" },
+          },
+        },
+      };
+
+      mockConstructEvent.mockReturnValue(stripeEvent);
+
+      const { POST } = await import("@/app/api/stripe/webhook/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "valid_sig" },
+          body: JSON.stringify(stripeEvent),
+        })
+      );
+
+      expect(response.status).toBe(200);
+
+      // Verify warning log for missing local session
+      expect(consoleWarnSpy).toHaveBeenCalled();
+      const warnLogs = consoleWarnSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const missingLog = warnLogs.find(l => l.msg === "stripe_ledger_local_session_missing");
+      expect(missingLog).toBeDefined();
+      expect(missingLog?.stripeSessionId).toBe("cs_missing_abc");
+      expect(missingLog?.error).toBeDefined();
     });
 
     it("logs webhook received, checkout completed, and entitlement created", async () => {
@@ -473,6 +511,7 @@ describe("Stripe Decision Pass ledger", () => {
       expect(receivedLog).toBeDefined();
       expect(receivedLog?.stripeEventId).toBe("evt_logging");
       expect(receivedLog?.eventType).toBe("checkout.session.completed");
+      expect(receivedLog?.requestId).toBeDefined();
 
       // Assert stripe_ledger_checkout_completed log is emitted
       const checkoutCompletedLog = infoLogs.find(l => l.msg === "stripe_ledger_checkout_completed");
