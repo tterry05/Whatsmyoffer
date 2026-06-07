@@ -3,6 +3,7 @@ import { DECISION_PASS_PRICE_CENTS } from "@/lib/billing/pricing";
 import { env } from "@/lib/env";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
+import { logger } from "@/lib/logging/logger";
 
 function getStripeClient(): Stripe {
   return new Stripe(env.STRIPE_SECRET_KEY, {
@@ -11,6 +12,9 @@ function getStripeClient(): Stripe {
 }
 
 export async function POST(request: Request) {
+  const requestId = crypto.randomUUID();
+  const log = logger.child({ requestId });
+
   try {
     const supabase = createClient();
     const {
@@ -30,6 +34,8 @@ export async function POST(request: Request) {
     }
 
     const { purpose = "decision_pass", workspaceId } = body;
+
+    log.info("stripe_checkout_started", { userId: user.id, workspaceId });
 
     if (purpose !== "decision_pass") {
       return NextResponse.json(
@@ -68,6 +74,8 @@ export async function POST(request: Request) {
       customer_email: user.email ?? undefined,
     });
 
+    log.info("stripe_checkout_created", { stripeSessionId: session.id });
+
     const { error: dbError } = await supabase.from("stripe_checkout_sessions").insert({
       user_id: user.id,
       stripe_checkout_session_id: session.id,
@@ -85,12 +93,16 @@ export async function POST(request: Request) {
     });
 
     if (dbError) {
-      return NextResponse.json({ error: dbError.message }, { status: 500 });
+      throw new Error(dbError.message);
     }
 
     return NextResponse.json({ url: session.url });
   } catch (error) {
-    const errorMessage = error instanceof Error ? error.message : "Unknown error";
-    return NextResponse.json({ error: errorMessage }, { status: 500 });
+    const err = error instanceof Error ? error : new Error(String(error));
+    log.error("stripe_checkout_failed", { error: err });
+    return NextResponse.json(
+      { error: err.message, errorId: requestId },
+      { status: 500 }
+    );
   }
 }

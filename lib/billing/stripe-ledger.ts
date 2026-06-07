@@ -4,6 +4,7 @@ import {
 } from "@/lib/billing/pricing";
 import { createAdminClient } from "@/lib/supabase/admin";
 import Stripe from "stripe";
+import { logger } from "@/lib/logging/logger";
 
 async function suspendDecisionPassForPaymentIntent(
   adminClient: ReturnType<typeof createAdminClient>,
@@ -64,6 +65,7 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
     if (eventError.code === "23505") {
       return { success: true, status: "already_processed" };
     }
+    logger.error("stripe_ledger_db_error", { errorMessage: eventError.message, operation: "insertProcessedEvent", stripeEventId: eventId });
     return { success: false, error: eventError.message };
   }
 
@@ -101,8 +103,11 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
       .eq("stripe_checkout_session_id", sessionObj.id);
 
     if (updateSessionError) {
+      logger.error("stripe_ledger_db_error", { errorMessage: updateSessionError.message, operation: "updateCheckoutSessionCompleted", stripeSessionId: sessionObj.id });
       return { success: false, error: updateSessionError.message };
     }
+
+    logger.info("stripe_ledger_checkout_completed", { stripeSessionId: sessionObj.id });
 
     const startsAt = new Date();
     const expiresAt = new Date();
@@ -122,8 +127,11 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
     });
 
     if (insertPassError) {
+      logger.error("stripe_ledger_db_error", { errorMessage: insertPassError.message, operation: "insertDecisionPass", userId });
       return { success: false, error: insertPassError.message };
     }
+
+    logger.info("stripe_ledger_entitlement_created", { userId, checkoutSessionId: localSession?.id });
   }
 
   if (eventType === "checkout.session.expired") {
@@ -133,8 +141,10 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
     }
     const result = await expirePendingCheckoutSession(adminClient, sessionObj.id);
     if (!result.success) {
+      logger.error("stripe_ledger_db_error", { errorMessage: result.error, operation: "expirePendingCheckoutSession", stripeSessionId: sessionObj.id });
       return result;
     }
+    logger.info("stripe_ledger_checkout_expired", { stripeSessionId: sessionObj.id });
   }
 
   if (eventType === "charge.refunded") {
@@ -149,8 +159,10 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
       paymentIntentId
     );
     if (!result.success) {
+      logger.error("stripe_ledger_db_error", { errorMessage: result.error, operation: "suspendDecisionPassForPaymentIntent", paymentIntentId });
       return result;
     }
+    logger.info("stripe_ledger_charge_refunded", { paymentIntentId });
   }
 
   if (eventType === "payment_intent.payment_failed") {
@@ -163,8 +175,10 @@ export async function processStripeWebhookEvent(event: Stripe.Event): Promise<{
       paymentIntent.id
     );
     if (!result.success) {
+      logger.error("stripe_ledger_db_error", { errorMessage: result.error, operation: "suspendDecisionPassForPaymentIntent", paymentIntentId: paymentIntent.id });
       return result;
     }
+    logger.info("stripe_ledger_payment_failed", { paymentIntentId: paymentIntent.id });
   }
 
   return { success: true };

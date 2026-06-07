@@ -80,6 +80,7 @@ function buildAdminMock() {
 
     const chain = {
       data: [] as unknown[],
+      pendingUpdates: null as Record<string, unknown> | null,
       insert: vi.fn().mockImplementation((record: unknown) => {
         const records = Array.isArray(record) ? record : [record];
         if (table === "processed_stripe_events") {
@@ -107,24 +108,16 @@ function buildAdminMock() {
         return Promise.resolve({ data: inserted, error: null });
       }),
       select: vi.fn().mockImplementation(() => {
-        terminalOnEq = false;
+        chain.pendingUpdates = null;
         return chain;
       }),
       update: vi.fn().mockImplementation((updates: Record<string, unknown>) => {
-        terminalOnEq = true;
-        const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
-        filtered.forEach((row) => Object.assign(row, updates));
-        chain.data = filtered;
+        chain.pendingUpdates = updates;
         return chain;
       }),
       eq: vi.fn().mockImplementation((column: string, value: unknown) => {
         const prevFilter = currentFilter;
         currentFilter = (row) => prevFilter(row) && row[column] === value;
-        if (terminalOnEq) {
-          terminalOnEq = false;
-          const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
-          return Promise.resolve({ data: filtered, error: null });
-        }
         return chain;
       }),
       gte: vi.fn().mockImplementation((column: string, value: unknown) => {
@@ -137,14 +130,23 @@ function buildAdminMock() {
       order: vi.fn().mockImplementation(() => chain),
       limit: vi.fn().mockImplementation(() => chain),
       single: vi.fn().mockImplementation(async () => {
-        if (chain.data && chain.data.length > 0) {
-          return { data: chain.data[0], error: null };
-        }
         const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
+        if (chain.pendingUpdates) {
+          filtered.forEach((row) => Object.assign(row, chain.pendingUpdates!));
+          chain.pendingUpdates = null;
+        }
         if (filtered.length === 0) {
           return { data: null, error: { message: "Row not found", code: "PGRST116" } };
         }
         return { data: filtered[0], error: null };
+      }),
+      then: vi.fn().mockImplementation((onfulfilled?: (value: any) => any) => {
+        const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
+        if (chain.pendingUpdates) {
+          filtered.forEach((row) => Object.assign(row, chain.pendingUpdates!));
+          chain.pendingUpdates = null;
+        }
+        return Promise.resolve({ data: filtered, error: null }).then(onfulfilled);
       }),
     };
 
@@ -383,5 +385,354 @@ describe("Stripe Decision Pass ledger", () => {
     expect(response.status).toBe(200);
     expect(adminMock.decisionPasses).toHaveLength(1);
     expect(adminMock.decisionPasses[0].user_id).toBe("user-2");
+  });
+
+  describe("Billing and Quota Structured Logging", () => {
+    let consoleInfoSpy: any;
+    let consoleErrorSpy: any;
+    let consoleWarnSpy: any;
+
+    beforeEach(() => {
+      consoleInfoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
+      consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
+      consoleWarnSpy = vi.spyOn(console, "warn").mockImplementation(() => {});
+    });
+
+    afterEach(() => {
+      consoleInfoSpy.mockRestore();
+      consoleErrorSpy.mockRestore();
+      consoleWarnSpy.mockRestore();
+    });
+
+    it("logs webhook signature failure", async () => {
+      mockConstructEvent.mockImplementation(() => {
+        throw new Error("No signatures found matching the expected signature");
+      });
+
+      const { POST } = await import("@/app/api/stripe/webhook/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "bad_sig" },
+          body: "{}",
+        })
+      );
+
+      expect(response.status).toBe(400);
+
+      // Verify stripe_webhook_signature_failed log
+      expect(consoleErrorSpy).toHaveBeenCalled();
+      const calls = consoleErrorSpy.mock.calls;
+      const logObj = calls.map(c => JSON.parse(c[0])).find(l => l.msg === "stripe_webhook_signature_failed");
+      expect(logObj).toBeDefined();
+    });
+
+    it("logs webhook received, checkout completed, and entitlement created", async () => {
+      adminMock.checkoutSessions.push({
+        id: "local-cs-logging",
+        user_id: "user-logging",
+        stripe_checkout_session_id: "cs_logging",
+        stripe_customer_id: null,
+        mode: "payment",
+        purpose: "decision_pass",
+        status: "pending",
+        amount_cents: 1500,
+        currency: "usd",
+        metadata: {},
+      });
+
+      const stripeEvent = {
+        id: "evt_logging",
+        type: "checkout.session.completed",
+        data: {
+          object: {
+            id: "cs_logging",
+            customer: "cus_logging",
+            payment_intent: "pi_logging",
+            amount_total: 1500,
+            metadata: { user_id: "user-logging", purpose: "decision_pass" },
+          },
+        },
+      };
+
+      mockConstructEvent.mockReturnValue(stripeEvent);
+
+      const { POST } = await import("@/app/api/stripe/webhook/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "valid_sig" },
+          body: JSON.stringify(stripeEvent),
+        })
+      );
+
+      expect(response.status).toBe(200);
+
+      // Assert stripe_webhook_received log is emitted
+      const infoLogs = consoleInfoSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const receivedLog = infoLogs.find(l => l.msg === "stripe_webhook_received");
+      expect(receivedLog).toBeDefined();
+      expect(receivedLog?.stripeEventId).toBe("evt_logging");
+      expect(receivedLog?.eventType).toBe("checkout.session.completed");
+
+      // Assert stripe_ledger_checkout_completed log is emitted
+      const checkoutCompletedLog = infoLogs.find(l => l.msg === "stripe_ledger_checkout_completed");
+      expect(checkoutCompletedLog).toBeDefined();
+      expect(checkoutCompletedLog?.stripeSessionId).toBe("cs_logging");
+
+      // Assert stripe_ledger_entitlement_created log is emitted
+      const entitlementCreatedLog = infoLogs.find(l => l.msg === "stripe_ledger_entitlement_created");
+      expect(entitlementCreatedLog).toBeDefined();
+      expect(entitlementCreatedLog?.userId).toBe("user-logging");
+    });
+
+    it("logs checkout expired, charge refunded, and payment failed", async () => {
+      adminMock.checkoutSessions.push({
+        id: "local-cs-expired",
+        user_id: "user-logging",
+        stripe_checkout_session_id: "cs_expired",
+        stripe_customer_id: null,
+        mode: "payment",
+        purpose: "decision_pass",
+        status: "pending",
+        amount_cents: 1500,
+        currency: "usd",
+        metadata: {},
+      });
+
+      const expiredEvent = {
+        id: "evt_expired",
+        type: "checkout.session.expired",
+        data: {
+          object: {
+            id: "cs_expired",
+          },
+        },
+      };
+
+      mockConstructEvent.mockReturnValue(expiredEvent);
+      const { POST } = await import("@/app/api/stripe/webhook/route");
+      let response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "valid_sig" },
+          body: JSON.stringify(expiredEvent),
+        })
+      );
+      expect(response.status).toBe(200);
+
+      let infoLogs = consoleInfoSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const expiredLog = infoLogs.find(l => l.msg === "stripe_ledger_checkout_expired");
+      expect(expiredLog).toBeDefined();
+
+      // Now for charge.refunded
+      const refundedEvent = {
+        id: "evt_refunded",
+        type: "charge.refunded",
+        data: {
+          object: {
+            payment_intent: "pi_refunded",
+          },
+        },
+      };
+      mockConstructEvent.mockReturnValue(refundedEvent);
+      response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "valid_sig" },
+          body: JSON.stringify(refundedEvent),
+        })
+      );
+      expect(response.status).toBe(200);
+
+      infoLogs = consoleInfoSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const refundedLog = infoLogs.find(l => l.msg === "stripe_ledger_charge_refunded");
+      expect(refundedLog).toBeDefined();
+
+      // Now for payment_intent.payment_failed
+      const failedEvent = {
+        id: "evt_failed",
+        type: "payment_intent.payment_failed",
+        data: {
+          object: {
+            id: "pi_failed",
+          },
+        },
+      };
+      mockConstructEvent.mockReturnValue(failedEvent);
+      response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "valid_sig" },
+          body: JSON.stringify(failedEvent),
+        })
+      );
+      expect(response.status).toBe(200);
+
+      infoLogs = consoleInfoSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const failedLog = infoLogs.find(l => l.msg === "stripe_ledger_payment_failed");
+      expect(failedLog).toBeDefined();
+    });
+
+    it("logs quota reservation details", async () => {
+      const rpcMock = vi.fn().mockResolvedValue({ data: "report-run-123", error: null });
+      adminMock.client.rpc = rpcMock;
+
+      const { reserveFullReportRun } = await import("@/lib/billing/report-run-quota");
+      const result = await reserveFullReportRun({
+        userId: "user-quota",
+        workspaceId: "ws-quota",
+        decisionPassId: "pass-quota",
+        inputVersion: 1,
+        useAdminClient: true,
+      });
+
+      expect(result.ok).toBe(true);
+      const infoLogs = consoleInfoSpy.mock.calls.map(c => JSON.parse(c[0]));
+      
+      const checkStartedLog = infoLogs.find(l => l.msg === "quota_check_started");
+      expect(checkStartedLog).toBeDefined();
+      expect(checkStartedLog?.userId).toBe("user-quota");
+      
+      const reservedLog = infoLogs.find(l => l.msg === "quota_reserved");
+      expect(reservedLog).toBeDefined();
+      expect(reservedLog?.reportRunId).toBe("report-run-123");
+    });
+
+    it("logs warn on quota exceeded", async () => {
+      const rpcMock = vi.fn().mockResolvedValue({ data: null, error: { message: "quota_exceeded" } });
+      adminMock.client.rpc = rpcMock;
+
+      const { reserveFullReportRun } = await import("@/lib/billing/report-run-quota");
+      const result = await reserveFullReportRun({
+        userId: "user-quota",
+        workspaceId: "ws-quota",
+        decisionPassId: "pass-quota",
+        inputVersion: 1,
+        useAdminClient: true,
+      });
+
+      expect(result.ok).toBe(false);
+      const warnLogs = consoleWarnSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const exceededLog = warnLogs.find(l => l.msg === "quota_exceeded");
+      expect(exceededLog).toBeDefined();
+    });
+
+    it("logs quota consumption details", async () => {
+      const rpcMock = vi.fn().mockResolvedValue({ data: { consumed: true, report_runs_used: 1 }, error: null });
+      adminMock.client.rpc = rpcMock;
+
+      const { consumeFullReportQuota } = await import("@/lib/billing/report-run-quota");
+      const result = await consumeFullReportQuota({
+        reportRunId: "report-run-123",
+        decisionPassId: "pass-quota",
+        userId: "user-quota",
+      });
+
+      expect(result.consumed).toBe(true);
+      const infoLogs = consoleInfoSpy.mock.calls.map(c => JSON.parse(c[0]));
+      
+      const consumeStartedLog = infoLogs.find(l => l.msg === "quota_consume_started");
+      expect(consumeStartedLog).toBeDefined();
+      
+      const consumedLog = infoLogs.find(l => l.msg === "quota_consumed");
+      expect(consumedLog).toBeDefined();
+    });
+
+    it("logs checkout start and success", async () => {
+      const mockSupabase = {
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-checkout", email: "user-checkout@example.com" } },
+            error: null,
+          }),
+        },
+        from: vi.fn().mockImplementation((table: string) => {
+          const chain = {
+            insert: vi.fn().mockResolvedValue({ data: null, error: null }),
+          };
+          return chain;
+        }),
+      };
+
+      vi.mocked(createClient).mockReturnValue(
+        mockSupabase as unknown as ReturnType<typeof createClient>
+      );
+
+      mockStripeCreate.mockResolvedValue({
+        id: "cs_checkout_logging",
+        url: "https://checkout.stripe.com/c/pay/cs_checkout_logging",
+        customer: null,
+      });
+
+      const { POST } = await import("@/app/api/stripe/checkout/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purpose: "decision_pass", workspaceId: "ws-checkout" }),
+        })
+      );
+
+      expect(response.status).toBe(200);
+
+      const infoLogs = consoleInfoSpy.mock.calls.map(c => JSON.parse(c[0]));
+      
+      const startedLog = infoLogs.find(l => l.msg === "stripe_checkout_started");
+      expect(startedLog).toBeDefined();
+      expect(startedLog?.userId).toBe("user-checkout");
+      expect(startedLog?.workspaceId).toBe("ws-checkout");
+      expect(startedLog?.requestId).toBeDefined();
+
+      const createdLog = infoLogs.find(l => l.msg === "stripe_checkout_created");
+      expect(createdLog).toBeDefined();
+      expect(createdLog?.stripeSessionId).toBe("cs_checkout_logging");
+      expect(createdLog?.requestId).toBeDefined();
+    });
+
+    it("logs checkout failure and returns requestId", async () => {
+      const mockSupabase = {
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-checkout", email: "user-checkout@example.com" } },
+            error: null,
+          }),
+        },
+        from: vi.fn().mockImplementation((table: string) => {
+          const chain = {
+            insert: vi.fn().mockResolvedValue({ data: null, error: { message: "DB Error inserting session" } }),
+          };
+          return chain;
+        }),
+      };
+
+      vi.mocked(createClient).mockReturnValue(
+        mockSupabase as unknown as ReturnType<typeof createClient>
+      );
+
+      mockStripeCreate.mockResolvedValue({
+        id: "cs_checkout_logging_fail",
+        url: "https://checkout.stripe.com/c/pay/cs_checkout_logging_fail",
+        customer: null,
+      });
+
+      const { POST } = await import("@/app/api/stripe/checkout/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purpose: "decision_pass", workspaceId: "ws-checkout" }),
+        })
+      );
+
+      expect(response.status).toBe(500);
+      const body = await response.json();
+      expect(body.errorId).toBeDefined();
+
+      const errorLogs = consoleErrorSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const failedLog = errorLogs.find(l => l.msg === "stripe_checkout_failed");
+      expect(failedLog).toBeDefined();
+      expect(failedLog?.requestId).toBe(body.errorId);
+    });
   });
 });
