@@ -35,7 +35,7 @@ export async function POST(request: Request) {
     if (!result.success) {
       const dbErr = new Error(result.error || "Unknown database processing error");
       log.error("stripe_webhook_processing_failed", { error: dbErr });
-      return new Response(`Webhook processing failed: ${result.error}`, {
+      return new Response("Webhook processing failed", {
         status: 500,
       });
     }
@@ -44,7 +44,7 @@ export async function POST(request: Request) {
   } catch (err) {
     const message = err instanceof Error ? err.message : "Unknown error";
     log.error("stripe_webhook_processing_failed", { error: err instanceof Error ? err : new Error(message) });
-    return new Response(`Webhook processing error: ${message}`, {
+    return new Response("Webhook processing failed", {
       status: 500,
     });
   }

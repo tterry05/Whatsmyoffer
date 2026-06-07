@@ -93,15 +93,19 @@ export async function POST(request: Request) {
     });
 
     if (dbError) {
-      throw new Error(dbError.message);
+      log.error("stripe_checkout_db_failed", { error: dbError.message });
+      return NextResponse.json(
+        { error: "Failed to initiate checkout", errorId: requestId },
+        { status: 500 }
+      );
     }
 
     return NextResponse.json({ url: session.url });
   } catch (error) {
-    const err = error instanceof Error ? error : new Error(String(error));
-    log.error("stripe_checkout_failed", { error: err });
+    const errorMessage = error instanceof Error ? error.message : String(error);
+    log.error("stripe_checkout_failed", { error: errorMessage });
     return NextResponse.json(
-      { error: err.message, errorId: requestId },
+      { error: "Internal server error", errorId: requestId },
       { status: 500 }
     );
   }

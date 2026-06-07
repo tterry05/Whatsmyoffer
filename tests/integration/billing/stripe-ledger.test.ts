@@ -76,7 +76,6 @@ function buildAdminMock() {
           : decisionPasses;
 
     let currentFilter: (row: Record<string, unknown>) => boolean = () => true;
-    let terminalOnEq = false;
 
     const chain = {
       data: [] as unknown[],
@@ -140,7 +139,7 @@ function buildAdminMock() {
         }
         return { data: filtered[0], error: null };
       }),
-      then: vi.fn().mockImplementation((onfulfilled?: (value: any) => any) => {
+      then: vi.fn().mockImplementation((onfulfilled?: (value: unknown) => unknown) => {
         const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
         if (chain.pendingUpdates) {
           filtered.forEach((row) => Object.assign(row, chain.pendingUpdates!));
@@ -388,9 +387,9 @@ describe("Stripe Decision Pass ledger", () => {
   });
 
   describe("Billing and Quota Structured Logging", () => {
-    let consoleInfoSpy: any;
-    let consoleErrorSpy: any;
-    let consoleWarnSpy: any;
+    let consoleInfoSpy: ReturnType<typeof vi.spyOn>;
+    let consoleErrorSpy: ReturnType<typeof vi.spyOn>;
+    let consoleWarnSpy: ReturnType<typeof vi.spyOn>;
 
     beforeEach(() => {
       consoleInfoSpy = vi.spyOn(console, "info").mockImplementation(() => {});
@@ -647,7 +646,7 @@ describe("Stripe Decision Pass ledger", () => {
             error: null,
           }),
         },
-        from: vi.fn().mockImplementation((table: string) => {
+        from: vi.fn().mockImplementation(() => {
           const chain = {
             insert: vi.fn().mockResolvedValue({ data: null, error: null }),
           };
@@ -690,7 +689,7 @@ describe("Stripe Decision Pass ledger", () => {
       expect(createdLog?.requestId).toBeDefined();
     });
 
-    it("logs checkout failure and returns requestId", async () => {
+    it("logs checkout db failure and returns generic message and requestId", async () => {
       const mockSupabase = {
         auth: {
           getUser: vi.fn().mockResolvedValue({
@@ -698,7 +697,7 @@ describe("Stripe Decision Pass ledger", () => {
             error: null,
           }),
         },
-        from: vi.fn().mockImplementation((table: string) => {
+        from: vi.fn().mockImplementation(() => {
           const chain = {
             insert: vi.fn().mockResolvedValue({ data: null, error: { message: "DB Error inserting session" } }),
           };
@@ -727,12 +726,131 @@ describe("Stripe Decision Pass ledger", () => {
 
       expect(response.status).toBe(500);
       const body = await response.json();
+      expect(body.error).toBe("Failed to initiate checkout");
+      expect(body.errorId).toBeDefined();
+
+      const errorLogs = consoleErrorSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const dbFailedLog = errorLogs.find(l => l.msg === "stripe_checkout_db_failed");
+      expect(dbFailedLog).toBeDefined();
+      expect(dbFailedLog?.error).toBe("DB Error inserting session");
+    });
+
+    it("logs general checkout failure and returns generic message and requestId", async () => {
+      const mockSupabase = {
+        auth: {
+          getUser: vi.fn().mockResolvedValue({
+            data: { user: { id: "user-checkout", email: "user-checkout@example.com" } },
+            error: null,
+          }),
+        },
+        from: vi.fn().mockImplementation(() => {
+          const chain = {
+            insert: vi.fn().mockResolvedValue({ data: null, error: null }),
+          };
+          return chain;
+        }),
+      };
+
+      vi.mocked(createClient).mockReturnValue(
+        mockSupabase as unknown as ReturnType<typeof createClient>
+      );
+
+      mockStripeCreate.mockRejectedValue(new Error("Stripe API error"));
+
+      const { POST } = await import("@/app/api/stripe/checkout/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/checkout", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ purpose: "decision_pass", workspaceId: "ws-checkout" }),
+        })
+      );
+
+      expect(response.status).toBe(500);
+      const body = await response.json();
+      expect(body.error).toBe("Internal server error");
       expect(body.errorId).toBeDefined();
 
       const errorLogs = consoleErrorSpy.mock.calls.map(c => JSON.parse(c[0]));
       const failedLog = errorLogs.find(l => l.msg === "stripe_checkout_failed");
       expect(failedLog).toBeDefined();
-      expect(failedLog?.requestId).toBe(body.errorId);
+      expect(failedLog?.error).toBe("Stripe API error");
+    });
+
+    it("logs webhook processing failure and returns generic error response", async () => {
+      const originalFrom = adminMock.client.from;
+      adminMock.client.from = vi.fn().mockImplementation((table: string) => {
+        if (table === "processed_stripe_events") {
+          return {
+            insert: vi.fn().mockResolvedValue({
+              data: null,
+              error: { code: "OTHER_ERR", message: "Database failure on insert" },
+            }),
+          };
+        }
+        return originalFrom(table);
+      });
+
+      const stripeEvent = {
+        id: "evt_webhook_fail",
+        type: "checkout.session.completed",
+      };
+
+      mockConstructEvent.mockReturnValue(stripeEvent);
+
+      const { POST } = await import("@/app/api/stripe/webhook/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "valid_sig" },
+          body: JSON.stringify(stripeEvent),
+        })
+      );
+
+      expect(response.status).toBe(500);
+      const text = await response.text();
+      expect(text).toBe("Webhook processing failed");
+
+      const errorLogs = consoleErrorSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const failedLog = errorLogs.find(l => l.msg === "stripe_webhook_processing_failed");
+      expect(failedLog).toBeDefined();
+      expect(failedLog?.error?.message).toBe("Database failure on insert");
+
+      adminMock.client.from = originalFrom;
+    });
+
+    it("logs webhook processing exception and returns generic error response", async () => {
+      const originalFrom = adminMock.client.from;
+      adminMock.client.from = vi.fn().mockImplementation(() => {
+        throw new Error("Unexpected database exception");
+      });
+
+      const stripeEvent = {
+        id: "evt_webhook_throw",
+        type: "checkout.session.completed",
+      };
+
+      mockConstructEvent.mockReturnValue(stripeEvent);
+
+      const { POST } = await import("@/app/api/stripe/webhook/route");
+      const response = await POST(
+        new Request("http://localhost/api/stripe/webhook", {
+          method: "POST",
+          headers: { "stripe-signature": "valid_sig" },
+          body: JSON.stringify(stripeEvent),
+        })
+      );
+
+      expect(response.status).toBe(500);
+      const text = await response.text();
+      expect(text).toBe("Webhook processing failed");
+
+      const errorLogs = consoleErrorSpy.mock.calls.map(c => JSON.parse(c[0]));
+      const failedLog = errorLogs.find(l => l.msg === "stripe_webhook_processing_failed");
+      expect(failedLog).toBeDefined();
+      expect(failedLog?.error?.message).toBe("Unexpected database exception");
+
+      adminMock.client.from = originalFrom;
     });
   });
 });
