@@ -47,16 +47,44 @@ export class Logger {
     this.write("error", msg, details);
   }
 
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private serializeValue(val: any): any {
+    if (val instanceof Error) {
+      const { name, message, stack, ...rest } = val;
+      return {
+        name,
+        message,
+        stack,
+        ...rest,
+      };
+    }
+    if (val && typeof val === "object" && !Array.isArray(val)) {
+      if (typeof val.toJSON === "function") {
+        return val.toJSON();
+      }
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any
+      const res: Record<string, any> = {};
+      for (const k of Object.keys(val)) {
+        res[k] = this.serializeValue(val[k]);
+      }
+      return res;
+    }
+    return val;
+  }
+
   private write(level: LogLevel, msg: string, details?: LogContext) {
     const isProd = process.env.NODE_ENV === "production";
-    const minLevel = process.env.LOG_LEVEL || (isProd ? "info" : "debug");
-
+    const rawMinLevel = process.env.LOG_LEVEL;
     const levels: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
-    if (levels[level] < levels[minLevel as LogLevel]) {
+    const minLevel = (rawMinLevel && rawMinLevel in levels)
+      ? (rawMinLevel as LogLevel)
+      : (isProd ? "info" : "debug");
+
+    if (levels[level] < levels[minLevel]) {
       return;
     }
 
-    const payload = {
+    const rawPayload = {
       level,
       msg,
       ...this.context,
@@ -64,6 +92,7 @@ export class Logger {
       ts: new Date().toISOString(),
     };
 
+    const payload = this.serializeValue(rawPayload);
     const output = JSON.stringify(payload);
     if (level === "error") {
       console.error(output);
