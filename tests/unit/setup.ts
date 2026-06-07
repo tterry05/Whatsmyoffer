@@ -25,3 +25,6 @@ vi.mock("next/headers", () => ({
     set: vi.fn(),
   })),
 }));
+
+vi.mock("server-only", () => ({}));
+
