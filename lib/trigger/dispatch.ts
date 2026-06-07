@@ -7,6 +7,7 @@ import {
   type ParsedOffer,
 } from "@/lib/ai/provider";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logging/logger";
 import type { generateFullReportTask } from "@/trigger/generate-full-report";
 import type { generateNegotiationScriptTask } from "@/trigger/generate-negotiation-script";
 import type { generateAiExportTask } from "@/trigger/generate-ai-export";
@@ -118,30 +119,50 @@ export async function dispatchParseOfferJob(
 export async function dispatchFullReportJob(
   payload: FullReportJobPayload
 ): Promise<{ taskId: string }> {
+  logger.info("trigger_dispatch_initiated", {
+    reportRunId: payload.reportRunId,
+    workspaceId: payload.workspaceId,
+  });
+
   if (dispatchImpl) {
     return dispatchImpl(payload);
   }
 
   void env.TRIGGER_SECRET_KEY;
 
-  const idempotencyKey = await idempotencyKeys.create(`full-report-${payload.reportRunId}`);
+  try {
+    const idempotencyKey = await idempotencyKeys.create(`full-report-${payload.reportRunId}`);
 
-  const handle = await tasks.trigger<typeof generateFullReportTask>(
-    "generate-full-report",
-    payload,
-    {
-      idempotencyKey,
-      idempotencyKeyTTL: "24h",
-      tags: [`user_${payload.userId}`, `report_${payload.reportRunId}`],
-    }
-  );
+    const handle = await tasks.trigger<typeof generateFullReportTask>(
+      "generate-full-report",
+      payload,
+      {
+        idempotencyKey,
+        idempotencyKeyTTL: "24h",
+        tags: [`user_${payload.userId}`, `report_${payload.reportRunId}`],
+      }
+    );
 
-  return { taskId: handle.id };
+    return { taskId: handle.id };
+  } catch (error) {
+    logger.error("trigger_dispatch_failed", {
+      error,
+      reportRunId: payload.reportRunId,
+      workspaceId: payload.workspaceId,
+    });
+    throw error;
+  }
 }
 
 export async function dispatchNegotiationJob(
   payload: NegotiationJobPayload
 ): Promise<NegotiationJobResult> {
+  logger.info("negotiation_dispatch_initiated", {
+    workspaceId: payload.workspaceId,
+    userId: payload.userId,
+    targetOfferId: payload.targetOfferId,
+  });
+
   if (dispatchNegotiationImpl) {
     return dispatchNegotiationImpl(payload);
   }
@@ -179,6 +200,13 @@ export async function dispatchNegotiationJob(
 export async function dispatchAiExportJob(
   payload: AiExportJobPayload
 ): Promise<AiExportJobResult> {
+  logger.info("ai_export_dispatch_initiated", {
+    workspaceId: payload.workspaceId,
+    userId: payload.userId,
+    reportRunId: payload.reportRunId,
+    format: payload.format,
+  });
+
   if (dispatchAiExportImpl) {
     return dispatchAiExportImpl(payload);
   }

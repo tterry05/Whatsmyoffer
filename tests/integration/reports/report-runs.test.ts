@@ -266,6 +266,70 @@ describe("report run lifecycle", () => {
     });
   });
 
+  it("emits report_generation_requested and report_generation_dispatched logs during POST", async () => {
+    const { Logger } = await import("@/lib/logging/logger");
+    const infoSpy = vi.spyOn(Logger.prototype, "info").mockImplementation(() => {});
+
+    const { POST } = await import("@/app/api/reports/generate/route");
+    const response = await POST(
+      new Request("http://localhost/api/reports/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId: "ws-1" }),
+      })
+    );
+
+    expect(response.status).toBe(200);
+
+    const infoCalls = infoSpy.mock.calls.map((c) => c[0]);
+    expect(infoCalls).toContain("report_generation_requested");
+    expect(infoCalls).toContain("report_generation_dispatched");
+    infoSpy.mockRestore();
+  });
+
+  it("returns sanitized error response containing errorId on reservation or auth failure", async () => {
+    const { Logger } = await import("@/lib/logging/logger");
+    const errorSpy = vi.spyOn(Logger.prototype, "error").mockImplementation(() => {});
+
+    // Test auth failure (user is missing or getUser throws)
+    mock.client.auth.getUser.mockRejectedValueOnce(new Error("Auth connection failed"));
+
+    const { POST } = await import("@/app/api/reports/generate/route");
+    let response = await POST(
+      new Request("http://localhost/api/reports/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId: "ws-1" }),
+      })
+    );
+
+    expect(response.status).toBe(500);
+    let body = await response.json();
+    expect(body.error).toBe("Failed to generate report");
+    expect(body.errorId).toBeDefined();
+
+    // Test reservation failure (rpc throws)
+    mock.client.rpc.mockRejectedValueOnce(new Error("DB timeout during reservation"));
+    response = await POST(
+      new Request("http://localhost/api/reports/generate", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ workspaceId: "ws-1" }),
+      })
+    );
+
+    expect(response.status).toBe(500);
+    body = await response.json();
+    expect(body.error).toBe("Failed to generate report");
+    expect(body.errorId).toBeDefined();
+
+    const errorCalls = errorSpy.mock.calls.map((c) => c[0]);
+    expect(errorCalls).toContain("report_generation_failed");
+
+    errorSpy.mockRestore();
+  });
+
+
   it("does not consume quota on failed full report", () => {
     const pass = {
       status: "active" as const,

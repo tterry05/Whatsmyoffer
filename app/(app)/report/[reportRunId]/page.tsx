@@ -4,6 +4,7 @@ import { createClient } from "@/lib/supabase/server";
 import { StaleBanner } from "@/components/workspace/StaleBanner";
 import type { ArchivedReportOffer } from "@/lib/reports/build-snapshot";
 import { shouldShowStaleBanner } from "@/lib/reports/report-state";
+import { logger } from "@/lib/logging/logger";
 
 export const dynamic = "force-dynamic";
 
@@ -81,6 +82,22 @@ export default async function ReportViewerPage({ params }: PageProps) {
     : [];
 
   const narrative = typeof snapshot.narrative === "string" ? snapshot.narrative : null;
+
+  if (reportRun.status === "completed") {
+    const hasOffers = archivedOffers.length > 0;
+    const hasRankings = rankings.length > 0;
+    const hasNarrative = typeof narrative === "string" && narrative.trim().length > 0;
+
+    if (!hasOffers || !hasRankings || !hasNarrative) {
+      logger.warn("report_snapshot_invalid", {
+        reportRunId,
+        userId: user.id,
+        hasOffers,
+        hasRankings,
+        hasNarrative,
+      });
+    }
+  }
 
   const showStale =
     workspace &&

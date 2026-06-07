@@ -10,6 +10,7 @@ import {
 } from "@/lib/enrichment/providers";
 import { buildFullReportSnapshot, type ReportOfferInput } from "@/lib/reports/build-snapshot";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logging/logger";
 
 export interface ReportRunRecord {
   id: string;
@@ -187,146 +188,189 @@ export async function executeFullReportJob(input: {
   enrichmentByOfferId?: Record<string, EnrichmentResult[]>;
   narrativeGenerator?: typeof generateReportNarrative;
 }): Promise<{ status: "completed" | "failed"; failureCode?: string }> {
-  const supabase = createAdminClient();
-
-  const { data: reportRun, error: reportError } = await supabase
-    .from("report_runs")
-    .select(
-      "id, status, run_kind, consumed_quota, quota_consumed_at, decision_pass_id, workspace_id"
-    )
-    .eq("id", input.reportRunId)
-    .eq("user_id", input.userId)
-    .single();
-
-  if (reportError || !reportRun) {
-    throw new Error("Report run not found");
-  }
-
-  if (reportRun.status !== "queued" && reportRun.status !== "running") {
-    return { status: "failed", failureCode: "invalid_report_run_status" };
-  }
-
-  const { data: decisionPass, error: passError } = await supabase
-    .from("decision_passes")
-    .select("id, status, starts_at, expires_at, report_limit, report_runs_used")
-    .eq("id", input.decisionPassId)
-    .eq("user_id", input.userId)
-    .single();
-
-  if (passError || !decisionPass) {
-    throw new Error("Decision pass not found");
-  }
-
-  const { data: workspace, error: workspaceError } = await supabase
-    .from("workspaces")
-    .select("priorities, input_version")
-    .eq("id", input.workspaceId)
-    .single();
-
-  if (workspaceError) {
-    throw new Error("Workspace not found");
-  }
-
-  const familyPriority = workspaceHasFamilyPriority(workspace?.priorities);
-
-  const { data: offerRows, error: offerError } = await supabase
-    .from("offers")
-    .select(
-      "id, company_name, title, city, state, base_salary, target_bonus_value, signing_bonus, equity_annualized_value, adjusted_value, adjusted_value_breakdown, offer_order, is_current_job"
-    )
-    .eq("workspace_id", input.workspaceId)
-    .order("offer_order", { ascending: true });
-
-  if (offerError || !offerRows?.length) {
-    throw new Error("Workspace must contain at least one offer with a company name");
-  }
-
-  const offers: ReportOfferInput[] = offerRows
-    .filter((row) => row.company_name)
-    .map((row) => ({
-      id: row.id,
-      companyName: row.company_name as string,
-      title: row.title,
-      city: row.city,
-      state: row.state,
-      baseSalary: row.base_salary != null ? Number(row.base_salary) : null,
-      targetBonusValue: row.target_bonus_value != null ? Number(row.target_bonus_value) : null,
-      signingBonus: row.signing_bonus != null ? Number(row.signing_bonus) : null,
-      equityAnnualizedValue:
-        row.equity_annualized_value != null ? Number(row.equity_annualized_value) : null,
-      adjustedValue: row.adjusted_value != null ? Number(row.adjusted_value) : null,
-      adjustedValueBreakdown:
-        (row.adjusted_value_breakdown as Record<string, unknown> | null) ?? null,
-      offerOrder: row.offer_order,
-      isCurrentJob: row.is_current_job ?? false,
-    }));
-
-  if (offers.length === 0) {
-    throw new Error("Workspace must contain at least one offer with a company name");
-  }
-
-  await supabase
-    .from("report_runs")
-    .update({ status: "running", started_at: new Date().toISOString() })
-    .eq("id", input.reportRunId);
-
-  const snapshot = await generateFullReportSnapshot({
+  const taskLogger = logger.child({
+    reportRunId: input.reportRunId,
     workspaceId: input.workspaceId,
-    reportRunId: input.reportRunId,
-    inputVersion: workspace.input_version,
-    offers,
-    familyPriority,
-    reportRun: {
-      id: reportRun.id,
-      status: "running",
-      runKind: reportRun.run_kind,
-      consumedQuota: reportRun.consumed_quota,
-      quotaConsumedAt: reportRun.quota_consumed_at,
-      decisionPassId: reportRun.decision_pass_id,
-      reportSnapshot: {},
-    },
-    decisionPass: {
-      status: decisionPass.status,
-      startsAt: decisionPass.starts_at,
-      expiresAt: decisionPass.expires_at,
-      reportLimit: decisionPass.report_limit,
-      reportRunsUsed: decisionPass.report_runs_used,
-    },
-    enrichmentProvider: input.enrichmentProvider,
-    enrichmentByOfferId: input.enrichmentByOfferId,
-    narrativeGenerator: input.narrativeGenerator,
-  });
-
-  if (snapshot.status === "failed") {
-    await supabase
-      .from("report_runs")
-      .update({
-        status: "failed",
-        completed_at: new Date().toISOString(),
-        failure_code: snapshot.failureCode ?? "enrichment_failed",
-      })
-      .eq("id", input.reportRunId);
-
-    return { status: "failed", failureCode: snapshot.failureCode };
-  }
-
-  await supabase
-    .from("report_runs")
-    .update({
-      status: "completed",
-      completed_at: new Date().toISOString(),
-      report_snapshot: snapshot.reportRun.reportSnapshot,
-      provider_metadata: { source: "trigger/generate-full-report" },
-    })
-    .eq("id", input.reportRunId);
-
-  await consumeFullReportQuota({
-    reportRunId: input.reportRunId,
-    decisionPassId: input.decisionPassId,
     userId: input.userId,
   });
 
-  return { status: "completed" };
+  try {
+    const supabase = createAdminClient();
+
+    const { data: reportRun, error: reportError } = await supabase
+      .from("report_runs")
+      .select(
+        "id, status, run_kind, consumed_quota, quota_consumed_at, decision_pass_id, workspace_id"
+      )
+      .eq("id", input.reportRunId)
+      .eq("user_id", input.userId)
+      .single();
+
+    if (reportError || !reportRun) {
+      throw new Error("Report run not found");
+    }
+
+    if (reportRun.status === "completed" && !reportRun.consumed_quota) {
+      taskLogger.info("report_job_quota_retry_triggered");
+      taskLogger.info("report_job_step_started", { step: "quota_consume" });
+      await consumeFullReportQuota({
+        reportRunId: input.reportRunId,
+        decisionPassId: input.decisionPassId,
+        userId: input.userId,
+      });
+      taskLogger.info("report_job_step_completed", { step: "quota_consume" });
+      return { status: "completed" };
+    }
+
+    if (reportRun.status !== "queued" && reportRun.status !== "running") {
+      return { status: "failed", failureCode: "invalid_report_run_status" };
+    }
+
+    taskLogger.info("report_job_step_started", { step: "loading_offers" });
+
+    const { data: decisionPass, error: passError } = await supabase
+      .from("decision_passes")
+      .select("id, status, starts_at, expires_at, report_limit, report_runs_used")
+      .eq("id", input.decisionPassId)
+      .eq("user_id", input.userId)
+      .single();
+
+    if (passError || !decisionPass) {
+      throw new Error("Decision pass not found");
+    }
+
+    const { data: workspace, error: workspaceError } = await supabase
+      .from("workspaces")
+      .select("priorities, input_version")
+      .eq("id", input.workspaceId)
+      .single();
+
+    if (workspaceError) {
+      throw new Error("Workspace not found");
+    }
+
+    const familyPriority = workspaceHasFamilyPriority(workspace?.priorities);
+
+    const { data: offerRows, error: offerError } = await supabase
+      .from("offers")
+      .select(
+        "id, company_name, title, city, state, base_salary, target_bonus_value, signing_bonus, equity_annualized_value, adjusted_value, adjusted_value_breakdown, offer_order, is_current_job"
+      )
+      .eq("workspace_id", input.workspaceId)
+      .order("offer_order", { ascending: true });
+
+    if (offerError || !offerRows?.length) {
+      throw new Error("Workspace must contain at least one offer with a company name");
+    }
+
+    const offers: ReportOfferInput[] = offerRows
+      .filter((row) => row.company_name)
+      .map((row) => ({
+        id: row.id,
+        companyName: row.company_name as string,
+        title: row.title,
+        city: row.city,
+        state: row.state,
+        baseSalary: row.base_salary != null ? Number(row.base_salary) : null,
+        targetBonusValue: row.target_bonus_value != null ? Number(row.target_bonus_value) : null,
+        signingBonus: row.signing_bonus != null ? Number(row.signing_bonus) : null,
+        equityAnnualizedValue:
+          row.equity_annualized_value != null ? Number(row.equity_annualized_value) : null,
+        adjustedValue: row.adjusted_value != null ? Number(row.adjusted_value) : null,
+        adjustedValueBreakdown:
+          (row.adjusted_value_breakdown as Record<string, unknown> | null) ?? null,
+        offerOrder: row.offer_order,
+        isCurrentJob: row.is_current_job ?? false,
+      }));
+
+    if (offers.length === 0) {
+      throw new Error("Workspace must contain at least one offer with a company name");
+    }
+
+    taskLogger.info("report_job_step_completed", { step: "loading_offers" });
+
+    taskLogger.info("report_job_step_started", { step: "enrichment" });
+
+    await supabase
+      .from("report_runs")
+      .update({ status: "running", started_at: new Date().toISOString() })
+      .eq("id", input.reportRunId);
+
+    taskLogger.info("report_job_step_completed", { step: "enrichment" });
+
+    taskLogger.info("report_job_step_started", { step: "snapshot" });
+
+    const snapshot = await generateFullReportSnapshot({
+      workspaceId: input.workspaceId,
+      reportRunId: input.reportRunId,
+      inputVersion: workspace.input_version,
+      offers,
+      familyPriority,
+      reportRun: {
+        id: reportRun.id,
+        status: "running",
+        runKind: reportRun.run_kind,
+        consumedQuota: reportRun.consumed_quota,
+        quotaConsumedAt: reportRun.quota_consumed_at,
+        decisionPassId: reportRun.decision_pass_id,
+        reportSnapshot: {},
+      },
+      decisionPass: {
+        status: decisionPass.status,
+        startsAt: decisionPass.starts_at,
+        expiresAt: decisionPass.expires_at,
+        reportLimit: decisionPass.report_limit,
+        reportRunsUsed: decisionPass.report_runs_used,
+      },
+      enrichmentProvider: input.enrichmentProvider,
+      enrichmentByOfferId: input.enrichmentByOfferId,
+      narrativeGenerator: input.narrativeGenerator,
+    });
+
+    taskLogger.info("report_job_step_completed", { step: "snapshot" });
+
+    if (snapshot.status === "failed") {
+      taskLogger.info("report_job_step_started", { step: "persist" });
+      await supabase
+        .from("report_runs")
+        .update({
+          status: "failed",
+          completed_at: new Date().toISOString(),
+          failure_code: snapshot.failureCode ?? "enrichment_failed",
+        })
+        .eq("id", input.reportRunId);
+      taskLogger.info("report_job_step_completed", { step: "persist" });
+
+      taskLogger.error("report_job_failed", { failureCode: snapshot.failureCode });
+      return { status: "failed", failureCode: snapshot.failureCode };
+    }
+
+    taskLogger.info("report_job_step_started", { step: "persist" });
+    await supabase
+      .from("report_runs")
+      .update({
+        status: "completed",
+        completed_at: new Date().toISOString(),
+        report_snapshot: snapshot.reportRun.reportSnapshot,
+        provider_metadata: { source: "trigger/generate-full-report" },
+      })
+      .eq("id", input.reportRunId);
+    taskLogger.info("report_job_step_completed", { step: "persist" });
+
+    taskLogger.info("report_job_step_started", { step: "quota_consume" });
+    await consumeFullReportQuota({
+      reportRunId: input.reportRunId,
+      decisionPassId: input.decisionPassId,
+      userId: input.userId,
+    });
+    taskLogger.info("report_job_step_completed", { step: "quota_consume" });
+
+    return { status: "completed" };
+  } catch (error) {
+    const failureCode = error instanceof Error ? error.message : "unknown_error";
+    taskLogger.error("report_job_failed", { failureCode, error });
+    throw error;
+  }
 }
 
 function workspaceHasFamilyPriority(priorities: unknown): boolean {

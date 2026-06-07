@@ -6,6 +6,7 @@ import {
   type EnrichmentCategory,
 } from "@/lib/enrichment/providers";
 import { enrichmentQueue } from "@/trigger/queues";
+import { logger } from "@/lib/logging/logger";
 
 const enrichmentCategoryEnum = z.enum(
   [...ALL_ENRICHMENT_CATEGORIES] as [EnrichmentCategory, ...EnrichmentCategory[]]
@@ -34,11 +35,36 @@ export const fetchEnrichmentCategoryTask = schemaTask({
     maxTimeoutInMs: 30_000,
   },
   run: async (payload) => {
-    const provider = createProductionEnrichmentProvider();
-    const result = await provider.fetchCategory(payload.category, payload.context);
-    return {
-      ...result,
-      dedupeKey: payload.dedupeKey,
-    };
+    logger.info("enrichment_provider_called", {
+      category: payload.category,
+      companyName: payload.context.companyName,
+      city: payload.context.city,
+      state: payload.context.state,
+    });
+
+    const startTime = Date.now();
+    try {
+      const provider = createProductionEnrichmentProvider();
+      const result = await provider.fetchCategory(payload.category, payload.context);
+      const durationMs = Date.now() - startTime;
+
+      logger.info("enrichment_provider_completed", { durationMs });
+
+      return {
+        ...result,
+        dedupeKey: payload.dedupeKey,
+      };
+    } catch (error) {
+      const durationMs = Date.now() - startTime;
+      logger.error("enrichment_provider_failed", {
+        category: payload.category,
+        companyName: payload.context.companyName,
+        city: payload.context.city,
+        state: payload.context.state,
+        durationMs,
+        error,
+      });
+      throw error;
+    }
   },
 });

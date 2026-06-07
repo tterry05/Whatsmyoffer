@@ -20,6 +20,7 @@ import {
 } from "@/lib/enrichment/orchestrate";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { fetchEnrichmentCategoryTask } from "@/trigger/fetch-enrichment-category";
+import { logger } from "@/lib/logging/logger";
 
 const EnrichmentPayloadSchema = z.object({
   workspaceId: z.string().uuid(),
@@ -99,6 +100,8 @@ export const runFullEnrichmentTask = schemaTask({
     const plan = buildEnrichmentBatchPlan(offers, familyPriority);
     const uniqueContexts = buildUniqueEnrichmentContexts(offers, familyPriority);
 
+    logger.info("enrichment_batch_started", { planSize: plan.length });
+
     metadata.set("progress", 10).set("enrichmentJobs", plan.length);
 
     const { runs } = await batch.triggerByTaskAndWait(
@@ -152,7 +155,9 @@ export const runFullEnrichmentTask = schemaTask({
         const errorMessage =
           run.error instanceof Error ? run.error.message : undefined;
         bucket[categoryIndex] = resolveCategoryFailure(item.category, errorMessage);
+        logger.warn("enrichment_category_degraded", { category: item.category, error: errorMessage });
       } catch (error) {
+        logger.error("enrichment_category_hard_failed", { category: item.category, error });
         throw new AbortTaskRunError(
           error instanceof Error
             ? error.message
