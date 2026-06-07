@@ -2,6 +2,7 @@ import Link from "next/link";
 import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { StaleBanner } from "@/components/workspace/StaleBanner";
+import type { ArchivedReportOffer } from "@/lib/reports/build-snapshot";
 import { shouldShowStaleBanner } from "@/lib/reports/report-state";
 
 export const dynamic = "force-dynamic";
@@ -17,6 +18,28 @@ function formatCurrency(value: number | null | undefined) {
     currency: "USD",
     maximumFractionDigits: 0,
   }).format(value);
+}
+
+function archivedOffersFromSnapshot(snapshot: Record<string, unknown>): ArchivedReportOffer[] {
+  if (!Array.isArray(snapshot.offers)) {
+    return [];
+  }
+
+  return snapshot.offers
+    .filter((entry): entry is Record<string, unknown> => !!entry && typeof entry === "object")
+    .map((entry) => ({
+      offerId: String(entry.offerId ?? ""),
+      companyName: String(entry.companyName ?? "Unknown"),
+      title: typeof entry.title === "string" ? entry.title : null,
+      city: typeof entry.city === "string" ? entry.city : null,
+      state: typeof entry.state === "string" ? entry.state : null,
+      baseSalary: typeof entry.baseSalary === "number" ? entry.baseSalary : null,
+      adjustedValue: typeof entry.adjustedValue === "number" ? entry.adjustedValue : null,
+      isCurrentJob: entry.isCurrentJob === true,
+      offerOrder: typeof entry.offerOrder === "number" ? entry.offerOrder : undefined,
+    }))
+    .filter((offer) => offer.offerId.length > 0)
+    .toSorted((a, b) => (a.offerOrder ?? 0) - (b.offerOrder ?? 0));
 }
 
 export default async function ReportViewerPage({ params }: PageProps) {
@@ -47,13 +70,8 @@ export default async function ReportViewerPage({ params }: PageProps) {
     .eq("id", reportRun.workspace_id)
     .single();
 
-  const { data: offers } = await supabase
-    .from("offers")
-    .select("id, company_name, title, city, state, adjusted_value, is_current_job, adjusted_value_breakdown")
-    .eq("workspace_id", reportRun.workspace_id)
-    .order("offer_order", { ascending: true });
-
   const snapshot = (reportRun.report_snapshot as Record<string, unknown>) ?? {};
+  const archivedOffers = archivedOffersFromSnapshot(snapshot);
   const rankings = Array.isArray(snapshot.rankings)
     ? (snapshot.rankings as Array<{
         offerId?: string;
@@ -124,21 +142,21 @@ export default async function ReportViewerPage({ params }: PageProps) {
         </section>
       ) : null}
 
-      {offers && offers.length > 0 ? (
+      {archivedOffers.length > 0 ? (
         <section className="mt-6 space-y-3">
           <h2 className="font-display text-lg text-brand-text">Per-offer breakdown</h2>
-          {offers.map((offer) => (
-            <div key={offer.id} className="surface rounded-xl p-4">
+          {archivedOffers.map((offer) => (
+            <div key={offer.offerId} className="surface rounded-xl p-4">
               <p className="font-medium text-brand-text">
-                {offer.is_current_job ? "Current job · " : ""}
-                {offer.company_name}
+                {offer.isCurrentJob ? "Current job · " : ""}
+                {offer.companyName}
               </p>
               <p className="text-xs text-brand-muted">
                 {offer.title ?? "No title"}
                 {offer.city && offer.state ? ` · ${offer.city}, ${offer.state}` : ""}
               </p>
               <p className="mt-2 text-sm text-brand-gold">
-                {formatCurrency(offer.adjusted_value)} adjusted value
+                {formatCurrency(offer.adjustedValue)} adjusted value
               </p>
             </div>
           ))}

@@ -16,6 +16,7 @@ import {
   buildQualityOfLifeComposite,
   buildSchoolsFamilyPayload,
 } from "@/lib/enrichment/seeds/state-reference-data";
+import { KFF_2024_BENEFITS_BENCHMARK } from "@/lib/enrichment/seeds/benefits-benchmark";
 import { fetchWalkScore } from "@/lib/enrichment/walk-score";
 import { createAdminClient } from "@/lib/supabase/admin";
 
@@ -27,17 +28,6 @@ function ttlDays(days: number): Date {
   expires.setDate(expires.getDate() + days);
   return expires;
 }
-
-/**
- * Published KFF Employer Health Benefits Survey benchmarks (2024).
- * @see https://www.kff.org/health-costs/report/2024-employer-health-benefits-survey/
- */
-const KFF_2024_BENEFITS_BENCHMARK = {
-  employer401kMatchPct: 6,
-  healthcarePremiumDeltaAnnual: 2400,
-  ptoDaysMedian: 15,
-  source: "kff-2024-employer-health-benefits-survey",
-};
 
 export async function refreshTier1EnrichmentCache(): Promise<{
   taxRows: number;

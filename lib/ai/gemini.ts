@@ -75,6 +75,18 @@ function buildParsedOffer(raw: z.infer<typeof ParsedOfferJsonSchema>): ParsedOff
       source: "parsed",
       confidence: raw.signingBonus === null ? 0.2 : 0.8,
     }),
+    targetBonusPct: normalizeOfferField({
+      value: raw.targetBonusPct,
+      state: raw.targetBonusPct === null ? "unknown" : "known",
+      source: "parsed",
+      confidence: raw.targetBonusPct === null ? 0.2 : 0.75,
+    }),
+    equityAnnualizedValue: normalizeOfferField({
+      value: raw.equityAnnualizedValue,
+      state: raw.equityAnnualizedValue === null ? "unknown" : "known",
+      source: "parsed",
+      confidence: raw.equityAnnualizedValue === null ? 0.2 : 0.75,
+    }),
   };
 
   return ParsedOfferSchema.parse({

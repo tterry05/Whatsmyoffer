@@ -1,5 +1,5 @@
 import { generateReportNarrative } from "@/lib/ai/report-narrative";
-import { consumeQuotaForReportRun } from "@/lib/billing/consume-quota";
+import { consumeFullReportQuota } from "@/lib/billing/report-run-quota";
 import { enrichmentDedupeKey } from "@/lib/enrichment/orchestrate";
 import { createProductionEnrichmentProvider } from "@/lib/enrichment/providers";
 import {
@@ -171,40 +171,10 @@ export async function generateFullReportSnapshot(
     reportSnapshot: snapshot as unknown as Record<string, unknown>,
   };
 
-  const quotaResult = consumeQuotaForReportRun(
-    {
-      id: completedRun.id,
-      status: completedRun.status,
-      runKind: completedRun.runKind,
-      consumedQuota: completedRun.consumedQuota,
-      quotaConsumedAt: completedRun.quotaConsumedAt,
-      decisionPassId: completedRun.decisionPassId,
-    },
-    input.decisionPass
-  );
-
   return {
     status: "completed",
-    reportRun: {
-      ...completedRun,
-      consumedQuota: quotaResult.reportRun.consumedQuota,
-      quotaConsumedAt: quotaResult.reportRun.quotaConsumedAt,
-    },
-    decisionPass: quotaResult.pass
-      ? {
-          status: quotaResult.pass.status,
-          startsAt:
-            typeof quotaResult.pass.startsAt === "string"
-              ? quotaResult.pass.startsAt
-              : quotaResult.pass.startsAt?.toISOString() ?? null,
-          expiresAt:
-            typeof quotaResult.pass.expiresAt === "string"
-              ? quotaResult.pass.expiresAt
-              : quotaResult.pass.expiresAt?.toISOString() ?? null,
-          reportLimit: quotaResult.pass.reportLimit,
-          reportRunsUsed: quotaResult.pass.reportRunsUsed,
-        }
-      : null,
+    reportRun: completedRun,
+    decisionPass: input.decisionPass,
   };
 }
 
@@ -262,7 +232,7 @@ export async function executeFullReportJob(input: {
   const { data: offerRows, error: offerError } = await supabase
     .from("offers")
     .select(
-      "id, company_name, title, city, state, base_salary, target_bonus_value, signing_bonus, equity_annualized_value, adjusted_value, adjusted_value_breakdown, offer_order"
+      "id, company_name, title, city, state, base_salary, target_bonus_value, signing_bonus, equity_annualized_value, adjusted_value, adjusted_value_breakdown, offer_order, is_current_job"
     )
     .eq("workspace_id", input.workspaceId)
     .order("offer_order", { ascending: true });
@@ -288,6 +258,7 @@ export async function executeFullReportJob(input: {
       adjustedValueBreakdown:
         (row.adjusted_value_breakdown as Record<string, unknown> | null) ?? null,
       offerOrder: row.offer_order,
+      isCurrentJob: row.is_current_job ?? false,
     }));
 
   if (offers.length === 0) {
@@ -343,20 +314,17 @@ export async function executeFullReportJob(input: {
     .from("report_runs")
     .update({
       status: "completed",
-      consumed_quota: snapshot.reportRun.consumedQuota,
-      quota_consumed_at: snapshot.reportRun.quotaConsumedAt,
       completed_at: new Date().toISOString(),
       report_snapshot: snapshot.reportRun.reportSnapshot,
       provider_metadata: { source: "trigger/generate-full-report" },
     })
     .eq("id", input.reportRunId);
 
-  if (snapshot.decisionPass) {
-    await supabase
-      .from("decision_passes")
-      .update({ report_runs_used: snapshot.decisionPass.reportRunsUsed })
-      .eq("id", input.decisionPassId);
-  }
+  await consumeFullReportQuota({
+    reportRunId: input.reportRunId,
+    decisionPassId: input.decisionPassId,
+    userId: input.userId,
+  });
 
   return { status: "completed" };
 }

@@ -14,6 +14,7 @@ export interface ReportOfferInput {
   adjustedValue?: number | null;
   adjustedValueBreakdown?: Record<string, unknown> | null;
   offerOrder?: number;
+  isCurrentJob?: boolean;
 }
 
 export interface PerOfferSnapshot {
@@ -25,10 +26,26 @@ export interface PerOfferSnapshot {
   hiddenValue: string[];
 }
 
+export interface ArchivedReportOffer {
+  offerId: string;
+  companyName: string;
+  title?: string | null;
+  city?: string | null;
+  state?: string | null;
+  baseSalary?: number | null;
+  targetBonusValue?: number | null;
+  signingBonus?: number | null;
+  equityAnnualizedValue?: number | null;
+  adjustedValue?: number | null;
+  isCurrentJob?: boolean;
+  offerOrder?: number;
+}
+
 export interface FullReportSnapshot {
   schemaVersion: 1;
   workspaceId: string;
   inputVersion: number;
+  offers: ArchivedReportOffer[];
   rankings: Array<{
     offerId: string;
     companyName: string;
@@ -342,6 +359,20 @@ export function buildFullReportSnapshot(input: {
     schemaVersion: 1,
     workspaceId: input.workspaceId,
     inputVersion: input.inputVersion,
+    offers: input.offers.map((offer) => ({
+      offerId: offer.id,
+      companyName: offer.companyName,
+      title: offer.title ?? null,
+      city: offer.city ?? null,
+      state: offer.state ?? null,
+      baseSalary: offer.baseSalary ?? null,
+      targetBonusValue: offer.targetBonusValue ?? null,
+      signingBonus: offer.signingBonus ?? null,
+      equityAnnualizedValue: offer.equityAnnualizedValue ?? null,
+      adjustedValue: perOffer[offer.id]?.adjustedValue ?? offer.adjustedValue ?? null,
+      isCurrentJob: offer.isCurrentJob ?? false,
+      offerOrder: offer.offerOrder,
+    })),
     rankings,
     perOffer,
     crossOffer: {

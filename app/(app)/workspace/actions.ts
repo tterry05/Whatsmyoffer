@@ -111,12 +111,43 @@ function buildOfferFields(input: CreateOfferInput): Record<string, OfferField> {
   return fields;
 }
 
-function validateOfferInput(input: Pick<CreateOfferInput, "state" | "baseSalary">) {
+function validateOfferInput(
+  input: Pick<
+    CreateOfferInput,
+    | "state"
+    | "baseSalary"
+    | "signingBonus"
+    | "targetBonusValue"
+    | "equityAnnualizedValue"
+    | "benefits"
+    | "commute"
+    | "location"
+  >
+) {
   if (input.state !== undefined && input.state !== null && input.state.length !== 2) {
     throw new Error("State must be a 2-character code");
   }
-  if (input.baseSalary !== undefined && input.baseSalary !== null && input.baseSalary < 0) {
-    throw new Error("Base salary cannot be negative");
+
+  const numericFields: Array<[string, number | undefined | null]> = [
+    ["Base salary", input.baseSalary],
+    ["Signing bonus", input.signingBonus],
+    ["Target bonus value", input.targetBonusValue],
+    ["Equity annualized value", input.equityAnnualizedValue],
+    ["401(k) value", input.benefits?.employer401kValue],
+    ["401(k) match percent", input.benefits?.employer401kMatchPct],
+    ["401(k) max match value", input.benefits?.employer401kMaxMatchVal],
+    ["Healthcare premium delta", input.benefits?.healthcarePremiumDeltaAnnual],
+    ["PTO value", input.benefits?.ptoValue],
+    ["PTO days", input.benefits?.ptoDays],
+    ["Commute cost", input.commute?.annualCost],
+    ["Commute time value", input.commute?.annualTimeValue],
+    ["Cost-of-living index", input.location?.colIndex],
+  ];
+
+  for (const [label, value] of numericFields) {
+    if (value !== undefined && value !== null && value < 0) {
+      throw new Error(`${label} cannot be negative`);
+    }
   }
 }
 
@@ -233,6 +264,13 @@ export async function createOfferAction(input: CreateOfferInput) {
   const offerOrder = [0, 1, 2, 3, 4, 5].find((idx) => !existingOrders.includes(idx));
   if (offerOrder === undefined) {
     throw new Error("Workspace offer limit exceeded (max 6)");
+  }
+
+  if (input.isCurrentJob) {
+    await supabase
+      .from("offers")
+      .update({ is_current_job: false })
+      .eq("workspace_id", input.workspaceId);
   }
 
   // 4. Calculate adjusted value
@@ -353,10 +391,10 @@ export async function updateOfferAction(input: UpdateOfferInput) {
   const { data: updatedOffer, error: updateError } = await supabase
     .from("offers")
     .update({
-      company_name: input.companyName,
-      title: input.title ?? null,
-      city: input.city ?? null,
-      state: input.state ?? null,
+      company_name: input.companyName ?? existingOffer.company_name,
+      title: input.title !== undefined ? input.title : existingOffer.title,
+      city: input.city !== undefined ? input.city : existingOffer.city,
+      state: input.state !== undefined ? input.state : existingOffer.state,
       base_salary: input.baseSalary !== undefined ? input.baseSalary : existingOffer.base_salary,
       target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : existingOffer.target_bonus_pct,
       target_bonus_value:
@@ -480,6 +518,11 @@ export async function promoteAcceptedOfferAction(input: { workspaceId: string; o
   if (offerError || !offer) {
     throw new Error("Offer not found");
   }
+
+  await supabase
+    .from("offers")
+    .update({ is_current_job: false })
+    .eq("workspace_id", input.workspaceId);
 
   const { error: offerUpdateError } = await supabase
     .from("offers")

@@ -59,7 +59,7 @@ describe("trigger offer task wrappers", () => {
     expect(result.reportRun.consumedQuota).toBe(false);
   });
 
-  it("consumes quota only after successful snapshot persistence", async () => {
+  it("builds snapshot without consuming quota (quota is consumed via DB RPC on persist)", async () => {
     const result = await generateFullReportSnapshot({
       workspaceId: "ws-1",
       reportRunId: "run-2",
@@ -96,8 +96,8 @@ describe("trigger offer task wrappers", () => {
     expect(result.reportRun.reportSnapshot.narrative).toBe(
       "Structured comparison narrative for the workspace."
     );
-    expect(result.reportRun.consumedQuota).toBe(true);
-    expect(result.decisionPass?.reportRunsUsed).toBe(3);
+    expect(result.reportRun.consumedQuota).toBe(false);
+    expect(result.decisionPass?.reportRunsUsed).toBe(2);
   });
 
   it("preserves competitor anonymity in negotiation prompts", () => {

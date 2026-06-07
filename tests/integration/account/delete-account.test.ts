@@ -14,10 +14,12 @@ vi.mock("@/lib/supabase/server", () => ({
 describe("hard account deletion", () => {
   const auditEvents: Array<{ user_id: string; event_type: string; metadata: unknown }> = [];
   let deletedUserId: string | null = null;
+  let deleteUserCallOrder = 0;
 
   beforeEach(() => {
     auditEvents.length = 0;
     deletedUserId = null;
+    deleteUserCallOrder = 0;
 
     const adminClient = {
       from: vi.fn().mockImplementation((table: string) => {
@@ -34,6 +36,7 @@ describe("hard account deletion", () => {
       auth: {
         admin: {
           deleteUser: vi.fn().mockImplementation(async (userId: string) => {
+            deleteUserCallOrder = auditEvents.length;
             deletedUserId = userId;
             return { data: { user: { id: userId } }, error: null };
           }),
@@ -65,6 +68,7 @@ describe("hard account deletion", () => {
     expect(auditEvents[1].event_type).toBe("account_delete_completed");
     expect(auditEvents[0].metadata).toEqual({});
     expect(auditEvents[1].metadata).toEqual({});
+    expect(deleteUserCallOrder).toBe(2);
   });
 
   it("route only allows the authenticated user to delete their own account", async () => {

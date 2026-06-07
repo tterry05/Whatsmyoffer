@@ -78,5 +78,7 @@ describe("buildFullReportSnapshot", () => {
     expect(snapshot.narrative).toBe("Comparison narrative.");
     expect(snapshot.enrichment.byOfferId["offer-a"]).toHaveLength(baseEnrichment.length);
     expect(snapshot.enrichment.summary.length).toBeGreaterThan(0);
+    expect(snapshot.offers).toHaveLength(2);
+    expect(snapshot.offers[0].companyName).toBeTruthy();
   });
 });

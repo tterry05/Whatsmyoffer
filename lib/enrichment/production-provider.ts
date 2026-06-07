@@ -37,6 +37,7 @@ import {
   buildQualityOfLifeComposite,
   buildSchoolsFamilyPayload,
 } from "@/lib/enrichment/seeds/state-reference-data";
+import { KFF_2024_BENEFITS_BENCHMARK } from "@/lib/enrichment/seeds/benefits-benchmark";
 import {
   scrapeCompanyIntelligence,
   scrapeLevelsSalaries,
@@ -256,9 +257,24 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    throw new Error(
-      "Benefits benchmark cache miss. Run the refresh-enrichment-cache Trigger.dev job first."
-    );
+    const payload = { ...KFF_2024_BENEFITS_BENCHMARK };
+
+    await writeEnrichmentCache({
+      cacheKey,
+      provider: "kff-2024-seed-fallback",
+      category: "benefits_benchmark",
+      sourceVersion: "2024",
+      confidence: 0.65,
+      payload,
+      expiresAt: ttlDays(365),
+    });
+
+    return {
+      category: "benefits_benchmark",
+      payload,
+      degraded: true,
+      provider: "kff-2024-seed-fallback",
+    };
   }
 
   private async fetchLocalEconomy(context: {
@@ -280,9 +296,51 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    throw new Error(
-      "Local economy cache miss. Run the refresh-enrichment-cache Trigger.dev job first."
-    );
+    try {
+      const live = await fetchCityCostOfLiving({
+        city: context.city,
+        state: context.state,
+      });
+
+      const payload = {
+        city: live.city,
+        state: live.state,
+        colIndex: live.colIndex,
+        housingIndex: live.housingIndex,
+        laborMarketSignal:
+          live.colIndex >= 120 ? "high_cost_growth_market" : "moderate_cost_market",
+      };
+
+      await writeEnrichmentCache({
+        cacheKey,
+        provider: "derived-col-index-fallback",
+        category: "local_economy",
+        sourceVersion: String(enrichmentDataYear()),
+        confidence: 0.55,
+        payload,
+        expiresAt: ttlDays(30),
+      });
+
+      return {
+        category: "local_economy",
+        payload,
+        degraded: true,
+        provider: "derived-col-index-fallback",
+      };
+    } catch {
+      return {
+        category: "local_economy",
+        payload: {
+          city: context.city,
+          state: context.state,
+          colIndex: 100,
+          laborMarketSignal: "unknown",
+          status: "seed_fallback",
+        },
+        degraded: true,
+        provider: "seed-fallback",
+      };
+    }
   }
 
   private async fetchNewsMacro(context: EnrichmentContext): Promise<EnrichmentResult> {

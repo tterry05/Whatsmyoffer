@@ -176,6 +176,41 @@ function buildSupabaseMock() {
         }),
       },
       from: mockFrom,
+      rpc: vi.fn().mockImplementation(async (fnName: string, args: Record<string, unknown>) => {
+        if (fnName !== "reserve_full_report_run") {
+          return { data: null, error: { message: `Unexpected RPC ${fnName}` } };
+        }
+
+        const pass = passes.find((row) => row.id === args.p_decision_pass_id);
+        if (!pass) {
+          return { data: null, error: { message: "pass_not_found" } };
+        }
+
+        const inFlight = reportRuns.filter(
+          (run) =>
+            run.decision_pass_id === pass.id &&
+            run.run_kind === "full_report" &&
+            (run.status === "queued" || run.status === "running")
+        ).length;
+
+        if (pass.report_runs_used + inFlight >= pass.report_limit) {
+          return { data: null, error: { message: "quota_exceeded" } };
+        }
+
+        const newRun: ReportRunRow = {
+          id: `run-${reportRuns.length + 1}`,
+          user_id: String(args.p_user_id),
+          workspace_id: String(args.p_workspace_id),
+          decision_pass_id: String(args.p_decision_pass_id),
+          status: "queued",
+          run_kind: "full_report",
+          input_version: Number(args.p_input_version),
+          consumed_quota: false,
+          quota_consumed_at: null,
+        };
+        reportRuns.push(newRun);
+        return { data: newRun.id, error: null };
+      }),
     },
   };
 }

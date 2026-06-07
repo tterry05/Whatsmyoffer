@@ -1,4 +1,5 @@
 import { canStartFullReport } from "@/lib/billing/entitlements";
+import { reserveFullReportRun } from "@/lib/billing/report-run-quota";
 import { dispatchFullReportJob } from "@/lib/trigger/dispatch";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
@@ -62,36 +63,36 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: entitlement.error, code: entitlement.code }, { status: 402 });
   }
 
-  const { data: reportRun, error: insertError } = await supabase
-    .from("report_runs")
-    .insert({
-      user_id: user.id,
-      workspace_id: workspaceId,
-      decision_pass_id: activePass.id,
-      status: "queued",
-      run_kind: "full_report",
-      input_version: workspace.input_version,
-      consumed_quota: false,
-      provider_metadata: { source: "api/reports/generate" },
-    })
-    .select()
-    .single();
+  const reserved = await reserveFullReportRun({
+    userId: user.id,
+    workspaceId,
+    decisionPassId: activePass.id,
+    inputVersion: workspace.input_version,
+  });
 
-  if (insertError || !reportRun) {
-    return NextResponse.json({ error: insertError?.message || "Failed to create report run" }, { status: 500 });
+  if (!reserved.ok) {
+    const status =
+      reserved.code === "quota_exceeded" || reserved.code === "pass_inactive" ? 402 : 500;
+    return NextResponse.json(
+      {
+        error: reserved.message,
+        code: reserved.code === "quota_exceeded" ? "QUOTA_EXCEEDED" : reserved.code,
+      },
+      { status }
+    );
   }
 
   const dispatch = await dispatchFullReportJob({
     workspaceId,
-    reportRunId: reportRun.id,
+    reportRunId: reserved.reportRunId,
     userId: user.id,
     decisionPassId: activePass.id,
     inputVersion: workspace.input_version,
   });
 
   return NextResponse.json({
-    reportRunId: reportRun.id,
-    status: reportRun.status,
+    reportRunId: reserved.reportRunId,
+    status: "queued",
     taskId: dispatch.taskId,
   });
 }
