@@ -78,6 +78,38 @@ describe("Logger", () => {
     expect(output.error.customProp).toBe("customValue");
   });
 
+  it("serializes direct Error argument under error key", () => {
+    const logger = new Logger();
+    const testError = new Error("direct error");
+
+    logger.error("fail", testError as unknown as LogContext);
+
+    expect(consoleSpy.error).toHaveBeenCalledTimes(1);
+    const output = JSON.parse(consoleSpy.error.mock.calls[0][0]);
+    expect(output.error).toBeDefined();
+    expect(output.error.name).toBe("Error");
+    expect(output.error.message).toBe("direct error");
+    expect(output.error.stack).toBeDefined();
+  });
+
+  it("serializes Error objects with nested cause recursively", () => {
+    const logger = new Logger();
+    const innerError = new Error("inner");
+    const outerError = new Error("outer", { cause: innerError });
+
+    logger.error("fail", { error: outerError });
+
+    expect(consoleSpy.error).toHaveBeenCalledTimes(1);
+    const output = JSON.parse(consoleSpy.error.mock.calls[0][0]);
+    expect(output.error).toBeDefined();
+    expect(output.error.name).toBe("Error");
+    expect(output.error.message).toBe("outer");
+    expect(output.error.cause).toBeDefined();
+    expect(output.error.cause.name).toBe("Error");
+    expect(output.error.cause.message).toBe("inner");
+    expect(output.error.cause.stack).toBeDefined();
+  });
+
   it("falls back correctly on invalid LOG_LEVEL environment variable", () => {
     process.env.LOG_LEVEL = "invalid_level";
     const logger = new Logger();

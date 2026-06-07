@@ -51,11 +51,24 @@ export class Logger {
   private serializeValue(val: any): any {
     if (val instanceof Error) {
       const { name, message, stack, ...rest } = val;
+      const serializedRest: Record<string, unknown> = {};
+      for (const k of Object.keys(rest)) {
+        serializedRest[k] = this.serializeValue((rest as Record<string, unknown>)[k]);
+      }
+      if ("cause" in val && val.cause !== undefined) {
+        serializedRest.cause = this.serializeValue(val.cause);
+      }
+      if ("errors" in val) {
+        const errors = (val as Record<string, unknown>).errors;
+        if (Array.isArray(errors)) {
+          serializedRest.errors = errors.map((e) => this.serializeValue(e));
+        }
+      }
       return {
         name,
         message,
         stack,
-        ...rest,
+        ...serializedRest,
       };
     }
     if (val && typeof val === "object" && !Array.isArray(val)) {
@@ -73,6 +86,9 @@ export class Logger {
   }
 
   private write(level: LogLevel, msg: string, details?: LogContext) {
+    if (details instanceof Error) {
+      details = { error: details };
+    }
     const isProd = process.env.NODE_ENV === "production";
     const rawMinLevel = process.env.LOG_LEVEL;
     const levels: Record<LogLevel, number> = { debug: 0, info: 1, warn: 2, error: 3 };
