@@ -3,6 +3,7 @@ import { GEMINI_MODEL_FLASH } from "@/lib/ai/provider";
 import { env } from "@/lib/env";
 import type { EnrichmentResult } from "@/lib/enrichment/providers";
 import type { ReportOfferInput } from "@/lib/reports/build-snapshot";
+import { logger } from "@/lib/logging/logger";
 
 export interface ReportNarrativeInput {
   workspaceId: string;
@@ -39,32 +40,50 @@ export async function generateReportNarrative(
   }));
 
   const ai = getGeminiClient();
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL_FLASH,
-    contents: [
-      {
-        role: "user",
-        parts: [
-          {
-            text: [
-              "Create a concise What's My Offer full report narrative.",
-              "This is educational decision support — not tax, legal, or financial advice.",
-              "Explain adjusted value drivers, risk flags, and negotiation targets across all offers.",
-              "Do not invent fields absent from the structured inputs.",
-              "",
-              `Workspace: ${input.workspaceId}`,
-              `Offers (${input.offers.length}): ${JSON.stringify(offerSummaries)}`,
-            ].join("\n"),
-          },
-        ],
-      },
-    ],
-  });
+  const start = performance.now();
+  try {
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL_FLASH,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: [
+                "Create a concise What's My Offer full report narrative.",
+                "This is educational decision support — not tax, legal, or financial advice.",
+                "Explain adjusted value drivers, risk flags, and negotiation targets across all offers.",
+                "Do not invent fields absent from the structured inputs.",
+                "",
+                `Workspace: ${input.workspaceId}`,
+                `Offers (${input.offers.length}): ${JSON.stringify(offerSummaries)}`,
+              ].join("\n"),
+            },
+          ],
+        },
+      ],
+    });
 
-  const text = response.text?.trim();
-  if (!text) {
-    throw new Error("Gemini returned an empty narrative response");
+    const durationMs = performance.now() - start;
+
+    const text = response.text?.trim();
+    if (!text) {
+      throw new Error("Gemini returned an empty narrative response");
+    }
+
+    logger.info("gemini_call_succeeded", {
+      modelName: GEMINI_MODEL_FLASH,
+      durationMs,
+    });
+
+    return text;
+  } catch (error) {
+    const durationMs = performance.now() - start;
+    logger.error("gemini_call_failed", {
+      modelName: GEMINI_MODEL_FLASH,
+      durationMs,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
   }
-
-  return text;
 }

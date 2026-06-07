@@ -8,11 +8,21 @@ import { normalizeOfferField, OfferField } from "@/lib/offers/field-values";
 import { OfferFieldValuesSchema } from "@/lib/offers/field-schema";
 import { getTeaserEnrichmentHighlights } from "@/lib/enrichment/teaser-enrichment";
 import { nextInputVersion } from "@/lib/reports/report-state";
+import { logger } from "@/lib/logging/logger";
 import {
   WORKSPACE_PRIORITY_KEYS,
   type EntitlementInfo,
   type WorkspacePriorityKey,
 } from "@/lib/workspace/types";
+
+function logActionError(actionName: string, error: unknown, details?: Record<string, any>) {
+  logger.error("workspace_action_failed", {
+    action: actionName,
+    error: error instanceof Error ? error.message : String(error),
+    ...details,
+  });
+}
+
 
 async function requireUser() {
   const supabase = createClient();
@@ -189,153 +199,163 @@ export interface CreateOfferInput {
  * Creates a workspace for the authenticated user.
  */
 export async function createWorkspaceAction(input: CreateWorkspaceInput) {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-  if (authError || !user) {
-    throw new Error("Unauthorized");
+    if (authError || !user) {
+      throw new Error("Unauthorized");
+    }
+
+    if (!input.name || typeof input.name !== "string" || input.name.trim() === "") {
+      throw new Error("Workspace name is required");
+    }
+
+    const { data, error } = await supabase
+      .from("workspaces")
+      .insert({
+        name: input.name.trim(),
+        user_id: user.id,
+      })
+      .select()
+      .single();
+
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    return data;
+  } catch (error) {
+    logActionError("createWorkspaceAction", error, { input });
+    throw error;
   }
-
-  if (!input.name || typeof input.name !== "string" || input.name.trim() === "") {
-    throw new Error("Workspace name is required");
-  }
-
-  const { data, error } = await supabase
-    .from("workspaces")
-    .insert({
-      name: input.name.trim(),
-      user_id: user.id,
-    })
-    .select()
-    .single();
-
-  if (error) {
-    throw new Error(error.message);
-  }
-
-  return data;
 }
 
 /**
  * Creates an offer for a workspace after validating user ownership and offer constraints.
  */
 export async function createOfferAction(input: CreateOfferInput) {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-  if (authError || !user) {
-    throw new Error("Unauthorized");
-  }
+    if (authError || !user) {
+      throw new Error("Unauthorized");
+    }
 
-  // 1. Verify workspace exists and belongs to the current user (RLS policy check emulation)
-  const { data: workspace, error: wsError } = await supabase
-    .from("workspaces")
-    .select("id, user_id, input_version")
-    .eq("id", input.workspaceId)
-    .single();
+    // 1. Verify workspace exists and belongs to the current user (RLS policy check emulation)
+    const { data: workspace, error: wsError } = await supabase
+      .from("workspaces")
+      .select("id, user_id, input_version")
+      .eq("id", input.workspaceId)
+      .single();
 
-  if (wsError || !workspace || workspace.user_id !== user.id) {
-    throw new Error("Workspace not found or unauthorized");
-  }
+    if (wsError || !workspace || workspace.user_id !== user.id) {
+      throw new Error("Workspace not found or unauthorized");
+    }
 
-  validateOfferInput(input);
+    validateOfferInput(input);
 
-  // 3. Count existing offers to enforce max 6 limit and assign offer_order
-  const { data: existingOffers, error: offersError } = await supabase
-    .from("offers")
-    .select("offer_order")
-    .eq("workspace_id", input.workspaceId);
-
-  if (offersError) {
-    throw new Error(offersError.message);
-  }
-
-  const existingOrders = (existingOffers || []).map((o: { offer_order: number }) => o.offer_order);
-  if (existingOrders.length >= 6) {
-    throw new Error("Workspace offer limit exceeded (max 6)");
-  }
-
-  const offerOrder = [0, 1, 2, 3, 4, 5].find((idx) => !existingOrders.includes(idx));
-  if (offerOrder === undefined) {
-    throw new Error("Workspace offer limit exceeded (max 6)");
-  }
-
-  if (input.isCurrentJob) {
-    await supabase
+    // 3. Count existing offers to enforce max 6 limit and assign offer_order
+    const { data: existingOffers, error: offersError } = await supabase
       .from("offers")
-      .update({ is_current_job: false })
+      .select("offer_order")
       .eq("workspace_id", input.workspaceId);
+
+    if (offersError) {
+      throw new Error(offersError.message);
+    }
+
+    const existingOrders = (existingOffers || []).map((o: { offer_order: number }) => o.offer_order);
+    if (existingOrders.length >= 6) {
+      throw new Error("Workspace offer limit exceeded (max 6)");
+    }
+
+    const offerOrder = [0, 1, 2, 3, 4, 5].find((idx) => !existingOrders.includes(idx));
+    if (offerOrder === undefined) {
+      throw new Error("Workspace offer limit exceeded (max 6)");
+    }
+
+    if (input.isCurrentJob) {
+      await supabase
+        .from("offers")
+        .update({ is_current_job: false })
+        .eq("workspace_id", input.workspaceId);
+    }
+
+    // 4. Calculate adjusted value
+    const mathInput = {
+      compensation: {
+        baseSalary: input.baseSalary,
+        targetBonusValue: input.targetBonusValue,
+        signingBonusAnnualized: input.signingBonus,
+        equityAnnualizedValue: input.equityAnnualizedValue,
+      },
+      location: {
+        city: input.city,
+        state: input.state,
+        colIndex: input.location?.colIndex,
+      },
+      benefits: input.benefits,
+      commute: input.commute,
+    };
+
+    const breakdown = calculateAdjustedValue(mathInput);
+    const adjustedValue = breakdown.adjustedValue;
+
+    const fields = buildOfferFields(input);
+    const fieldValues = {
+      schemaVersion: 1,
+      fields,
+    };
+
+    // Validate field_values against Zod schema
+    const parsedFieldValues = OfferFieldValuesSchema.parse(fieldValues);
+
+    // 6. Insert offer into the database
+    const { data: newOffer, error: insertError } = await supabase
+      .from("offers")
+      .insert({
+        workspace_id: input.workspaceId,
+        user_id: user.id,
+        offer_order: offerOrder,
+        company_name: input.companyName,
+        title: input.title || null,
+        city: input.city || null,
+        state: input.state || null,
+        base_salary: input.baseSalary !== undefined ? input.baseSalary : null,
+        target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : null,
+        target_bonus_value: input.targetBonusValue !== undefined ? input.targetBonusValue : null,
+        signing_bonus: input.signingBonus !== undefined ? input.signingBonus : null,
+        equity_annualized_value: input.equityAnnualizedValue !== undefined ? input.equityAnnualizedValue : null,
+        is_current_job: input.isCurrentJob ?? false,
+        status: input.status || "draft",
+        adjusted_value: adjustedValue,
+        adjusted_value_breakdown: breakdown,
+        field_values: parsedFieldValues,
+      })
+      .select()
+      .single();
+
+    if (insertError) {
+      throw new Error(insertError.message);
+    }
+
+    await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version ?? 1);
+    revalidatePath(`/workspace/${input.workspaceId}`);
+    revalidatePath("/workspace");
+
+    return newOffer;
+  } catch (error) {
+    logActionError("createOfferAction", error, { workspaceId: input.workspaceId });
+    throw error;
   }
-
-  // 4. Calculate adjusted value
-  const mathInput = {
-    compensation: {
-      baseSalary: input.baseSalary,
-      targetBonusValue: input.targetBonusValue,
-      signingBonusAnnualized: input.signingBonus,
-      equityAnnualizedValue: input.equityAnnualizedValue,
-    },
-    location: {
-      city: input.city,
-      state: input.state,
-      colIndex: input.location?.colIndex,
-    },
-    benefits: input.benefits,
-    commute: input.commute,
-  };
-
-  const breakdown = calculateAdjustedValue(mathInput);
-  const adjustedValue = breakdown.adjustedValue;
-
-  const fields = buildOfferFields(input);
-  const fieldValues = {
-    schemaVersion: 1,
-    fields,
-  };
-
-  // Validate field_values against Zod schema
-  const parsedFieldValues = OfferFieldValuesSchema.parse(fieldValues);
-
-  // 6. Insert offer into the database
-  const { data: newOffer, error: insertError } = await supabase
-    .from("offers")
-    .insert({
-      workspace_id: input.workspaceId,
-      user_id: user.id,
-      offer_order: offerOrder,
-      company_name: input.companyName,
-      title: input.title || null,
-      city: input.city || null,
-      state: input.state || null,
-      base_salary: input.baseSalary !== undefined ? input.baseSalary : null,
-      target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : null,
-      target_bonus_value: input.targetBonusValue !== undefined ? input.targetBonusValue : null,
-      signing_bonus: input.signingBonus !== undefined ? input.signingBonus : null,
-      equity_annualized_value: input.equityAnnualizedValue !== undefined ? input.equityAnnualizedValue : null,
-      is_current_job: input.isCurrentJob ?? false,
-      status: input.status || "draft",
-      adjusted_value: adjustedValue,
-      adjusted_value_breakdown: breakdown,
-      field_values: parsedFieldValues,
-    })
-    .select()
-    .single();
-
-  if (insertError) {
-    throw new Error(insertError.message);
-  }
-
-  await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version ?? 1);
-  revalidatePath(`/workspace/${input.workspaceId}`);
-  revalidatePath("/workspace");
-
-  return newOffer;
 }
 
 export interface UpdateOfferInput extends CreateOfferInput {
@@ -346,105 +366,115 @@ export interface UpdateOfferInput extends CreateOfferInput {
  * Updates an offer and bumps workspace input_version.
  */
 export async function updateOfferAction(input: UpdateOfferInput) {
-  const { supabase, user } = await requireUser();
-  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+  try {
+    const { supabase, user } = await requireUser();
+    const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
 
-  validateOfferInput(input);
+    validateOfferInput(input);
 
-  const { data: existingOffer, error: offerError } = await supabase
-    .from("offers")
-    .select("*")
-    .eq("id", input.offerId)
-    .eq("workspace_id", input.workspaceId)
-    .single();
+    const { data: existingOffer, error: offerError } = await supabase
+      .from("offers")
+      .select("*")
+      .eq("id", input.offerId)
+      .eq("workspace_id", input.workspaceId)
+      .single();
 
-  if (offerError || !existingOffer) {
-    throw new Error("Offer not found");
+    if (offerError || !existingOffer) {
+      throw new Error("Offer not found");
+    }
+
+    const mathInput = {
+      compensation: {
+        baseSalary: input.baseSalary ?? existingOffer.base_salary,
+        targetBonusValue: input.targetBonusValue ?? existingOffer.target_bonus_value,
+        signingBonusAnnualized: input.signingBonus ?? existingOffer.signing_bonus,
+        equityAnnualizedValue: input.equityAnnualizedValue ?? existingOffer.equity_annualized_value,
+      },
+      location: {
+        city: input.city ?? existingOffer.city,
+        state: input.state ?? existingOffer.state,
+        colIndex: input.location?.colIndex,
+      },
+      benefits: input.benefits,
+      commute: input.commute,
+    };
+
+    const breakdown = calculateAdjustedValue(mathInput);
+    const fields = buildOfferFields(input);
+    const existingFieldValues = (existingOffer.field_values as { fields?: Record<string, OfferField> })?.fields ?? {};
+    const mergedFields = { ...existingFieldValues, ...fields };
+
+    const fieldValues = OfferFieldValuesSchema.parse({
+      schemaVersion: 1,
+      fields: mergedFields,
+    });
+
+    const { data: updatedOffer, error: updateError } = await supabase
+      .from("offers")
+      .update({
+        company_name: input.companyName ?? existingOffer.company_name,
+        title: input.title !== undefined ? input.title : existingOffer.title,
+        city: input.city !== undefined ? input.city : existingOffer.city,
+        state: input.state !== undefined ? input.state : existingOffer.state,
+        base_salary: input.baseSalary !== undefined ? input.baseSalary : existingOffer.base_salary,
+        target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : existingOffer.target_bonus_pct,
+        target_bonus_value:
+          input.targetBonusValue !== undefined ? input.targetBonusValue : existingOffer.target_bonus_value,
+        signing_bonus: input.signingBonus !== undefined ? input.signingBonus : existingOffer.signing_bonus,
+        equity_annualized_value:
+          input.equityAnnualizedValue !== undefined
+            ? input.equityAnnualizedValue
+            : existingOffer.equity_annualized_value,
+        is_current_job: input.isCurrentJob ?? existingOffer.is_current_job,
+        status: input.status ?? existingOffer.status,
+        adjusted_value: breakdown.adjustedValue,
+        adjusted_value_breakdown: breakdown,
+        field_values: fieldValues,
+      })
+      .eq("id", input.offerId)
+      .select()
+      .single();
+
+    if (updateError || !updatedOffer) {
+      throw new Error(updateError?.message || "Failed to update offer");
+    }
+
+    await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
+    revalidatePath(`/workspace/${input.workspaceId}`);
+
+    return updatedOffer;
+  } catch (error) {
+    logActionError("updateOfferAction", error, { workspaceId: input.workspaceId, offerId: input.offerId });
+    throw error;
   }
-
-  const mathInput = {
-    compensation: {
-      baseSalary: input.baseSalary ?? existingOffer.base_salary,
-      targetBonusValue: input.targetBonusValue ?? existingOffer.target_bonus_value,
-      signingBonusAnnualized: input.signingBonus ?? existingOffer.signing_bonus,
-      equityAnnualizedValue: input.equityAnnualizedValue ?? existingOffer.equity_annualized_value,
-    },
-    location: {
-      city: input.city ?? existingOffer.city,
-      state: input.state ?? existingOffer.state,
-      colIndex: input.location?.colIndex,
-    },
-    benefits: input.benefits,
-    commute: input.commute,
-  };
-
-  const breakdown = calculateAdjustedValue(mathInput);
-  const fields = buildOfferFields(input);
-  const existingFieldValues = (existingOffer.field_values as { fields?: Record<string, OfferField> })?.fields ?? {};
-  const mergedFields = { ...existingFieldValues, ...fields };
-
-  const fieldValues = OfferFieldValuesSchema.parse({
-    schemaVersion: 1,
-    fields: mergedFields,
-  });
-
-  const { data: updatedOffer, error: updateError } = await supabase
-    .from("offers")
-    .update({
-      company_name: input.companyName ?? existingOffer.company_name,
-      title: input.title !== undefined ? input.title : existingOffer.title,
-      city: input.city !== undefined ? input.city : existingOffer.city,
-      state: input.state !== undefined ? input.state : existingOffer.state,
-      base_salary: input.baseSalary !== undefined ? input.baseSalary : existingOffer.base_salary,
-      target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : existingOffer.target_bonus_pct,
-      target_bonus_value:
-        input.targetBonusValue !== undefined ? input.targetBonusValue : existingOffer.target_bonus_value,
-      signing_bonus: input.signingBonus !== undefined ? input.signingBonus : existingOffer.signing_bonus,
-      equity_annualized_value:
-        input.equityAnnualizedValue !== undefined
-          ? input.equityAnnualizedValue
-          : existingOffer.equity_annualized_value,
-      is_current_job: input.isCurrentJob ?? existingOffer.is_current_job,
-      status: input.status ?? existingOffer.status,
-      adjusted_value: breakdown.adjustedValue,
-      adjusted_value_breakdown: breakdown,
-      field_values: fieldValues,
-    })
-    .eq("id", input.offerId)
-    .select()
-    .single();
-
-  if (updateError || !updatedOffer) {
-    throw new Error(updateError?.message || "Failed to update offer");
-  }
-
-  await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
-  revalidatePath(`/workspace/${input.workspaceId}`);
-
-  return updatedOffer;
 }
 
 /**
  * Deletes an offer and bumps workspace input_version.
  */
 export async function deleteOfferAction(input: { workspaceId: string; offerId: string }) {
-  const { supabase, user } = await requireUser();
-  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+  try {
+    const { supabase, user } = await requireUser();
+    const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
 
-  const { error: deleteError } = await supabase
-    .from("offers")
-    .delete()
-    .eq("id", input.offerId)
-    .eq("workspace_id", input.workspaceId);
+    const { error: deleteError } = await supabase
+      .from("offers")
+      .delete()
+      .eq("id", input.offerId)
+      .eq("workspace_id", input.workspaceId);
 
-  if (deleteError) {
-    throw new Error(deleteError.message);
+    if (deleteError) {
+      throw new Error(deleteError.message);
+    }
+
+    await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
+    revalidatePath(`/workspace/${input.workspaceId}`);
+
+    return { deleted: true };
+  } catch (error) {
+    logActionError("deleteOfferAction", error, { workspaceId: input.workspaceId, offerId: input.offerId });
+    throw error;
   }
-
-  await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
-  revalidatePath(`/workspace/${input.workspaceId}`);
-
-  return { deleted: true };
 }
 
 /**
@@ -454,134 +484,154 @@ export async function updateWorkspacePrioritiesAction(input: {
   workspaceId: string;
   priorities: WorkspacePriorityKey[];
 }) {
-  const { supabase, user } = await requireUser();
-  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+  try {
+    const { supabase, user } = await requireUser();
+    const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
 
-  const valid = input.priorities.filter((p) =>
-    WORKSPACE_PRIORITY_KEYS.includes(p as WorkspacePriorityKey)
-  );
+    const valid = input.priorities.filter((p) =>
+      WORKSPACE_PRIORITY_KEYS.includes(p as WorkspacePriorityKey)
+    );
 
-  const { error } = await supabase
-    .from("workspaces")
-    .update({
-      priorities: { schemaVersion: 1, items: valid },
-      input_version: nextInputVersion(workspace.input_version),
-    })
-    .eq("id", input.workspaceId);
+    const { error } = await supabase
+      .from("workspaces")
+      .update({
+        priorities: { schemaVersion: 1, items: valid },
+        input_version: nextInputVersion(workspace.input_version),
+      })
+      .eq("id", input.workspaceId);
 
-  if (error) {
-    throw new Error(error.message);
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    revalidatePath(`/workspace/${input.workspaceId}`);
+    return { priorities: valid };
+  } catch (error) {
+    logActionError("updateWorkspacePrioritiesAction", error, { workspaceId: input.workspaceId });
+    throw error;
   }
-
-  revalidatePath(`/workspace/${input.workspaceId}`);
-  return { priorities: valid };
 }
 
 /**
  * Marks a workspace as completed.
  */
 export async function completeWorkspaceAction(input: { workspaceId: string }) {
-  const { supabase, user } = await requireUser();
-  await requireWorkspace(supabase, input.workspaceId, user.id);
+  try {
+    const { supabase, user } = await requireUser();
+    await requireWorkspace(supabase, input.workspaceId, user.id);
 
-  const { error } = await supabase
-    .from("workspaces")
-    .update({
-      status: "completed",
-      completed_at: new Date().toISOString(),
-    })
-    .eq("id", input.workspaceId);
+    const { error } = await supabase
+      .from("workspaces")
+      .update({
+        status: "completed",
+        completed_at: new Date().toISOString(),
+      })
+      .eq("id", input.workspaceId);
 
-  if (error) {
-    throw new Error(error.message);
+    if (error) {
+      throw new Error(error.message);
+    }
+
+    revalidatePath(`/workspace/${input.workspaceId}`);
+    revalidatePath("/workspace");
+    return { completed: true };
+  } catch (error) {
+    logActionError("completeWorkspaceAction", error, { workspaceId: input.workspaceId });
+    throw error;
   }
-
-  revalidatePath(`/workspace/${input.workspaceId}`);
-  revalidatePath("/workspace");
-  return { completed: true };
 }
 
 /**
  * Promotes an accepted offer to the user's current job baseline.
  */
 export async function promoteAcceptedOfferAction(input: { workspaceId: string; offerId: string }) {
-  const { supabase, user } = await requireUser();
-  await requireWorkspace(supabase, input.workspaceId, user.id);
+  try {
+    const { supabase, user } = await requireUser();
+    await requireWorkspace(supabase, input.workspaceId, user.id);
 
-  const { data: offer, error: offerError } = await supabase
-    .from("offers")
-    .select("id, status")
-    .eq("id", input.offerId)
-    .eq("workspace_id", input.workspaceId)
-    .single();
+    const { data: offer, error: offerError } = await supabase
+      .from("offers")
+      .select("id, status")
+      .eq("id", input.offerId)
+      .eq("workspace_id", input.workspaceId)
+      .single();
 
-  if (offerError || !offer) {
-    throw new Error("Offer not found");
+    if (offerError || !offer) {
+      throw new Error("Offer not found");
+    }
+
+    await supabase
+      .from("offers")
+      .update({ is_current_job: false })
+      .eq("workspace_id", input.workspaceId);
+
+    const { error: offerUpdateError } = await supabase
+      .from("offers")
+      .update({ status: "accepted", is_current_job: true })
+      .eq("id", input.offerId);
+
+    if (offerUpdateError) {
+      throw new Error(offerUpdateError.message);
+    }
+
+    const { error: workspaceError } = await supabase
+      .from("workspaces")
+      .update({ current_offer_id: input.offerId })
+      .eq("id", input.workspaceId);
+
+    if (workspaceError) {
+      throw new Error(workspaceError.message);
+    }
+
+    revalidatePath(`/workspace/${input.workspaceId}`);
+    return { currentOfferId: input.offerId };
+  } catch (error) {
+    logActionError("promoteAcceptedOfferAction", error, { workspaceId: input.workspaceId, offerId: input.offerId });
+    throw error;
   }
-
-  await supabase
-    .from("offers")
-    .update({ is_current_job: false })
-    .eq("workspace_id", input.workspaceId);
-
-  const { error: offerUpdateError } = await supabase
-    .from("offers")
-    .update({ status: "accepted", is_current_job: true })
-    .eq("id", input.offerId);
-
-  if (offerUpdateError) {
-    throw new Error(offerUpdateError.message);
-  }
-
-  const { error: workspaceError } = await supabase
-    .from("workspaces")
-    .update({ current_offer_id: input.offerId })
-    .eq("id", input.workspaceId);
-
-  if (workspaceError) {
-    throw new Error(workspaceError.message);
-  }
-
-  revalidatePath(`/workspace/${input.workspaceId}`);
-  return { currentOfferId: input.offerId };
 }
 
 /**
  * Returns active Decision Pass entitlement for the current user.
  */
 export async function getWorkspaceEntitlementAction(): Promise<EntitlementInfo> {
-  const { supabase, user } = await requireUser();
+  try {
+    const { supabase, user } = await requireUser();
 
-  const { data: activePass } = await supabase
-    .from("decision_passes")
-    .select("id, status, starts_at, expires_at, report_limit, report_runs_used")
-    .eq("user_id", user.id)
-    .eq("status", "active")
-    .gte("expires_at", new Date().toISOString())
-    .order("expires_at", { ascending: false })
-    .limit(1)
-    .maybeSingle();
+    const { data: activePass } = await supabase
+      .from("decision_passes")
+      .select("id, status, starts_at, expires_at, report_limit, report_runs_used")
+      .eq("user_id", user.id)
+      .eq("status", "active")
+      .gte("expires_at", new Date().toISOString())
+      .order("expires_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
 
-  if (!activePass || !isDecisionPassActive({
-    status: activePass.status,
-    startsAt: activePass.starts_at,
-    expiresAt: activePass.expires_at,
-  })) {
-    return { active: false, pass: null };
-  }
-
-  const remaining = Math.max(0, activePass.report_limit - activePass.report_runs_used);
-
-  return {
-    active: true,
-    pass: {
-      id: activePass.id,
+    if (!activePass || !isDecisionPassActive({
+      status: activePass.status,
+      startsAt: activePass.starts_at,
       expiresAt: activePass.expires_at,
-      reportLimit: activePass.report_limit,
-      reportRunsUsed: activePass.report_runs_used,
-      remaining,
-    },
-  };
+    })) {
+      return { active: false, pass: null };
+    }
+
+    const remaining = Math.max(0, activePass.report_limit - activePass.report_runs_used);
+
+    return {
+      active: true,
+      pass: {
+        id: activePass.id,
+        expiresAt: activePass.expires_at,
+        reportLimit: activePass.report_limit,
+        reportRunsUsed: activePass.report_runs_used,
+        remaining,
+      },
+    };
+  } catch (error) {
+    logActionError("getWorkspaceEntitlementAction", error);
+    throw error;
+  }
 }
 
 /**
@@ -595,41 +645,46 @@ export async function saveNegotiationScriptAction(input: {
   script: string;
   decisionPassId?: string | null;
 }) {
-  const { supabase, user } = await requireUser();
-  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+  try {
+    const { supabase, user } = await requireUser();
+    const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
 
-  const snapshot = {
-    schemaVersion: 1,
-    targetOfferId: input.targetOfferId,
-    tone: input.tone,
-    audience: input.audience,
-    script: input.script,
-    counteroffers: [] as Array<{ amount?: number; notes?: string; loggedAt: string }>,
-  };
+    const snapshot = {
+      schemaVersion: 1,
+      targetOfferId: input.targetOfferId,
+      tone: input.tone,
+      audience: input.audience,
+      script: input.script,
+      counteroffers: [] as Array<{ amount?: number; notes?: string; loggedAt: string }>,
+    };
 
-  const { data: reportRun, error } = await supabase
-    .from("report_runs")
-    .insert({
-      user_id: user.id,
-      workspace_id: input.workspaceId,
-      decision_pass_id: input.decisionPassId ?? null,
-      status: "completed",
-      run_kind: "negotiation",
-      input_version: workspace.input_version,
-      consumed_quota: false,
-      completed_at: new Date().toISOString(),
-      report_snapshot: snapshot,
-      provider_metadata: { source: "workspace/saveNegotiationScriptAction" },
-    })
-    .select()
-    .single();
+    const { data: reportRun, error } = await supabase
+      .from("report_runs")
+      .insert({
+        user_id: user.id,
+        workspace_id: input.workspaceId,
+        decision_pass_id: input.decisionPassId ?? null,
+        status: "completed",
+        run_kind: "negotiation",
+        input_version: workspace.input_version,
+        consumed_quota: false,
+        completed_at: new Date().toISOString(),
+        report_snapshot: snapshot,
+        provider_metadata: { source: "workspace/saveNegotiationScriptAction" },
+      })
+      .select()
+      .single();
 
-  if (error || !reportRun) {
-    throw new Error(error?.message || "Failed to save negotiation script");
+    if (error || !reportRun) {
+      throw new Error(error?.message || "Failed to save negotiation script");
+    }
+
+    revalidatePath(`/workspace/${input.workspaceId}`);
+    return { reportRunId: reportRun.id, snapshot };
+  } catch (error) {
+    logActionError("saveNegotiationScriptAction", error, { workspaceId: input.workspaceId, targetOfferId: input.targetOfferId });
+    throw error;
   }
-
-  revalidatePath(`/workspace/${input.workspaceId}`);
-  return { reportRunId: reportRun.id, snapshot };
 }
 
 /**
@@ -641,160 +696,170 @@ export async function saveCounterofferAction(input: {
   amount?: number;
   notes?: string;
 }) {
-  const { supabase, user } = await requireUser();
-  const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
+  try {
+    const { supabase, user } = await requireUser();
+    const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
 
-  const entry = {
-    amount: input.amount,
-    notes: input.notes,
-    loggedAt: new Date().toISOString(),
-  };
+    const entry = {
+      amount: input.amount,
+      notes: input.notes,
+      loggedAt: new Date().toISOString(),
+    };
 
-  if (input.negotiationRunId) {
-    const { data: existing, error: fetchError } = await supabase
-      .from("report_runs")
-      .select("id, report_snapshot")
-      .eq("id", input.negotiationRunId)
-      .eq("workspace_id", input.workspaceId)
-      .eq("run_kind", "negotiation")
-      .single();
+    if (input.negotiationRunId) {
+      const { data: existing, error: fetchError } = await supabase
+        .from("report_runs")
+        .select("id, report_snapshot")
+        .eq("id", input.negotiationRunId)
+        .eq("workspace_id", input.workspaceId)
+        .eq("run_kind", "negotiation")
+        .single();
 
-    if (fetchError || !existing) {
-      throw new Error("Negotiation run not found");
+      if (fetchError || !existing) {
+        throw new Error("Negotiation run not found");
+      }
+
+      const snapshot = (existing.report_snapshot as Record<string, unknown>) ?? {};
+      const counteroffers = Array.isArray(snapshot.counteroffers)
+        ? [...(snapshot.counteroffers as typeof entry[]), entry]
+        : [entry];
+
+      const { error: updateError } = await supabase
+        .from("report_runs")
+        .update({ report_snapshot: { ...snapshot, counteroffers } })
+        .eq("id", input.negotiationRunId);
+
+      if (updateError) {
+        throw new Error(updateError.message);
+      }
+
+      revalidatePath(`/workspace/${input.workspaceId}`);
+      return { reportRunId: input.negotiationRunId, counteroffers };
     }
 
-    const snapshot = (existing.report_snapshot as Record<string, unknown>) ?? {};
-    const counteroffers = Array.isArray(snapshot.counteroffers)
-      ? [...(snapshot.counteroffers as typeof entry[]), entry]
-      : [entry];
+    const snapshot = {
+      schemaVersion: 1,
+      counteroffers: [entry],
+    };
 
-    const { error: updateError } = await supabase
+    const { data: reportRun, error } = await supabase
       .from("report_runs")
-      .update({ report_snapshot: { ...snapshot, counteroffers } })
-      .eq("id", input.negotiationRunId);
+      .insert({
+        user_id: user.id,
+        workspace_id: input.workspaceId,
+        status: "completed",
+        run_kind: "negotiation",
+        input_version: workspace.input_version,
+        consumed_quota: false,
+        completed_at: new Date().toISOString(),
+        report_snapshot: snapshot,
+        provider_metadata: { source: "workspace/saveCounterofferAction" },
+      })
+      .select()
+      .single();
 
-    if (updateError) {
-      throw new Error(updateError.message);
+    if (error || !reportRun) {
+      throw new Error(error?.message || "Failed to save counteroffer");
     }
 
     revalidatePath(`/workspace/${input.workspaceId}`);
-    return { reportRunId: input.negotiationRunId, counteroffers };
+    return { reportRunId: reportRun.id, counteroffers: [entry] };
+  } catch (error) {
+    logActionError("saveCounterofferAction", error, { workspaceId: input.workspaceId, negotiationRunId: input.negotiationRunId });
+    throw error;
   }
-
-  const snapshot = {
-    schemaVersion: 1,
-    counteroffers: [entry],
-  };
-
-  const { data: reportRun, error } = await supabase
-    .from("report_runs")
-    .insert({
-      user_id: user.id,
-      workspace_id: input.workspaceId,
-      status: "completed",
-      run_kind: "negotiation",
-      input_version: workspace.input_version,
-      consumed_quota: false,
-      completed_at: new Date().toISOString(),
-      report_snapshot: snapshot,
-      provider_metadata: { source: "workspace/saveCounterofferAction" },
-    })
-    .select()
-    .single();
-
-  if (error || !reportRun) {
-    throw new Error(error?.message || "Failed to save counteroffer");
-  }
-
-  revalidatePath(`/workspace/${input.workspaceId}`);
-  return { reportRunId: reportRun.id, counteroffers: [entry] };
 }
 
 /**
  * Generates a free teaser report snapshot without consuming Decision Pass quota.
  */
 export async function generateTeaserReportAction(input: { workspaceId: string }) {
-  const supabase = createClient();
-  const {
-    data: { user },
-    error: authError,
-  } = await supabase.auth.getUser();
+  try {
+    const supabase = createClient();
+    const {
+      data: { user },
+      error: authError,
+    } = await supabase.auth.getUser();
 
-  if (authError || !user) {
-    throw new Error("Unauthorized");
-  }
+    if (authError || !user) {
+      throw new Error("Unauthorized");
+    }
 
-  const { data: workspace, error: workspaceError } = await supabase
-    .from("workspaces")
-    .select("id, user_id, input_version")
-    .eq("id", input.workspaceId)
-    .single();
+    const { data: workspace, error: workspaceError } = await supabase
+      .from("workspaces")
+      .select("id, user_id, input_version")
+      .eq("id", input.workspaceId)
+      .single();
 
-  if (workspaceError || !workspace || workspace.user_id !== user.id) {
-    throw new Error("Workspace not found or unauthorized");
-  }
+    if (workspaceError || !workspace || workspace.user_id !== user.id) {
+      throw new Error("Workspace not found or unauthorized");
+    }
 
-  const { data: offers, error: offersError } = await supabase
-    .from("offers")
-    .select("id, company_name, city, state, adjusted_value, adjusted_value_breakdown")
-    .eq("workspace_id", input.workspaceId)
-    .order("offer_order", { ascending: true });
+    const { data: offers, error: offersError } = await supabase
+      .from("offers")
+      .select("id, company_name, city, state, adjusted_value, adjusted_value_breakdown")
+      .eq("workspace_id", input.workspaceId)
+      .order("offer_order", { ascending: true });
 
-  if (offersError) {
-    throw new Error(offersError.message);
-  }
+    if (offersError) {
+      throw new Error(offersError.message);
+    }
 
-  const rankings = (offers || [])
-    .map((offer: { id: string; company_name: string; adjusted_value: number | null }) => ({
-      offerId: offer.id,
-      companyName: offer.company_name,
-      adjustedValue: offer.adjusted_value,
-    }))
-    .sort((a, b) => (b.adjustedValue ?? 0) - (a.adjustedValue ?? 0));
-
-  const enrichmentByOffer = await Promise.all(
-    (offers || []).map(
-      async (offer: {
-        id: string;
-        company_name: string;
-        city: string | null;
-        state: string | null;
-      }) => ({
+    const rankings = (offers || [])
+      .map((offer: { id: string; company_name: string; adjusted_value: number | null }) => ({
         offerId: offer.id,
-        highlights: await getTeaserEnrichmentHighlights({
-          companyName: offer.company_name,
-          city: offer.city,
-          state: offer.state,
-        }),
+        companyName: offer.company_name,
+        adjustedValue: offer.adjusted_value,
+      }))
+      .sort((a, b) => (b.adjustedValue ?? 0) - (a.adjustedValue ?? 0));
+
+    const enrichmentByOffer = await Promise.all(
+      (offers || []).map(
+        async (offer: {
+          id: string;
+          company_name: string;
+          city: string | null;
+          state: string | null;
+        }) => ({
+          offerId: offer.id,
+          highlights: await getTeaserEnrichmentHighlights({
+            companyName: offer.company_name,
+            city: offer.city,
+            state: offer.state,
+          }),
+        })
+      )
+    );
+
+    const { data: reportRun, error: insertError } = await supabase
+      .from("report_runs")
+      .insert({
+        user_id: user.id,
+        workspace_id: input.workspaceId,
+        decision_pass_id: null,
+        status: "completed",
+        run_kind: "teaser",
+        input_version: workspace.input_version,
+        consumed_quota: false,
+        completed_at: new Date().toISOString(),
+        report_snapshot: { rankings, enrichmentByOffer },
+        provider_metadata: { source: "workspace/generateTeaserReportAction", mode: "cache-only" },
       })
-    )
-  );
+      .select()
+      .single();
 
-  const { data: reportRun, error: insertError } = await supabase
-    .from("report_runs")
-    .insert({
-      user_id: user.id,
-      workspace_id: input.workspaceId,
-      decision_pass_id: null,
-      status: "completed",
-      run_kind: "teaser",
-      input_version: workspace.input_version,
-      consumed_quota: false,
-      completed_at: new Date().toISOString(),
-      report_snapshot: { rankings, enrichmentByOffer },
-      provider_metadata: { source: "workspace/generateTeaserReportAction", mode: "cache-only" },
-    })
-    .select()
-    .single();
+    if (insertError || !reportRun) {
+      throw new Error(insertError?.message || "Failed to create teaser report");
+    }
 
-  if (insertError || !reportRun) {
-    throw new Error(insertError?.message || "Failed to create teaser report");
+    return {
+      reportRunId: reportRun.id,
+      rankings,
+      enrichmentByOffer,
+      inputVersion: workspace.input_version,
+    };
+  } catch (error) {
+    logActionError("generateTeaserReportAction", error, { workspaceId: input.workspaceId });
+    throw error;
   }
-
-  return {
-    reportRunId: reportRun.id,
-    rankings,
-    enrichmentByOffer,
-    inputVersion: workspace.input_version,
-  };
 }

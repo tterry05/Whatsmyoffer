@@ -89,9 +89,6 @@ export const env = {
   get GOOGLE_MAPS_API_KEY(): string | undefined {
     return optionalValue(process.env.GOOGLE_MAPS_API_KEY);
   },
-  get WALKSCORE_API_KEY(): string | undefined {
-    return optionalValue(process.env.WALKSCORE_API_KEY);
-  },
   get FINNHUB_API_KEY(): string | undefined {
     return optionalValue(process.env.FINNHUB_API_KEY);
   },

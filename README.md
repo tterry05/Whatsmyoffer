@@ -15,7 +15,7 @@ The public marketing site and authenticated product live in one Next.js repo: vi
 | **Workspace** | Create a decision workspace, add up to 6 offers (including current job), set priorities, view teaser enrichment |
 | **Adjusted value** | Server-side math for tax drag, COL, benefits, commute, and equity |
 | **Full reports** | Paid snapshot reports with rankings, per-offer breakdown, enrichment, and Gemini narrative |
-| **Enrichment** | 10 categories — API Ninjas, Apify (Glassdoor/Blind/Levels/Layoffs), Finnhub, Walk Score, state seeds |
+| **Enrichment** | 10 categories — API Ninjas, Apify (Glassdoor/Blind/Levels/Layoffs), Finnhub, curated state seeds |
 | **Decision Pass** | $15 one-time Stripe checkout → 90 days, 10 full report runs |
 | **AI tools** | Ephemeral offer-letter parse, negotiation script, report export (Gemini) |
 | **Account** | Supabase Auth (email + Google), settings, hard delete with audit trail |
@@ -51,25 +51,19 @@ Offer letter text is parsed ephemerally and **not** stored in the database.
 git clone <repo-url>
 cd Whatsmyoffer
 npm install --legacy-peer-deps
-cp .env.example .env   # fill using docs/SETUP_GUIDE.md
-npm run dev
+cp .env.example .env.local   # fill using docs/SETUP_GUIDE.md
+npm run dev:local            # Next.js + Trigger.dev + Stripe webhooks
 ```
 
 Open [http://localhost:3000](http://localhost:3000). Product routes: `/login`, `/workspace`, `/settings`.
 
-For background jobs in local dev (report generation, enrichment):
-
-```bash
-npm run trigger:dev
-```
-
-Run this in a second terminal alongside `npm run dev`.
+`dev:local` needs `stripe login` and `npx trigger login` once. PowerShell: `.\scripts\dev-local.ps1`
 
 ---
 
 ## Environment variables
 
-Create a `.env` in the project root. Required for the full product:
+Create `.env.local` in the project root (local dev; overrides `.env`). Required for the full product:
 
 | Variable | Purpose |
 |----------|---------|
@@ -91,10 +85,8 @@ Optional (degraded features without them):
 | Variable | Purpose |
 |----------|---------|
 | `FINNHUB_API_KEY` | Company news sentiment |
-| `WALKSCORE_API_KEY` | Walk Score in quality-of-life composite |
-| `GOOGLE_MAPS_API_KEY` | Maps (if enabled in UI) |
 
-Validated in [`lib/env.ts`](lib/env.ts). Never commit `.env` or service-role keys.
+Validated in [`lib/env.ts`](lib/env.ts). Never commit `.env.local` or service-role keys.
 
 ---
 

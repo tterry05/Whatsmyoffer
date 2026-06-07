@@ -42,7 +42,7 @@ import {
   scrapeCompanyIntelligence,
   scrapeLevelsSalaries,
 } from "@/lib/enrichment/scrapers/apify";
-import { fetchWalkScore } from "@/lib/enrichment/walk-score";
+import { logger } from "@/lib/logging/logger";
 
 const DEFAULT_SALARY_FOR_TAX = 120_000;
 const DEFAULT_ROLE = "software engineer";
@@ -103,35 +103,44 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const live = await fetchStateIncomeTax({
-      state: context.state,
-      income: DEFAULT_SALARY_FOR_TAX,
-    });
+    try {
+      const live = await fetchStateIncomeTax({
+        state: context.state,
+        income: DEFAULT_SALARY_FOR_TAX,
+      });
 
-    const payload = {
-      state: live.state,
-      income: live.income,
-      stateIncomeTaxRate: live.stateIncomeTaxRate,
-      totalEffectiveRate: live.totalEffectiveRate,
-      totalTax: live.totalTax,
-    };
+      const payload = {
+        state: live.state,
+        income: live.income,
+        stateIncomeTaxRate: live.stateIncomeTaxRate,
+        totalEffectiveRate: live.totalEffectiveRate,
+        totalTax: live.totalTax,
+      };
 
-    await writeEnrichmentCache({
-      cacheKey,
-      provider: "api-ninjas",
-      category: "tax",
-      sourceVersion: String(enrichmentDataYear()),
-      confidence: 0.85,
-      payload,
-      expiresAt: ttlDays(365),
-    });
+      await writeEnrichmentCache({
+        cacheKey,
+        provider: "api-ninjas",
+        category: "tax",
+        sourceVersion: String(enrichmentDataYear()),
+        confidence: 0.85,
+        payload,
+        expiresAt: ttlDays(365),
+      });
 
-    return {
-      category: "tax",
-      payload,
-      degraded: false,
-      provider: "api-ninjas",
-    };
+      return {
+        category: "tax",
+        payload,
+        degraded: false,
+        provider: "api-ninjas",
+      };
+    } catch (error) {
+      logger.error("enrichment_provider_call_failed", {
+        category: "tax",
+        state: context.state,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
   }
 
   private async fetchCostOfLiving(context: {
@@ -153,34 +162,44 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const live = await fetchCityCostOfLiving({
-      city: context.city,
-      state: context.state,
-    });
+    try {
+      const live = await fetchCityCostOfLiving({
+        city: context.city,
+        state: context.state,
+      });
 
-    const payload = {
-      city: live.city,
-      state: live.state,
-      colIndex: live.colIndex,
-      housingIndex: live.housingIndex,
-    };
+      const payload = {
+        city: live.city,
+        state: live.state,
+        colIndex: live.colIndex,
+        housingIndex: live.housingIndex,
+      };
 
-    await writeEnrichmentCache({
-      cacheKey,
-      provider: "api-ninjas",
-      category: "cost_of_living",
-      sourceVersion: String(enrichmentDataYear()),
-      confidence: 0.8,
-      payload,
-      expiresAt: ttlDays(30),
-    });
+      await writeEnrichmentCache({
+        cacheKey,
+        provider: "api-ninjas",
+        category: "cost_of_living",
+        sourceVersion: String(enrichmentDataYear()),
+        confidence: 0.8,
+        payload,
+        expiresAt: ttlDays(30),
+      });
 
-    return {
-      category: "cost_of_living",
-      payload,
-      degraded: false,
-      provider: "api-ninjas",
-    };
+      return {
+        category: "cost_of_living",
+        payload,
+        degraded: false,
+        provider: "api-ninjas",
+      };
+    } catch (error) {
+      logger.error("enrichment_provider_call_failed", {
+        category: "cost_of_living",
+        city: context.city,
+        state: context.state,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      throw error;
+    }
   }
 
   private async fetchSalaryBenchmark(context: EnrichmentContext): Promise<EnrichmentResult> {
@@ -237,6 +256,11 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
         provider: live.source,
       };
     } catch (error) {
+      logger.error("enrichment_provider_call_failed", {
+        category: "salary_benchmark",
+        companyName: context.companyName,
+        error: error instanceof Error ? error.message : String(error),
+      });
       throw new Error(
         error instanceof Error
           ? `Salary benchmark enrichment failed: ${error.message}`
@@ -327,7 +351,18 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
         degraded: true,
         provider: "derived-col-index-fallback",
       };
-    } catch {
+    } catch (error) {
+      logger.error("enrichment_provider_call_failed", {
+        category: "local_economy",
+        city: context.city,
+        state: context.state,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      logger.warn("enrichment_cache_miss_fallback", {
+        category: "local_economy",
+        city: context.city,
+        state: context.state,
+      });
       return {
         category: "local_economy",
         payload: {
@@ -356,42 +391,64 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const live = await fetchCompanyNews({
-      companyName: context.companyName,
-      companySlug: slug,
-    });
-    if (live) {
-      const payload = {
+    try {
+      const live = await fetchCompanyNews({
+        companyName: context.companyName,
         companySlug: slug,
-        sentiment: live.sentiment,
-        articleCount: live.articles.length,
-        headlines: live.articles.slice(0, 5).map((article) => article.headline),
-      };
-
-      await writeEnrichmentCache({
-        cacheKey,
-        provider: "finnhub",
-        category: "news_macro",
-        sourceVersion: String(enrichmentDataYear()),
-        confidence: live.articles.length > 0 ? 0.7 : 0.3,
-        payload,
-        expiresAt: ttlDays(1),
       });
+      if (live) {
+        const payload = {
+          companySlug: slug,
+          sentiment: live.sentiment,
+          articleCount: live.articles.length,
+          headlines: live.articles.slice(0, 5).map((article) => article.headline),
+        };
 
+        await writeEnrichmentCache({
+          cacheKey,
+          provider: "finnhub",
+          category: "news_macro",
+          sourceVersion: String(enrichmentDataYear()),
+          confidence: live.articles.length > 0 ? 0.7 : 0.3,
+          payload,
+          expiresAt: ttlDays(1),
+        });
+
+        return {
+          category: "news_macro",
+          payload,
+          degraded: live.sentiment === "unknown",
+          provider: "finnhub",
+        };
+      } else {
+        logger.warn("enrichment_cache_miss_fallback", {
+          category: "news_macro",
+          companyName: context.companyName,
+        });
+        return {
+          category: "news_macro",
+          payload: { status: "unknown" },
+          degraded: true,
+          provider: "cache-miss",
+        };
+      }
+    } catch (error) {
+      logger.error("enrichment_provider_call_failed", {
+        category: "news_macro",
+        companyName: context.companyName,
+        error: error instanceof Error ? error.message : String(error),
+      });
+      logger.warn("enrichment_cache_miss_fallback", {
+        category: "news_macro",
+        companyName: context.companyName,
+      });
       return {
         category: "news_macro",
-        payload,
-        degraded: live.sentiment === "unknown",
-        provider: "finnhub",
+        payload: { status: "unknown" },
+        degraded: true,
+        provider: "cache-miss",
       };
     }
-
-    return {
-      category: "news_macro",
-      payload: { status: "unknown" },
-      degraded: true,
-      provider: "cache-miss",
-    };
   }
 
   private async fetchQualityOfLife(context: EnrichmentContext): Promise<EnrichmentResult> {
@@ -415,14 +472,16 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const address = `${context.city}, ${context.state}`;
-    const walkScore = await fetchWalkScore({ address });
     const payload = buildQualityOfLifeComposite(context.state, {
       city: context.city,
-      walkScore,
     });
 
     if (!payload) {
+      logger.warn("enrichment_cache_miss_fallback", {
+        category: "quality_of_life",
+        city: context.city,
+        state: context.state,
+      });
       return {
         category: "quality_of_life",
         payload: { status: "unknown", reason: "unsupported_state" },
@@ -433,10 +492,10 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
 
     await writeEnrichmentCache({
       cacheKey,
-      provider: walkScore ? "state-seed+walkscore" : "state-seed",
+      provider: "state-seed",
       category: "quality_of_life",
       sourceVersion: String(enrichmentDataYear()),
-      confidence: walkScore ? 0.75 : 0.65,
+      confidence: 0.65,
       payload,
       expiresAt: ttlDays(90),
     });
@@ -445,7 +504,7 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       category: "quality_of_life",
       payload,
       degraded: isDegradedCategory("quality_of_life"),
-      provider: walkScore ? "state-seed+walkscore" : "state-seed",
+      provider: "state-seed",
     };
   }
 
@@ -472,6 +531,10 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
 
     const payload = buildHealthcareAccessPayload(context.state);
     if (!payload) {
+      logger.warn("enrichment_cache_miss_fallback", {
+        category: "healthcare_access",
+        state: context.state,
+      });
       return {
         category: "healthcare_access",
         payload: { status: "unknown", reason: "unsupported_state" },
@@ -530,6 +593,11 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
 
     const payload = buildSchoolsFamilyPayload(context.city, context.state);
     if (!payload) {
+      logger.warn("enrichment_cache_miss_fallback", {
+        category: "schools_family",
+        city: context.city,
+        state: context.state,
+      });
       return {
         category: "schools_family",
         payload: { status: "unknown", reason: "unsupported_state" },
@@ -658,6 +726,11 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
         provider: live.sources.join("+") || "apify",
       };
     } catch (error) {
+      logger.error("enrichment_provider_call_failed", {
+        category: "company_health",
+        companyName: context.companyName,
+        error: error instanceof Error ? error.message : String(error),
+      });
       throw new Error(
         error instanceof Error
           ? `Company health enrichment failed: ${error.message}`

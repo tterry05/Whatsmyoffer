@@ -89,15 +89,9 @@ export function buildHealthcareAccessPayload(state: string): Record<string, unkn
   };
 }
 
-export interface WalkScoreComponents {
-  walkScore: number | null;
-  transitScore: number | null;
-  bikeScore: number | null;
-}
-
 export function buildQualityOfLifeComposite(
   state: string,
-  options?: { city?: string; walkScore?: WalkScoreComponents | null }
+  options?: { city?: string }
 ): Record<string, unknown> | null {
   const ref = getStateReference(state);
   if (!ref) {
@@ -106,11 +100,6 @@ export function buildQualityOfLifeComposite(
 
   const safetyScore = Math.max(0, Math.min(100, 200 - ref.crimeIndex));
   const components = [safetyScore, ref.healthcareAccessScore, ref.schoolQualityIndex];
-
-  const walk = options?.walkScore?.walkScore;
-  if (walk != null) {
-    components.push(walk);
-  }
 
   const compositeScore = Math.round(
     components.reduce((sum, value) => sum + value, 0) / components.length
@@ -124,10 +113,7 @@ export function buildQualityOfLifeComposite(
     healthcareAccessScore: ref.healthcareAccessScore,
     schoolQualityIndex: ref.schoolQualityIndex,
     crimeIndex: ref.crimeIndex,
-    walkScore: options?.walkScore?.walkScore ?? null,
-    transitScore: options?.walkScore?.transitScore ?? null,
-    bikeScore: options?.walkScore?.bikeScore ?? null,
-    source: walk != null ? "state-reference-seed+walkscore" : "state-reference-seed",
+    source: "state-reference-seed",
   };
 }
 

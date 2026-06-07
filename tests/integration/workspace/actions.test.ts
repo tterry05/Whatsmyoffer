@@ -213,6 +213,7 @@ describe("Workspace and Offer Server Actions", () => {
   });
 
   it("validation and auth rejections: rejects invalid inputs and unauthenticated users", async () => {
+    const consoleErrorSpy = vi.spyOn(console, "error").mockImplementation(() => {});
     const ws = await createWorkspaceAction({ name: "My Workspace" });
 
     // Negative base salary rejection
@@ -223,6 +224,8 @@ describe("Workspace and Offer Server Actions", () => {
         baseSalary: -100,
       })
     ).rejects.toThrow("Base salary cannot be negative");
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    consoleErrorSpy.mockClear();
 
     // Invalid state code length rejection
     await expect(
@@ -232,12 +235,17 @@ describe("Workspace and Offer Server Actions", () => {
         state: "CAL",
       })
     ).rejects.toThrow("State must be a 2-character code");
+    expect(consoleErrorSpy).toHaveBeenCalled();
+    consoleErrorSpy.mockClear();
 
     // Unauthenticated user workspace creation rejection
     currentUser = null;
     await expect(
       createWorkspaceAction({ name: "My Workspace" })
     ).rejects.toThrow("Unauthorized");
+    expect(consoleErrorSpy).toHaveBeenCalled();
+
+    consoleErrorSpy.mockRestore();
   });
 
   it("offer order index gap-filling: correctly selects the smallest unused index in [0, 5] after offer deletions", async () => {

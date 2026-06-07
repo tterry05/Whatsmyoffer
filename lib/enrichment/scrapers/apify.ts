@@ -1,5 +1,6 @@
 import { ApifyClient } from "apify-client";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logging/logger";
 
 const GLASSDOOR_ACTOR = "silentflow/glassdoor-scraper-ppe";
 const BLIND_ACTOR = "maximedupre/teamblind-reviews-scraper";
@@ -87,10 +88,24 @@ async function runActor<T>(
   input: Record<string, unknown>,
   limit = 50
 ): Promise<T[]> {
-  const apify = getApifyClient();
-  const run = await apify.actor(actorId).call(input);
-  const { items } = await apify.dataset(run.defaultDatasetId).listItems({ limit });
-  return items as T[];
+  const start = performance.now();
+  logger.info("apify_scraper_run_started", { actorId });
+  try {
+    const apify = getApifyClient();
+    const run = await apify.actor(actorId).call(input);
+    const { items } = await apify.dataset(run.defaultDatasetId).listItems({ limit });
+    const durationMs = performance.now() - start;
+    logger.info("apify_scraper_run_completed", { actorId, durationMs });
+    return items as T[];
+  } catch (error) {
+    const durationMs = performance.now() - start;
+    logger.error("apify_scraper_run_failed", {
+      actorId,
+      durationMs,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
+  }
 }
 
 export async function scrapeGlassdoor(companyName: string): Promise<GlassdoorScrapeResult> {

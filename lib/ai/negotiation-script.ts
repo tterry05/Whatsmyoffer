@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { GEMINI_MODEL_FLASH } from "@/lib/ai/provider";
 import { createAdminClient } from "@/lib/supabase/admin";
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logging/logger";
 
 export interface NegotiationScriptInput {
   workspaceId: string;
@@ -115,43 +116,61 @@ export async function generateNegotiationScript(
   const { targetBlock, competitorBlocks } = await loadNegotiationContext(input);
   const ai = getGeminiClient();
 
-  const response = await ai.models.generateContent({
-    model: GEMINI_MODEL_FLASH,
-    contents: [
-      {
-        role: "user",
-        parts: [
-          {
-            text: [
-              "Draft a salary negotiation email.",
-              `Tone: ${input.tone}`,
-              `Audience: ${input.audience}`,
-              "Keep it concise and professional.",
-              "Use the compensation details below. Do not invent numbers.",
-              "Do not name competing companies unless the user explicitly opted in.",
-              "Do not include legal or tax advice inside the email body.",
-              "",
-              targetBlock,
-              "",
-              competitorBlocks.length > 0
-                ? ["Other offers in this decision (refer generically as competing offers):", ...competitorBlocks].join(
-                    "\n\n"
-                  )
-                : "No competing offers provided.",
-              input.context ? `\nAdditional user context: ${input.context}` : "",
-            ]
-              .filter(Boolean)
-              .join("\n"),
-          },
-        ],
-      },
-    ],
-  });
+  const start = performance.now();
+  try {
+    const response = await ai.models.generateContent({
+      model: GEMINI_MODEL_FLASH,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: [
+                "Draft a salary negotiation email.",
+                `Tone: ${input.tone}`,
+                `Audience: ${input.audience}`,
+                "Keep it concise and professional.",
+                "Use the compensation details below. Do not invent numbers.",
+                "Do not name competing companies unless the user explicitly opted in.",
+                "Do not include legal or tax advice inside the email body.",
+                "",
+                targetBlock,
+                "",
+                competitorBlocks.length > 0
+                  ? ["Other offers in this decision (refer generically as competing offers):", ...competitorBlocks].join(
+                      "\n\n"
+                    )
+                  : "No competing offers provided.",
+                input.context ? `\nAdditional user context: ${input.context}` : "",
+              ]
+                .filter(Boolean)
+                .join("\n"),
+            },
+          ],
+        },
+      ],
+    });
 
-  const text = response.text?.trim();
-  if (!text) {
-    throw new Error("Gemini returned an empty negotiation script");
+    const durationMs = performance.now() - start;
+
+    const text = response.text?.trim();
+    if (!text) {
+      throw new Error("Gemini returned an empty negotiation script");
+    }
+
+    logger.info("gemini_call_succeeded", {
+      modelName: GEMINI_MODEL_FLASH,
+      durationMs,
+    });
+
+    return text;
+  } catch (error) {
+    const durationMs = performance.now() - start;
+    logger.error("gemini_call_failed", {
+      modelName: GEMINI_MODEL_FLASH,
+      durationMs,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
   }
-
-  return text;
 }

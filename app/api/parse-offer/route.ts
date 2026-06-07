@@ -1,8 +1,12 @@
 import { dispatchParseOfferJob } from "@/lib/trigger/dispatch";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
+import { logger } from "@/lib/logging/logger";
 
 export async function POST(request: Request) {
+  const requestId = crypto.randomUUID();
+  const reqLogger = logger.child({ requestId });
+
   const supabase = createClient();
   const {
     data: { user },
@@ -25,13 +29,30 @@ export async function POST(request: Request) {
     return NextResponse.json({ error: "Offer text is required" }, { status: 400 });
   }
 
-  const { parsed, metadata } = await dispatchParseOfferJob({
-    userId: user.id,
-    text,
-  });
+  reqLogger.info("offer_parsing_started", { textLength: text.length });
 
-  return NextResponse.json({
-    parsed,
-    metadata,
-  });
+  try {
+    const { parsed, metadata } = await dispatchParseOfferJob({
+      userId: user.id,
+      text,
+    });
+
+    const fieldsCount = parsed?.fields ? Object.keys(parsed.fields).length : 0;
+
+    reqLogger.info("offer_parsing_completed", {
+      model: metadata?.modelName || metadata?.model || "unknown",
+      fieldsCount,
+    });
+
+    return NextResponse.json({
+      parsed,
+      metadata,
+    });
+  } catch (error) {
+    reqLogger.error("offer_parsing_failed", { error });
+    return NextResponse.json(
+      { error: "Failed to parse offer", errorId: requestId },
+      { status: 500 }
+    );
+  }
 }

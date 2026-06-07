@@ -23,7 +23,7 @@ Use this checklist in order. Each section ends with the exact `.env` variables t
 | 8 | [Vercel](#8-vercel-deployment) | Production hosting |
 | 9 | [Smoke test](#9-end-to-end-verification) | Confirm it all works |
 
-Optional later: [Walk Score](#optional-walk-score), [Finnhub](#optional-finnhub), [Google Maps](#optional-google-maps).
+Optional later: [Finnhub](#optional-finnhub).
 
 ---
 
@@ -210,8 +210,10 @@ You can edit subject/body HTML in the dashboard; no repo changes.
 
 ## 2. Local environment file
 
+**Use `.env.local` for local development.** Next.js loads it automatically and it overrides `.env`. This is the right place for test Stripe price IDs (`STRIPE_DECISION_PASS_PRICE_ID`) and the Stripe CLI webhook secret while developing.
+
 ```bash
-cp .env.example .env
+cp .env.example .env.local
 ```
 
 Fill in keys as you complete each section below. Minimum to boot the marketing site + login UI:
@@ -228,8 +230,14 @@ Then:
 
 ```bash
 npm install --legacy-peer-deps
-npm run dev
+npm run dev:local
 ```
+
+`dev:local` starts **Next.js**, **Trigger.dev worker**, and **Stripe webhook forwarding** in one terminal. Prerequisites: `stripe login` once, `npx trigger login` once.
+
+PowerShell alternative: `.\scripts\dev-local.ps1`
+
+Without Stripe CLI: `npm run dev:local:no-stripe`
 
 Open [http://localhost:3000](http://localhost:3000).
 
@@ -411,9 +419,9 @@ stripe login
 stripe listen --forward-to localhost:3000/api/stripe/webhook
 ```
 
-The CLI prints a **webhook signing secret** (`whsec_...`). Put **that** in `.env` while the listener is your active endpoint (it differs from the dashboard production secret).
+The CLI prints a **webhook signing secret** (`whsec_...`). Put **that** in `.env.local` as `STRIPE_WEBHOOK_SECRET` while the listener is your active endpoint (it differs from the dashboard production secret).
 
-Keep `stripe listen` running in a terminal while testing checkout locally.
+When using `npm run dev:local`, `stripe listen` runs automatically — copy the printed `whsec_...` into `.env.local` and restart if the secret changes.
 
 ### 6.6 Test checkout flow
 
@@ -465,22 +473,21 @@ In Trigger.dev dashboard → your project → **Environment Variables** (Product
 | `API_NINJAS_KEY` | Tax / COL |
 | `TRIGGER_SECRET_KEY` | (often auto-injected per env) |
 
-Optional: `FINNHUB_API_KEY`, `WALKSCORE_API_KEY`.
+Optional: `FINNHUB_API_KEY`.
 
 ### 7.4 Local development
 
-Two terminals:
+One command (recommended):
 
 ```bash
-# Terminal 1
-npm run dev
-
-# Terminal 2
-npx trigger login          # once
-npm run trigger:dev
+npx trigger login   # once
+stripe login        # once
+npm run dev:local
 ```
 
-Without `trigger:dev`, full reports stay `queued`.
+Or two terminals: `npm run dev` + `npm run trigger:dev`.
+
+Without the Trigger worker, full reports stay `queued`.
 
 ### 7.5 Deploy tasks to production
 
@@ -552,24 +559,11 @@ Confirm Stripe production webhook deliveries succeed (Developers → Webhooks �
 
 ## Optional providers
 
-### Optional: Walk Score
-
-1. [walkscore.com/professional/api-sign-up.php](https://www.walkscore.com/professional/api-sign-up.php)
-2. `.env`: `WALKSCORE_API_KEY=...`  
-   Improves quality-of-life scores when address is known. Without it, state-seed fallbacks still work.
-
 ### Optional: Finnhub
 
 1. [finnhub.io](https://finnhub.io/) → free tier API key.
-2. `.env`: `FINNHUB_API_KEY=...`  
-   Company news sentiment; degrades gracefully if omitted.
-
-### Optional: Google Maps
-
-1. Google Cloud Console → enable **Maps JavaScript API**, **Geocoding API**, **Distance Matrix API** (as needed).
-2. Create API key → restrict by HTTP referrer (production domain).
-3. `.env`: `GOOGLE_MAPS_API_KEY=...`  
-   Only required if commute/map features are enabled in UI.
+2. `.env.local`: `FINNHUB_API_KEY=...`  
+   Company news sentiment (`news_macro`); degrades gracefully if omitted.
 
 ---
 
@@ -617,11 +611,9 @@ Copy this table and check off each variable:
 | `STRIPE_DECISION_PASS_PRICE_ID` | [§6](#6-stripe-payments) |
 | `TRIGGER_SECRET_KEY` | [§7](#7-triggerdev-background-jobs) |
 | `TRIGGER_PROJECT_REF` | [§7](#7-triggerdev-background-jobs) |
-| `WALKSCORE_API_KEY` | Optional |
 | `FINNHUB_API_KEY` | Optional |
-| `GOOGLE_MAPS_API_KEY` | Optional |
 
-**Not in `.env`:** Google OAuth Client ID/secret → Supabase dashboard only ([§3](#3-google-oauth-sign-in)). Resend API key → Supabase **SMTP password** only ([§1.6](#16-resend-auth-email-via-supabase-smtp)).
+**Local file:** use `.env.local` ([§2](#2-local-environment-file)). **Not in env files:** Google OAuth → Supabase dashboard ([§3](#3-google-oauth-sign-in)); Resend → Supabase SMTP password ([§1.6](#16-resend-auth-email-via-supabase-smtp)).
 
 ---
 
@@ -629,7 +621,7 @@ Copy this table and check off each variable:
 
 | Symptom | Likely cause | Fix |
 |---------|--------------|-----|
-| `Missing required environment variable: X` | `.env` incomplete | Add variable; restart `npm run dev` |
+| `Missing required environment variable: X` | `.env.local` incomplete | Add variable; restart `npm run dev:local` |
 | `Unauthorized` on API routes | Not signed in or wrong anon key | Sign in; verify `NEXT_PUBLIC_SUPABASE_ANON_KEY` |
 | Google `redirect_uri_mismatch` | Wrong URI in Google Console | Use `https://<ref>.supabase.co/auth/v1/callback` |
 | `auth_callback_failed` | Supabase redirect URLs | Add `https://yourdomain/auth/callback` |

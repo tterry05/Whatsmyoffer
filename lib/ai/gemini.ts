@@ -2,6 +2,7 @@ import { GoogleGenAI } from "@google/genai";
 import { z } from "zod";
 import { env } from "@/lib/env";
 import { normalizeOfferField } from "@/lib/offers/field-values";
+import { logger } from "@/lib/logging/logger";
 import {
   ParsedOfferSchema,
   type AiModelRoute,
@@ -109,58 +110,77 @@ export async function parseOfferWithGemini(input: {
   const model = routeToModel(input.modelRoute ?? "flash_lite");
   const ai = getGeminiClient();
 
-  const response = await ai.models.generateContent({
-    model,
-    contents: [
-      {
-        role: "user",
-        parts: [
-          {
-            text: [
-              "Extract structured compensation fields from the offer text.",
-              "Return JSON only with keys:",
-              "companyName, title, city, state, baseSalary, signingBonus, targetBonusPct, equityAnnualizedValue.",
-              "Use null for unknown values. Do not invent numbers.",
-              "",
-              input.text,
-            ].join("\n"),
-          },
-        ],
-      },
-    ],
-    config: {
-      responseMimeType: "application/json",
-      responseSchema: {
-        type: "object",
-        properties: {
-          companyName: { type: "string", nullable: true },
-          title: { type: "string", nullable: true },
-          city: { type: "string", nullable: true },
-          state: { type: "string", nullable: true },
-          baseSalary: { type: "number", nullable: true },
-          signingBonus: { type: "number", nullable: true },
-          targetBonusPct: { type: "number", nullable: true },
-          equityAnnualizedValue: { type: "number", nullable: true },
+  const start = performance.now();
+  try {
+    const response = await ai.models.generateContent({
+      model,
+      contents: [
+        {
+          role: "user",
+          parts: [
+            {
+              text: [
+                "Extract structured compensation fields from the offer text.",
+                "Return JSON only with keys:",
+                "companyName, title, city, state, baseSalary, signingBonus, targetBonusPct, equityAnnualizedValue.",
+                "Use null for unknown values. Do not invent numbers.",
+                "",
+                input.text,
+              ].join("\n"),
+            },
+          ],
         },
-        required: [
-          "companyName",
-          "title",
-          "city",
-          "state",
-          "baseSalary",
-          "signingBonus",
-          "targetBonusPct",
-          "equityAnnualizedValue",
-        ],
+      ],
+      config: {
+        responseMimeType: "application/json",
+        responseSchema: {
+          type: "object",
+          properties: {
+            companyName: { type: "string", nullable: true },
+            title: { type: "string", nullable: true },
+            city: { type: "string", nullable: true },
+            state: { type: "string", nullable: true },
+            baseSalary: { type: "number", nullable: true },
+            signingBonus: { type: "number", nullable: true },
+            targetBonusPct: { type: "number", nullable: true },
+            equityAnnualizedValue: { type: "number", nullable: true },
+          },
+          required: [
+            "companyName",
+            "title",
+            "city",
+            "state",
+            "baseSalary",
+            "signingBonus",
+            "targetBonusPct",
+            "equityAnnualizedValue",
+          ],
+        },
       },
-    },
-  });
+    });
 
-  const text = response.text;
-  if (!text) {
-    throw new Error("Gemini returned an empty parse response");
+    const durationMs = performance.now() - start;
+
+    const text = response.text;
+    if (!text) {
+      throw new Error("Gemini returned an empty parse response");
+    }
+
+    const parsedJson = ParsedOfferJsonSchema.parse(JSON.parse(text));
+
+    logger.info("gemini_call_succeeded", {
+      modelName: model,
+      durationMs,
+    });
+
+    return buildParsedOffer(parsedJson);
+  } catch (error) {
+    const durationMs = performance.now() - start;
+    logger.error("gemini_call_failed", {
+      modelName: model,
+      durationMs,
+      error: error instanceof Error ? error.message : String(error),
+    });
+    throw error;
   }
-
-  const parsedJson = ParsedOfferJsonSchema.parse(JSON.parse(text));
-  return buildParsedOffer(parsedJson);
 }

@@ -19,8 +19,7 @@ All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Server only | Yes | Google AI Studio | Gemini offer parsing |
 | `APIFY_TOKEN` | Server only | Yes | Apify console | Company sentiment scrapers |
 | `API_NINJAS_KEY` | Server only | Yes | API Ninjas | Live tax + COL enrichment |
-| `GOOGLE_MAPS_API_KEY` | Server only | When commute enabled | Google Cloud | Geocoding + Distance Matrix |
-| `WALKSCORE_API_KEY` | Server only | Optional | Walk Score | QoL when address provided |
+| `GOOGLE_MAPS_API_KEY` | Server only | Not wired yet | Google Cloud | Planned commute/geocoding |
 | `FINNHUB_API_KEY` | Server only | Optional | Finnhub | Company news (free tier) |
 
 **Google OAuth** is configured in the Supabase dashboard (not via `.env`). See [`GOOGLE_OAUTH_SETUP.md`](GOOGLE_OAUTH_SETUP.md).
@@ -29,7 +28,7 @@ All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 
 ## Local development
 
-Copy `.env.example` → `.env` and follow [`DATABASE_SETUP.md`](DATABASE_SETUP.md).
+Copy `.env.example` → `.env.local` for local dev (Next.js loads it automatically). Follow [`SETUP_GUIDE.md`](../SETUP_GUIDE.md#2-local-environment-file).
 
 `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_URL` should be the same project URL.
 

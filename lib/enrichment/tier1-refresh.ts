@@ -17,7 +17,6 @@ import {
   buildSchoolsFamilyPayload,
 } from "@/lib/enrichment/seeds/state-reference-data";
 import { KFF_2024_BENEFITS_BENCHMARK } from "@/lib/enrichment/seeds/benefits-benchmark";
-import { fetchWalkScore } from "@/lib/enrichment/walk-score";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const DEFAULT_SALARY_FOR_TAX = 120_000;
@@ -201,20 +200,16 @@ export async function refreshTier1EnrichmentCache(): Promise<{
   let qualityOfLifeRows = 0;
   let schoolsFamilyRows = 0;
   for (const location of locations.values()) {
-    const address = `${location.city}, ${location.state}`;
-    const walkScore = await fetchWalkScore({ address });
-
     const qolPayload = buildQualityOfLifeComposite(location.state, {
       city: location.city,
-      walkScore,
     });
     if (qolPayload) {
       await writeEnrichmentCache({
         cacheKey: qualityOfLifeCacheKey(location.city, location.state),
-        provider: walkScore ? "state-seed+walkscore" : "state-seed",
+        provider: "state-seed",
         category: "quality_of_life",
         sourceVersion: String(enrichmentDataYear()),
-        confidence: walkScore ? 0.75 : 0.65,
+        confidence: 0.65,
         payload: qolPayload,
         expiresAt: ttlDays(90),
       });
