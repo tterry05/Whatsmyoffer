@@ -40,7 +40,7 @@ export async function POST(request: Request) {
     const fieldsCount = parsed?.fields ? Object.keys(parsed.fields).length : 0;
 
     reqLogger.info("offer_parsing_completed", {
-      model: metadata?.modelName || metadata?.model || "unknown",
+      model: metadata?.model ?? "unknown",
       fieldsCount,
     });
 
