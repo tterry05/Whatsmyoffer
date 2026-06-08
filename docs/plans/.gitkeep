@@ -1,0 +1,9 @@
+# External implementation prompts
+
+Cursor (planning model) saves paste-ready prompts here via `/plan`.
+
+Default implementation model: see `.implementation-model` in this folder.
+
+Skill: `.agents/skills/implementation-plans/SKILL.md`
+
+Legacy path `docs/gemini/plans/` is retired — files moved here.

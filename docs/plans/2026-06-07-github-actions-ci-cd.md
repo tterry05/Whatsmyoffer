@@ -1,7 +1,8 @@
-# GitHub Actions CI/CD — Gemini Implementation Prompt
+# GitHub Actions CI/CD — External Implementation Prompt
 
-> **For you (human):** Copy everything below the `---` line into a **fresh** Gemini 3.5 Flash session (Antigravity / Gemini CLI).  
-> **Saved by Cursor:** `docs/gemini/plans/2026-06-07-github-actions-ci-cd.md`  
+> **For you (human):** Copy everything below the `---` line into a **fresh** implementation-model session.  
+> **Saved by Cursor (planning model):** `docs/plans/2026-06-07-github-actions-ci-cd.md`  
+> **Implementation model:** DeepSeek (or Gemini via `/gemini-plan`)  
 > **Phase:** Single phase (6 tasks)
 
 ---
@@ -12,21 +13,21 @@ You are implementing **GitHub Actions CI/CD** (lint → test → build → deplo
 
 ## Model & session rules
 
-- **Model:** `gemini-3.5-flash` (or `gemini-3-flash-preview`)
+- **Implementation model:** DeepSeek (or `gemini-3.5-flash` if using Gemini CLI)
 - **Work from:** repository root (`Whatsmyoffer/`)
 - **Execute ONE task at a time.** Finish verification for the current task before starting the next.
 - **After each task:** Report status (`DONE` | `DONE_WITH_CONCERNS` | `BLOCKED`) with files changed and command output.
 - **Do NOT skip steps.** Do NOT batch tasks. Do NOT refactor unrelated code.
 - **If blocked:** Stop and describe what you need. Do not guess.
 
-## Tools (Gemini CLI)
+## Tools
 
-| Action | Tool |
-|--------|------|
+| Action | Tool (Gemini: see `implementation-model-tools.md`) |
+|--------|---------------------------------------------------|
 | Read files | `read_file` |
-| Edit files | `replace` |
-| Run commands | `run_shell_command` |
-| Load skills | `activate_skill` |
+| Edit files | `replace` / search_replace |
+| Run commands | `run_shell_command` / terminal |
+| Skills | `activate_skill` if available; else inline rules |
 
 ## Skills to activate at session start
 

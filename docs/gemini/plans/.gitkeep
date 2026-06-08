@@ -1,5 +1,7 @@
-# Gemini plans — placeholder to keep directory in git
+# Moved
 
-Cursor saves paste-ready Gemini 3.5 Flash prompts here via `/gemini-plan`.
+External implementation prompts now live in **`docs/plans/`**.
 
-See `.agents/skills/gemini-implementation-plans/SKILL.md`.
+Use **`/plan`** (default: DeepSeek) or **`/gemini-plan`** (default: Gemini).
+
+Skill: `.agents/skills/implementation-plans/SKILL.md`
