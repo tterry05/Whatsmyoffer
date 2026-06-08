@@ -34,7 +34,6 @@ When the user names a model ("use DeepSeek", "Gemini again"), set the prompt hea
 | "Make a DeepSeek prompt for the enrichment task" | Same — set implementation model |
 | "I want Gemini to implement Task 3" | Set model to gemini; extract + enrich task |
 | User has no spec yet | Lightweight scope capture OR suggest `/brainstorm` first |
-| `/gemini-plan ...` | **Legacy alias** — same as `/plan`, prefer gemini unless user says otherwise |
 
 ## Required skill chain (read before writing)
 
@@ -172,12 +171,6 @@ From `docs/superpowers/plans/*.md` or `docs/plans/*.md` Task N:
 
 | Command | Purpose |
 |---------|---------|
-| `/plan` | This skill (generic) |
-| `/gemini-plan` | Legacy alias → same skill, default implementation model `gemini` |
+| `/plan` | This skill |
 | Superpowers `brainstorming` | Design before prompt |
 | Superpowers `writing-plans` | Cursor-native execution plans |
-
-## Legacy
-
-- Old path `docs/gemini/plans/` → use `docs/plans/`
-- Old skill `gemini-implementation-plans` → redirects here

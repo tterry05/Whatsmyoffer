@@ -2,7 +2,7 @@
 
 > **For you (human):** Copy everything below the `---` line into a **fresh** session with your **implementation model** (default: DeepSeek).  
 > **Saved by Cursor (planning model):** `docs/plans/2026-06-07-qa-acceptance-audit.md`  
-> **Implementation model:** DeepSeek (or Gemini — see `.agents/skills/implementation-plans/model-calibration.md`)  
+> **Implementation model:** DeepSeek (or Gemini — see `model-calibration.md`)  
 > **Phase:** Single session — audit only (no code changes, no new tests)  
 > **Run order:** Prompt 1 → then Prompt 2 (UX) → then Prompt 3 (PRD spec gap)
 

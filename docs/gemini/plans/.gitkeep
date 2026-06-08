@@ -1,7 +1,0 @@
-# Moved
-
-External implementation prompts now live in **`docs/plans/`**.
-
-Use **`/plan`** (default: DeepSeek) or **`/gemini-plan`** (default: Gemini).
-
-Skill: `.agents/skills/implementation-plans/SKILL.md`

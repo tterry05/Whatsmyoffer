@@ -2,7 +2,7 @@
 
 > **For you (human):** Copy everything below the `---` line into a **fresh** implementation-model session.  
 > **Saved by Cursor (planning model):** `docs/plans/2026-06-07-github-actions-ci-cd.md`  
-> **Implementation model:** DeepSeek (or Gemini via `/gemini-plan`)  
+> **Implementation model:** DeepSeek  
 > **Phase:** Single phase (6 tasks)
 
 ---
