@@ -1,9 +1,13 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { LandingContent } from "@/components/LandingContent";
 import { faqItems } from "@/lib/data";
 import { pageMetadata, safeJsonLd } from "@/lib/seo";
+import { createClient } from "@/lib/supabase/server";
 import { siteConfig, siteUrl } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
 
 const title = "Know the true value of every job offer";
 const description =
@@ -71,7 +75,16 @@ const webPageJsonLd = {
   },
 };
 
-export default function Home() {
+export default async function Home() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  if (user) {
+    redirect("/workspace");
+  }
+
   return (
     <>
       <LandingContent />
