@@ -101,12 +101,26 @@ Dashboard → **Authentication** → **URL Configuration**:
 
 | Field | Local dev | Production |
 |-------|-----------|------------|
-| **Site URL** | `http://localhost:3000` | `https://whatsmyoffer.com` (your real domain) |
-| **Redirect URLs** | `http://localhost:3000/auth/callback` | `https://whatsmyoffer.com/auth/callback` |
+| **Site URL** | `http://localhost:3000` | Your canonical production origin — e.g. `https://www.whatsmyoffer.com` if DNS serves `www` |
+| **Redirect URLs** | `http://localhost:3000/auth/callback` | Every production origin + `/auth/callback` (see below) |
 
-Add every domain you use (`https://whatsmyoffer.app/auth/callback`, preview URLs, etc.).
+Add **every** origin you use, one redirect URL per line:
 
-The app handles OAuth at `/auth/callback` ([`app/auth/callback/route.ts`](../app/auth/callback/route.ts)).
+```
+http://localhost:3000/auth/callback
+https://whatsmyoffer.com/auth/callback
+https://www.whatsmyoffer.com/auth/callback
+https://whatsmyoffer.app/auth/callback
+```
+
+If `redirectTo` is missing from this list, Supabase ignores your app’s callback and sends users to **Site URL** with `?code=` on `/` — e.g. `https://www.whatsmyoffer.com/?code=...` instead of `/auth/callback`. Fix the allowlist; do not patch around it in app code.
+
+PKCE OAuth flow (per [Supabase Google OAuth docs](https://supabase.com/docs/guides/auth/social-login/auth-google)):
+
+1. Client calls `signInWithOAuth({ redirectTo: '<origin>/auth/callback?next=...' })` ([`app/(app)/login/page.tsx`](../app/(app)/login/page.tsx)).
+2. Supabase → Google → Supabase → your allowlisted `/auth/callback`.
+3. [`app/auth/callback/route.ts`](../app/auth/callback/route.ts) runs `exchangeCodeForSession(code)` and redirects to `next`.
+4. [`proxy.ts`](../proxy.ts) refreshes the session cookie on subsequent requests (Next.js 16 proxy convention).
 
 ### 1.6 Resend (auth email via Supabase SMTP)
 
