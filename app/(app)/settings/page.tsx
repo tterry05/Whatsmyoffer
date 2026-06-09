@@ -1,6 +1,7 @@
-import { redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DeleteAccountButton } from "@/components/workspace/DeleteAccountButton";
+import { PasswordChangeForm } from "./PasswordChangeForm";
 
 export const dynamic = "force-dynamic";
 
@@ -11,7 +12,7 @@ export default async function SettingsPage() {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect("/login?next=/settings");
+    notFound();
   }
 
   return (
@@ -24,6 +25,11 @@ export default async function SettingsPage() {
         <p className="mt-2 text-sm text-brand-muted">
           Signed in as <span className="text-brand-text">{user.email}</span>
         </p>
+      </div>
+
+      <div className="surface mt-6 rounded-2xl p-5">
+        <h2 className="text-sm font-semibold text-brand-text">Password</h2>
+        <PasswordChangeForm />
       </div>
 
       <div className="surface mt-6 rounded-2xl border-brand-rose/20 p-5">
