@@ -25,6 +25,10 @@ import { ReportGenerationPoller } from "@/components/workspace/ReportGenerationP
 import { StaleBanner } from "@/components/workspace/StaleBanner";
 import { formatUsdFromCents } from "@/lib/billing/pricing";
 import { DECISION_PASS_PRICE_CENTS } from "@/lib/billing/pricing";
+import { OfferSidebar } from "@/components/workspace/OfferSidebar";
+import { WorkspaceOfferMap } from "@/components/workspace/WorkspaceOfferMap";
+import { PrioritySliders } from "@/components/workspace/PrioritySliders";
+import { createDefaultWeights, type PriorityWeights } from "@/lib/math/priority-weights";
 import type { OfferFieldState } from "@/lib/offers/field-values";
 
 interface OfferRow {
@@ -130,6 +134,24 @@ export function WorkspaceDashboard({
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
+
+  const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
+  const [priorityWeights, setPriorityWeights] = useState<PriorityWeights>(
+    createDefaultWeights()
+  );
+  const mapOffers = useMemo(
+    () =>
+      offers.map((o, i) => ({
+        id: o.id,
+        city: o.city ?? "",
+        state: o.state ?? "",
+        company: o.companyName,
+        title: o.title ?? "",
+        adjustedValue: o.adjustedValue ?? 0,
+        rank: i + 1,
+      })),
+    [offers]
+  );
 
   const [priorities, setPriorities] = useState<WorkspacePriorityKey[]>(workspace.priorities);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);

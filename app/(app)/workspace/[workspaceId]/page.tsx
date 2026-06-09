@@ -1,4 +1,4 @@
-import { notFound, redirect } from "next/navigation";
+import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getWorkspaceEntitlementAction } from "@/app/(app)/workspace/actions";
 import { WorkspaceDashboard } from "@/components/workspace/WorkspaceDashboard";
@@ -19,7 +19,7 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
   } = await supabase.auth.getUser();
 
   if (!user) {
-    redirect(`/login?next=/workspace/${workspaceId}`);
+    notFound();
   }
 
   const { data: workspace, error } = await supabase
@@ -81,6 +81,34 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
     ? ((workspace.priorities as { items: string[] }).items as WorkspacePriorityKey[])
     : [];
 
+  // Map offers to the format expected by workspace components
+  const offerRows = (offers ?? []).map((o) => ({
+    id: o.id,
+    companyName: o.company_name ?? "",
+    title: o.title,
+    city: o.city,
+    state: o.state,
+    baseSalary: o.base_salary,
+    targetBonusPct: o.target_bonus_pct,
+    targetBonusValue: o.target_bonus_value,
+    signingBonus: o.signing_bonus,
+    equityAnnualizedValue: o.equity_annualized_value,
+    isCurrentJob: o.is_current_job,
+    status: o.status,
+    adjustedValue: o.adjusted_value,
+    offerOrder: o.offer_order,
+    fieldValues: o.field_values,
+  }));
+
+  const reportRunRows = (reportRuns ?? []).map((r) => ({
+    id: r.id,
+    status: r.status,
+    runKind: r.run_kind,
+    inputVersion: r.input_version,
+    reportSnapshot: r.report_snapshot,
+    completedAt: r.completed_at,
+  }));
+
   return (
     <WorkspaceDashboard
       workspace={{
@@ -92,31 +120,8 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
         currentOfferId: workspace.current_offer_id,
         completedAt: workspace.completed_at,
       }}
-      offers={(offers ?? []).map((o) => ({
-        id: o.id,
-        companyName: o.company_name ?? "",
-        title: o.title,
-        city: o.city,
-        state: o.state,
-        baseSalary: o.base_salary,
-        targetBonusPct: o.target_bonus_pct,
-        targetBonusValue: o.target_bonus_value,
-        signingBonus: o.signing_bonus,
-        equityAnnualizedValue: o.equity_annualized_value,
-        isCurrentJob: o.is_current_job,
-        status: o.status,
-        adjustedValue: o.adjusted_value,
-        offerOrder: o.offer_order,
-        fieldValues: o.field_values,
-      }))}
-      reportRuns={(reportRuns ?? []).map((r) => ({
-        id: r.id,
-        status: r.status,
-        runKind: r.run_kind,
-        inputVersion: r.input_version,
-        reportSnapshot: r.report_snapshot,
-        completedAt: r.completed_at,
-      }))}
+      offers={offerRows}
+      reportRuns={reportRunRows}
       entitlement={entitlement}
       latestFullReportId={latestFullReport?.id ?? null}
       activeFullReport={
