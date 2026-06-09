@@ -254,14 +254,17 @@ describe("priority-weights", () => {
   });
 
   it("migrates old 5-key checkbox array to 8-category weights", () => {
-    const { migrateOldPriorities } = require("@/lib/math/priority-weights");
     const oldKeys = ["compensation", "location"];
     const result = migrateOldPriorities(oldKeys);
-    // Matched keys get weight, unmatched get 0, normalized to sum 1
-    expect(result.compensation).toBeCloseTo(0.5, 2);
-    expect(result.locationCOL).toBeCloseTo(0.5, 2);
+    // migrateOldPriorities returns 0-100 scale (consistent with createDefaultWeights)
+    expect(result.compensation).toBe(50);
+    expect(result.locationCOL).toBe(50);
     expect(result.workStructure).toBe(0);
     expect(result.commute).toBe(0);
+    // Verify normalizeWeights handles the output correctly
+    const normalized = normalizeWeights(result);
+    expect(normalized.compensation).toBeCloseTo(0.5, 2);
+    expect(normalized.locationCOL).toBeCloseTo(0.5, 2);
   });
 });
 ```
@@ -640,11 +643,6 @@ const MapSkeleton = () => (
   </div>
 );
 
-const WorkspaceOfferMapInner = dynamic(
-  () => Promise.resolve(WorkspaceOfferMapClient),
-  { ssr: false, loading: () => <MapSkeleton /> }
-);
-
 interface OfferPin {
   id: string;
   city: string;
@@ -740,14 +738,19 @@ function MapPins({
 
 function WorkspaceOfferMapClient({ offers, onPinClick, selectedOfferId }: WorkspaceOfferMapProps) {
   // Build pin list with geocoded coordinates
+  let remoteIndex = 0;
   const pins = offers
     .map((offer) => {
       const location = `${offer.city}, ${offer.state}`;
+      if (offer.city.toLowerCase() === "remote") {
+        const coords = getPinCoordinates("Remote", remoteIndex++);
+        return { ...offer, coordinates: coords };
+      }
       const coords = getPinCoordinates(location);
-      // Skip Remote fallback — it's a sentinel value
-      if (coords[0] === -108 && coords[1] === 33.5 && offer.city !== "Remote") {
-        // City not in CITY_COORDINATES — TODO Phase 1.5: Nominatim geocoding
-        return null;
+      // getPinCoordinates returns the "Remote" fallback [-108, 33.5] for unknown cities.
+      // Detect this by checking if we got the Remote sentinel but the city isn't Remote.
+      if (coords[0] === -108 && coords[1] === 33.5) {
+        return null; // City not found — pin omitted, badge shown on OfferCard
       }
       return { ...offer, coordinates: coords };
     })
@@ -987,6 +990,7 @@ interface OfferData {
   adjustedValue: number;
   rank: number;
   isCurrentJob: boolean;
+  geocodingStatus?: "found" | "unknown";
 }
 
 interface OfferCardProps {
@@ -1045,6 +1049,11 @@ export function OfferCard({
           <p className="text-white/50 text-xs mt-1 truncate">{offer.title}</p>
           <p className="text-white/30 text-xs mt-0.5">
             {offer.city}, {offer.state}
+            {offer.geocodingStatus === "unknown" && (
+              <span className="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-amber-500/15 text-amber-400 font-medium">
+                Location unknown
+              </span>
+            )}
           </p>
         </div>
         <div className="text-right ml-3">
@@ -1435,7 +1444,7 @@ Modify the teaser section to use explicit `isGenerating` state instead of implic
 ### Task 3.4: Add StaleBanner component test
 
 **Files:**
-- Create: `tests/components/StaleBanner.test.tsx`
+- Create: `tests/unit/components/StaleBanner.test.tsx`
 
 **Actual API:** `StaleBanner({ onRerun }: { onRerun?: () => void })` — always renders, parent controls visibility.
 
