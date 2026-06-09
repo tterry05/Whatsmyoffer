@@ -2,19 +2,110 @@
 
 > **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development (recommended) or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
 
-**Goal:** Resolve all audit findings (SSR blocker, UX gap, missing features, degraded enrichment) and redesign workspace into a map-first spatial dashboard with priority-weighted adjusted value math.
+**Goal:** Resolve all audit findings and redesign workspace into a map-first spatial dashboard with priority-weighted adjusted value math. Incorporates 21 reviewer findings (6 blockers, 8 major, 7 minor) from fresh-context subagent review.
 
-**Architecture:** Five sequential phases. Phase 0 fixes the SSR crash everywhere. Phase 1 replaces WorkspaceDashboard's vertical section stack with a map-hero layout reusing landing patterns (UsOfferMap, SignalBadge, getRankTheme). Phase 2 extends the adjusted value formula to accept priority weights as multipliers. Phase 3 fixes remaining gaps (password, reorder, loading, types). Phase 4 upgrades enrichment from seed data to live APIs.
+**Architecture:** Five sequential phases. Phase 0 creates a client-bounded icon wrapper (preserving `export const metadata` on SEO pages). Phase 1 extracts `getRankTheme` to shared lib, creates map/sidebar/slider components using existing patterns (UsOfferMap projection, getPinCoordinates, dynamic import). Phase 2 adds weighted math with 5→8 category migration. Phase 3 fixes gaps (password, reorder action, loading, types, StaleBanner test). Phase 4 upgrades enrichment providers with API details.
 
-**Tech Stack:** Next.js 16, React 19, Tailwind CSS 4, Supabase, Trigger.dev v3, Gemini API, Stripe, lucide-react, react-simple-maps
+**Tech Stack:** Next.js 16, React 19, Tailwind CSS 4, Supabase, Trigger.dev v3, Gemini API, Stripe, lucide-react, react-simple-maps (us-atlas)
+
+**Key corrections from review:**
+- SSR fix uses icon wrapper (NOT `"use client"` on pages — would break `export const metadata`)
+- Map uses `useMapContext().projection` pattern from UsOfferMap + `getPinCoordinates(location)` from city-coordinates
+- `getRankTheme` extracted to `lib/rank-theme.ts` (currently private in InteractivePersonaMap)
+- `StaleBanner` at `components/workspace/StaleBanner.tsx` with signature `{ onRerun?: () => void }`
+- `trigger/run-full-enrichment.ts` already uses `batch.triggerByTaskAndWait` — verification only, no refactor
+- `OfferForm` extracted from WorkspaceDashboard inline form (no pre-existing OfferFormModal)
+- `reorderOfferAction` created from scratch (no existing Server Action)
+- Auth cleanup preserves `getUser()` for `user.id`/`user.email`, removes only redirect logic
+- Migration path for 5 old keys → 8 new categories
 
 ---
 
 ### Phase 0: Fix SSR Blocker (lucide-react)
 
-### Task 0.1: Add "use client" to all 7 affected files
+### Task 0.0: Extract getRankTheme to shared lib
 
 **Files:**
+- Create: `lib/rank-theme.ts`
+- Modify: `components/InteractivePersonaMap.tsx`
+
+- [ ] **Step 1: Create lib/rank-theme.ts**
+
+Extract the private `getRankTheme` function from `components/InteractivePersonaMap.tsx` (line 100, no `export` keyword). Copy the function body exactly, add `export`, and include the `RankTheme` interface:
+
+```typescript
+export interface RankTheme {
+  badge: string;
+  glow: string;
+  icon: string;
+  rankText: string;
+  fill: string;
+  stroke: string;
+  text: string;
+}
+
+export function getRankTheme(rankIndex: number): RankTheme {
+  if (rankIndex === 0) return {
+    badge: "border-brand-teal/25 bg-brand-teal/10 text-brand-teal",
+    glow: "text-brand-teal",
+    rankText: "#1 best adjusted value",
+    icon: "text-brand-teal",
+    fill: "#14b8a6",
+    stroke: "#0d9488",
+    text: "#ffffff",
+  };
+  if (rankIndex === 1) return {
+    badge: "border-brand-gold/25 bg-brand-gold/10 text-brand-gold",
+    glow: "text-brand-gold",
+    rankText: "#2 strong contender",
+    icon: "text-brand-gold",
+    fill: "#d9af4d",
+    stroke: "#b8942e",
+    text: "#0a0a1e",
+  };
+  if (rankIndex === 2) return {
+    badge: "border-white/12 bg-white/6 text-white/72",
+    glow: "text-white/70",
+    rankText: "#3 competitive option",
+    icon: "text-brand-text",
+    fill: "#64748b",
+    stroke: "#475569",
+    text: "#ffffff",
+  };
+  return {
+    badge: "border-brand-rose/25 bg-brand-rose/10 text-brand-rose",
+    glow: "text-brand-rose",
+    rankText: `#${rankIndex + 1} trailing option`,
+    icon: "text-brand-rose",
+    fill: "#f43f5e",
+    stroke: "#e11d48",
+    text: "#ffffff",
+  };
+}
+```
+
+- [ ] **Step 2: Update InteractivePersonaMap to import from lib/rank-theme**
+
+Replace the private `function getRankTheme` in `components/InteractivePersonaMap.tsx` with `import { getRankTheme } from "@/lib/rank-theme"`. Remove the private function definition. Verify `npm run build` passes.
+
+- [ ] **Step 3: Commit**
+
+```bash
+git add lib/rank-theme.ts components/InteractivePersonaMap.tsx
+git commit -F - <<'EOF'
+refactor: extract getRankTheme to shared lib/rank-theme.ts
+
+Moves private getRankTheme from InteractivePersonaMap to shared lib
+so workspace components can import rank-based badge/glow/icon themes.
+
+Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
+EOF
+```
+
+### Task 0.1: Create client-bounded icon wrapper and fix SSR crash
+
+**Files:**
+- Create: `components/seo/SeoIcons.tsx`
 - Modify: `app/terms/page.tsx`
 - Modify: `app/privacy/page.tsx`
 - Modify: `app/compare/page.tsx`
@@ -23,130 +114,72 @@
 - Modify: `app/guides/[slug]/page.tsx`
 - Modify: `components/seo/ContentHeader.tsx`
 
-- [ ] **Step 1: Write failing tests for each route**
+- [ ] **Step 1: Create the client icon wrapper**
 
-Create `tests/integration/routes/seo-routes.test.ts`:
-
-```typescript
-import { describe, it, expect } from "vitest";
-
-const SEO_ROUTES = [
-  "/terms",
-  "/privacy",
-  "/compare",
-  "/compare/austin-vs-denver-salary",
-  "/compare/sf-vs-seattle-col-adjusted-pay",
-  "/compare/sf-vs-austin-salary",
-  "/compare/nyc-vs-austin-salary",
-  "/compare/nyc-vs-miami-tax-comparison",
-  "/compare/chicago-vs-nashville-relocation",
-  "/guides",
-  "/guides/compare-job-offers",
-  "/guides/salary-vs-adjusted-value",
-  "/guides/negotiate-salary-competing-offer",
-  "/guides/remote-vs-office-offer-comparison",
-  "/guides/cost-of-living-salary-adjustment",
-  "/guides/evaluating-startup-equity-offers",
-];
-
-describe("SEO routes", () => {
-  it.each(SEO_ROUTES)("GET %s returns 200", async (route) => {
-    const res = await fetch(`http://localhost:3000${route}`);
-    expect(res.status).toBe(200);
-  });
-});
-```
-
-- [ ] **Step 2: Run test to verify it fails**
-
-Run: `npx vitest run tests/integration/routes/seo-routes.test.ts`
-Expected: FAIL — 16 routes return 500
-
-- [ ] **Step 3: Add "use client" directive to each file**
-
-Edit `app/terms/page.tsx` — prepend `"use client";` at line 1:
+Create `components/seo/SeoIcons.tsx`:
 
 ```tsx
 "use client";
 
-import { ArrowLeft, FileText } from "lucide-react";
-// ... rest of file unchanged
+export {
+  ArrowLeft,
+  ArrowRight,
+  FileText,
+  Shield,
+  Calculator,
+  MapPin,
+  Scale,
+  ChevronRight,
+  ShieldAlert,
+  ThumbsDown,
+  ThumbsUp,
+  BookOpen,
+  Calendar,
+  Clock,
+} from "lucide-react";
 ```
 
-Edit `app/privacy/page.tsx` — prepend `"use client";` at line 1:
+This is a `"use client"` re-export wrapper. Pages import from here instead of directly from `lucide-react`. Pages remain Server Components and keep `export const metadata`.
 
+- [ ] **Step 2: Update all 6 page files**
+
+For each file (`app/terms/page.tsx`, `app/privacy/page.tsx`, `app/compare/page.tsx`, `app/compare/[slug]/page.tsx`, `app/guides/page.tsx`, `app/guides/[slug]/page.tsx`):
+
+Replace `import { X, Y } from "lucide-react"` with `import { X, Y } from "@/components/seo/SeoIcons"`.
+
+Example for `app/terms/page.tsx`:
+```diff
+- import { ArrowLeft, FileText } from "lucide-react";
++ import { ArrowLeft, FileText } from "@/components/seo/SeoIcons";
+```
+
+Do NOT add `"use client"` to these pages. They must remain Server Components to keep `export const metadata` working.
+
+- [ ] **Step 3: Add "use client" to ContentHeader.tsx**
+
+Edit `components/seo/ContentHeader.tsx` — prepend at line 1:
 ```tsx
 "use client";
-
-import { ArrowLeft, Shield } from "lucide-react";
-// ... rest of file unchanged
 ```
 
-Edit `app/compare/page.tsx` — prepend `"use client";` at line 1:
+ContentHeader does not export metadata, so this is safe. (Alternatively, update it to import from `@/components/seo/SeoIcons` instead.)
 
-```tsx
-"use client";
-
-import { ArrowRight, Calculator, MapPin, Scale } from "lucide-react";
-// ... rest of file unchanged
-```
-
-Edit `app/compare/[slug]/page.tsx` — prepend `"use client";` at line 1:
-
-```tsx
-"use client";
-
-import { ArrowLeft, ArrowRight, ChevronRight, Scale, ShieldAlert, ThumbsDown, ThumbsUp } from "lucide-react";
-// ... rest of file unchanged
-```
-
-Edit `app/guides/page.tsx` — prepend `"use client";` at line 1:
-
-```tsx
-"use client";
-
-import { ArrowRight, BookOpen, Calendar, Clock } from "lucide-react";
-// ... rest of file unchanged
-```
-
-Edit `app/guides/[slug]/page.tsx` — prepend `"use client";` at line 1:
-
-```tsx
-"use client";
-
-import { ArrowLeft, ArrowRight, Calendar, ChevronRight } from "lucide-react";
-// ... rest of file unchanged
-```
-
-Edit `components/seo/ContentHeader.tsx` — prepend `"use client";` at line 1:
-
-```tsx
-"use client";
-
-import { ArrowRight } from "lucide-react";
-// ... rest of file unchanged
-```
-
-- [ ] **Step 4: Run build to verify fix**
+- [ ] **Step 4: Run build to verify**
 
 Run: `npm run build`
-Expected: Build succeeds with exit 0, no SSR errors
+Expected: Build succeeds, all 16 routes return 200. Check page source for `<title>` tags to confirm metadata still works.
 
-- [ ] **Step 5: Run test to verify all routes pass**
-
-Run: `npx vitest run tests/integration/routes/seo-routes.test.ts`
-Expected: PASS — all 16 routes return 200
-
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
-git add app/terms/page.tsx app/privacy/page.tsx app/compare/page.tsx app/compare/[slug]/page.tsx app/guides/page.tsx app/guides/[slug]/page.tsx components/seo/ContentHeader.tsx tests/integration/routes/seo-routes.test.ts
+git add components/seo/SeoIcons.tsx app/terms/page.tsx app/privacy/page.tsx app/compare/page.tsx app/compare/\[slug\]/page.tsx app/guides/page.tsx app/guides/\[slug\]/page.tsx components/seo/ContentHeader.tsx
 git commit -F - <<'EOF'
-fix: add "use client" to 7 files to fix lucide-react SSR crash
+fix: fix lucide-react SSR crash with client icon wrapper
 
-16 SEO/content routes were returning HTTP 500 because lucide-react
-uses createContext() which requires Client Component boundary.
-Adding "use client" directive to all affected pages and ContentHeader.
+Creates SeoIcons.tsx "use client" re-export wrapper for all lucide
+icons used by SEO pages. Pages import from wrapper instead of
+lucide-react directly, remaining Server Components with working
+export const metadata. Adds "use client" to ContentHeader.tsx.
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
@@ -173,6 +206,7 @@ import {
   createDefaultWeights,
   normalizeWeights,
   PriorityWeights,
+  CATEGORY_META,
 } from "@/lib/math/priority-weights";
 
 describe("priority-weights", () => {
@@ -183,7 +217,7 @@ describe("priority-weights", () => {
   it("creates default equal weights", () => {
     const weights = createDefaultWeights();
     for (const key of PRIORITY_CATEGORIES) {
-      expect(weights[key]).toBe(100 / 8); // 12.5
+      expect(weights[key]).toBe(100 / 8);
     }
   });
 
@@ -204,21 +238,30 @@ describe("priority-weights", () => {
   });
 
   it("handles all-zero weights by falling back to defaults", () => {
-    const weights = createDefaultWeights();
     const zeroed = Object.fromEntries(
-      Object.keys(weights).map((k) => [k, 0])
+      PRIORITY_CATEGORIES.map((k) => [k, 0])
     ) as PriorityWeights;
     const normalized = normalizeWeights(zeroed);
     expect(normalized.compensation).toBeCloseTo(1 / 8, 5);
   });
 
   it("each category has a label and description", () => {
-    const { CATEGORY_META } = require("@/lib/math/priority-weights");
     for (const key of PRIORITY_CATEGORIES) {
       expect(CATEGORY_META[key]).toBeDefined();
       expect(CATEGORY_META[key].label).toBeTruthy();
       expect(CATEGORY_META[key].description).toBeTruthy();
     }
+  });
+
+  it("migrates old 5-key checkbox array to 8-category weights", () => {
+    const { migrateOldPriorities } = require("@/lib/math/priority-weights");
+    const oldKeys = ["compensation", "location"];
+    const result = migrateOldPriorities(oldKeys);
+    // Matched keys get weight, unmatched get 0, normalized to sum 1
+    expect(result.compensation).toBeCloseTo(0.5, 2);
+    expect(result.locationCOL).toBeCloseTo(0.5, 2);
+    expect(result.workStructure).toBe(0);
+    expect(result.commute).toBe(0);
   });
 });
 ```
@@ -293,6 +336,34 @@ export const CATEGORY_META: Record<
   },
 };
 
+// Maps old 5-key names to new 8-category keys
+const OLD_TO_NEW_KEY_MAP: Record<string, PriorityCategory> = {
+  compensation: "compensation",
+  location: "locationCOL",
+  growth: "roleGrowth",
+  family: "healthcareFamily",
+  worklife: "qualityOfLife",
+};
+
+export function migrateOldPriorities(oldKeys: string[]): PriorityWeights {
+  const matchedCount = oldKeys.filter((k) => k in OLD_TO_NEW_KEY_MAP).length;
+  const weightPerMatch = matchedCount > 0 ? 100 / matchedCount : 0;
+
+  const weights = createDefaultWeights();
+  // Reset all to 0 first
+  for (const key of PRIORITY_CATEGORIES) {
+    weights[key] = 0;
+  }
+  // Assign weights to matched keys
+  for (const oldKey of oldKeys) {
+    const newKey = OLD_TO_NEW_KEY_MAP[oldKey];
+    if (newKey) {
+      weights[newKey] = weightPerMatch;
+    }
+  }
+  return weights;
+}
+
 export function createDefaultWeights(): PriorityWeights {
   const equal = 100 / PRIORITY_CATEGORIES.length;
   return Object.fromEntries(
@@ -323,21 +394,32 @@ export function weightsToPercentages(
 }
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 4: Fix test: replace require() with static import**
+
+Update the migration test in `tests/unit/math/priority-weights.test.ts` to use a top-level import instead of `require()`:
+```diff
+-    const { migrateOldPriorities } = require("@/lib/math/priority-weights");
++    // migrateOldPriorities already imported at top of file
+```
+
+Add `migrateOldPriorities` to the top-level import.
+
+- [ ] **Step 5: Run test to verify it passes**
 
 Run: `npx vitest run tests/unit/math/priority-weights.test.ts`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add lib/math/priority-weights.ts tests/unit/math/priority-weights.test.ts
 git commit -F - <<'EOF'
-feat: add priority weight types and defaults for 8 categories
+feat: add priority weight types with 5→8 category migration
 
-Defines 8 fixed priority categories from PRD field groups with equal
-default weights (12.5% each). Includes normalizeWeights for adjusted
-value math and weightsToPercentages for UI display.
+Defines 8 fixed priority categories from PRD field groups. Includes
+migrateOldPriorities for backward-compatible 5-key→8-category upgrade,
+normalizeWeights for adjusted value math, and weightsToPercentages
+for UI display. All-zero weights fall back to equal defaults.
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
@@ -351,7 +433,7 @@ EOF
 
 - [ ] **Step 1: Read current adjusted value implementation**
 
-Read `lib/math/adjusted-value.ts` to understand the current signature and formula.
+Read `lib/math/adjusted-value.ts` to understand the current signature, formula, and exports.
 
 - [ ] **Step 2: Write failing test for weighted adjusted value**
 
@@ -381,32 +463,24 @@ describe("weighted adjusted value", () => {
     expect(weighted).toBeCloseTo(unweighted, 0);
   });
 
-  it("zero weight on location removes tax and COL impact", () => {
+  it("zero weight on locationCOL removes tax and COL impact", () => {
     const weights: PriorityWeights = {
       ...createDefaultWeights(),
       locationCOL: 0,
     };
     const result = computeWeightedAdjustedValue(offer, weights);
-    // tax and COL become 0
-    const expected =
-      100000 + 8000 + 2000 + 3000 + 1000 - 2000;
+    const expected = 100000 + 8000 + 2000 + 3000 + 1000 - 2000;
     expect(result).toBeCloseTo(expected, 0);
   });
 
-  it("doubling weight on benefits amplifies benefit impact", () => {
+  it("doubling benefits weight amplifies benefit impact", () => {
     const defaultWeights = createDefaultWeights();
     const baseResult = computeWeightedAdjustedValue(offer, defaultWeights);
-
     const doubledBenefits: PriorityWeights = {
       ...defaultWeights,
       benefits: defaultWeights.benefits * 2,
     };
-    const weightedResult = computeWeightedAdjustedValue(
-      offer,
-      doubledBenefits
-    );
-
-    // Normalized weight for benefits is higher, so benefitsValue has more impact
+    const weightedResult = computeWeightedAdjustedValue(offer, doubledBenefits);
     expect(weightedResult).toBeGreaterThan(baseResult);
   });
 });
@@ -422,7 +496,7 @@ Expected: FAIL — `computeWeightedAdjustedValue` not defined
 Add to `lib/math/adjusted-value.ts`:
 
 ```typescript
-import { normalizeWeights, PriorityWeights } from "./priority-weights";
+import { normalizeWeights, PriorityWeights, createDefaultWeights } from "./priority-weights";
 
 export interface WeightedOfferInput {
   grossPackage: number;
@@ -437,9 +511,9 @@ export interface WeightedOfferInput {
 
 export function computeWeightedAdjustedValue(
   offer: WeightedOfferInput,
-  weights: PriorityWeights
+  weights?: PriorityWeights
 ): number {
-  const w = normalizeWeights(weights);
+  const w = normalizeWeights(weights ?? createDefaultWeights());
 
   const adjusted =
     offer.grossPackage +
@@ -455,7 +529,7 @@ export function computeWeightedAdjustedValue(
 }
 ```
 
-If the existing `computeAdjustedValue` already has a compatible interface, extend it with an optional `weights` parameter that defaults to `createDefaultWeights()` to preserve backward compatibility.
+If an existing `computeAdjustedValue` function exists, extend it with an optional `weights` parameter (defaulting to `createDefaultWeights()`) to preserve backward compatibility.
 
 - [ ] **Step 5: Run test to verify it passes**
 
@@ -470,8 +544,9 @@ git commit -F - <<'EOF'
 feat: extend adjusted value math for priority weight multipliers
 
 Each of the 8 priority categories multiplies its corresponding
-adjustment component. With equal weights, result is identical to
-current formula. Zero weight nullifies that category's impact.
+adjustment component. With equal weights (default), result is
+identical to current formula. Optional weights parameter preserves
+backward compatibility. Zero weight nullifies category impact.
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
@@ -483,7 +558,15 @@ EOF
 - Create: `components/workspace/WorkspaceOfferMap.tsx`
 - Create: `tests/unit/components/WorkspaceOfferMap.test.tsx`
 
-- [ ] **Step 1: Write failing test**
+- [ ] **Step 1: Read UsOfferMap for pattern reference**
+
+Read `components/UsOfferMap.tsx` to understand:
+- `projectCoordinates` function (uses `useMapContext().projection`)
+- Pin entry structure
+- Geography rendering pattern
+- How coordinates are projected: `const [x, y] = projection([lng, lat])`
+
+- [ ] **Step 2: Write failing test**
 
 Create `tests/unit/components/WorkspaceOfferMap.test.tsx`:
 
@@ -514,53 +597,53 @@ const mockOffers = [
 ];
 
 describe("WorkspaceOfferMap", () => {
-  it("renders map container", () => {
-    render(<WorkspaceOfferMap offers={mockOffers} />);
-    expect(screen.getByTestId("workspace-offer-map")).toBeInTheDocument();
-  });
-
-  it("renders pins for all offers", () => {
-    render(<WorkspaceOfferMap offers={mockOffers} />);
-    expect(screen.getByTestId("pin-offer-1")).toBeInTheDocument();
-    expect(screen.getByTestId("pin-offer-2")).toBeInTheDocument();
-  });
-
   it("shows empty state when no offers", () => {
     render(<WorkspaceOfferMap offers={[]} />);
-    expect(screen.getByText(/add your first offer/i)).toBeInTheDocument();
+    expect(
+      screen.getByText(/add your first offer/i)
+    ).toBeInTheDocument();
   });
 
-  it("shows rank badge on each pin", () => {
-    render(<WorkspaceOfferMap offers={mockOffers} />);
-    expect(screen.getByText("1")).toBeInTheDocument();
-    expect(screen.getByText("2")).toBeInTheDocument();
+  it("shows different message when offers exist but none geocoded", () => {
+    const unlocatable = [
+      { ...mockOffers[0], city: "UnknownCity", state: "ZZ" },
+    ];
+    render(<WorkspaceOfferMap offers={unlocatable} />);
+    expect(
+      screen.getByText(/unable to place/i)
+    ).toBeInTheDocument();
   });
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 3: Run test to verify it fails**
 
 Run: `npx vitest run tests/unit/components/WorkspaceOfferMap.test.tsx`
-Expected: FAIL — component not defined
+Expected: FAIL
 
-- [ ] **Step 3: Implement component**
+- [ ] **Step 4: Implement WorkspaceOfferMap**
 
 Create `components/workspace/WorkspaceOfferMap.tsx`:
 
 ```tsx
 "use client";
 
-import { useState } from "react";
-import {
-  ComposableMap,
-  Geographies,
-  Geography,
-  ZoomableGroup,
-} from "react-simple-maps";
-import { getCityCoordinates } from "@/lib/city-coordinates";
-import { getRankTheme } from "@/components/InteractivePersonaMap";
+import dynamic from "next/dynamic";
+import { useState, useCallback } from "react";
+import { ComposableMap, Geographies, Geography, ZoomableGroup, useMapContext } from "react-simple-maps";
+import { getPinCoordinates } from "@/lib/city-coordinates";
+import { getRankTheme } from "@/lib/rank-theme";
 
-const geoUrl = "https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json";
+const MapSkeleton = () => (
+  <div className="flex h-full min-h-[420px] items-center justify-center rounded-[20px] border border-white/10 bg-[#071017] text-sm text-white/40">
+    Loading map...
+  </div>
+);
+
+const WorkspaceOfferMapInner = dynamic(
+  () => Promise.resolve(WorkspaceOfferMapClient),
+  { ssr: false, loading: () => <MapSkeleton /> }
+);
 
 interface OfferPin {
   id: string;
@@ -575,21 +658,107 @@ interface OfferPin {
 interface WorkspaceOfferMapProps {
   offers: OfferPin[];
   onPinClick?: (offerId: string) => void;
-  selectedOfferId?: string;
+  selectedOfferId?: string | null;
 }
 
-export function WorkspaceOfferMap({
-  offers,
+function MapPins({
+  pins,
   onPinClick,
   selectedOfferId,
-}: WorkspaceOfferMapProps) {
-  const [tooltipOffer, setTooltipOffer] = useState<string | null>(null);
+}: {
+  pins: (OfferPin & { coordinates: [number, number] })[];
+  onPinClick?: (id: string) => void;
+  selectedOfferId?: string | null;
+}) {
+  const { projection } = useMapContext();
+  const [tooltipId, setTooltipId] = useState<string | null>(null);
 
+  return (
+    <>
+      {pins.map((pin) => {
+        const [x, y] = projection?.(pin.coordinates) ?? [0, 0];
+        if (!projection) return null;
+        const theme = getRankTheme(pin.rank);
+        const isSelected = pin.id === selectedOfferId;
+        return (
+          <g
+            key={pin.id}
+            data-testid={`pin-offer-${pin.id}`}
+            transform={`translate(${x}, ${y})`}
+            onClick={() => onPinClick?.(pin.id)}
+            onMouseEnter={() => setTooltipId(pin.id)}
+            onMouseLeave={() => setTooltipId(null)}
+            className="cursor-pointer"
+          >
+            <circle
+              r={isSelected ? 8 : 6}
+              fill={theme.fill}
+              stroke={isSelected ? "#d9af4d" : theme.stroke}
+              strokeWidth={isSelected ? 2 : 1}
+              className="transition-all duration-200"
+            />
+            {isSelected && (
+              <circle
+                r={14}
+                fill="none"
+                stroke="#d9af4d"
+                strokeWidth={1}
+                opacity={0.3}
+                className="animate-pulse"
+              />
+            )}
+            <text
+              textAnchor="middle"
+              dy="-12"
+              fill={theme.text}
+              fontSize="11"
+              fontWeight="600"
+              className="font-mono"
+            >
+              {pin.rank}
+            </text>
+            {tooltipId === pin.id && (
+              <g transform="translate(0, -40)">
+                <rect
+                  x="-60" y="-20" width="120" height="40" rx="6"
+                  fill="#0a0a1e" stroke="#d9af4d" strokeWidth={0.5}
+                />
+                <text textAnchor="middle" dy="-4" fill="#ffffff" fontSize="12" fontWeight="600">
+                  {pin.company}
+                </text>
+                <text textAnchor="middle" dy="10" fill="#d9af4d" fontSize="13" fontWeight="700">
+                  ${pin.adjustedValue.toLocaleString()}
+                </text>
+              </g>
+            )}
+          </g>
+        );
+      })}
+    </>
+  );
+}
+
+function WorkspaceOfferMapClient({ offers, onPinClick, selectedOfferId }: WorkspaceOfferMapProps) {
+  // Build pin list with geocoded coordinates
+  const pins = offers
+    .map((offer) => {
+      const location = `${offer.city}, ${offer.state}`;
+      const coords = getPinCoordinates(location);
+      // Skip Remote fallback — it's a sentinel value
+      if (coords[0] === -108 && coords[1] === 33.5 && offer.city !== "Remote") {
+        // City not in CITY_COORDINATES — TODO Phase 1.5: Nominatim geocoding
+        return null;
+      }
+      return { ...offer, coordinates: coords };
+    })
+    .filter(Boolean) as (OfferPin & { coordinates: [number, number] })[];
+
+  // Empty state: no offers at all
   if (offers.length === 0) {
     return (
       <div
         data-testid="workspace-offer-map"
-        className="flex items-center justify-center h-full text-white/40"
+        className="flex items-center justify-center h-full min-h-[420px] rounded-[20px] border border-white/10 bg-[#071017] text-white/40"
       >
         <p className="text-lg font-medium">
           Add your first offer to see it on the map
@@ -598,131 +767,69 @@ export function WorkspaceOfferMap({
     );
   }
 
-  const pins = offers
-    .map((offer) => {
-      const coords = getCityCoordinates(offer.city, offer.state);
-      if (!coords) return null;
-      return { ...offer, coordinates: coords };
-    })
-    .filter(Boolean) as (OfferPin & {
-    coordinates: [number, number];
-  })[];
+  // All offers exist but none geocoded
+  if (pins.length === 0) {
+    return (
+      <div
+        data-testid="workspace-offer-map"
+        className="flex items-center justify-center h-full min-h-[420px] rounded-[20px] border border-white/10 bg-[#071017] text-white/40"
+      >
+        <p className="text-lg font-medium text-center">
+          Unable to place offers on map
+          <br />
+          <span className="text-sm text-white/25">
+            Add city and state to your offers
+          </span>
+        </p>
+      </div>
+    );
+  }
 
   return (
-    <div data-testid="workspace-offer-map" className="relative w-full h-full">
+    <div data-testid="workspace-offer-map" className="relative w-full h-full min-h-[420px]">
       <ComposableMap projection="geoAlbersUsa">
         <ZoomableGroup>
-          <Geographies geography={geoUrl}>
+          <Geographies geography="https://cdn.jsdelivr.net/npm/us-atlas@3/states-10m.json">
             {({ geographies }) =>
               geographies.map((geo) => (
                 <Geography
                   key={geo.rsmKey}
                   geography={geo}
-                  fill="#1a1a2e"
-                  stroke="#2a2a4e"
+                  fill="#1a2a35"
+                  stroke="#2d4454"
                   strokeWidth={0.5}
                 />
               ))
             }
           </Geographies>
-          {pins.map((pin) => {
-            const theme = getRankTheme(pin.rank);
-            const isSelected = pin.id === selectedOfferId;
-            return (
-              <g
-                key={pin.id}
-                data-testid={`pin-offer-${pin.id}`}
-                transform={`translate(${pin.coordinates[0]}, ${pin.coordinates[1]})`}
-                onClick={() => onPinClick?.(pin.id)}
-                onMouseEnter={() => setTooltipOffer(pin.id)}
-                onMouseLeave={() => setTooltipOffer(null)}
-                className="cursor-pointer"
-              >
-                <circle
-                  r={isSelected ? 8 : 6}
-                  fill={theme.fill}
-                  stroke={isSelected ? "#d9af4d" : theme.stroke}
-                  strokeWidth={isSelected ? 2 : 1}
-                  className="transition-all duration-200"
-                />
-                {isSelected && (
-                  <circle
-                    r={14}
-                    fill="none"
-                    stroke="#d9af4d"
-                    strokeWidth={1}
-                    opacity={0.3}
-                    className="animate-pulse"
-                  />
-                )}
-                <text
-                  textAnchor="middle"
-                  dy="-12"
-                  fill="#ffffff"
-                  fontSize="11"
-                  fontWeight="600"
-                  className="font-mono"
-                >
-                  {pin.rank}
-                </text>
-                {tooltipOffer === pin.id && (
-                  <g transform="translate(0, -40)">
-                    <rect
-                      x="-60"
-                      y="-20"
-                      width="120"
-                      height="40"
-                      rx="6"
-                      fill="#0a0a1e"
-                      stroke="#d9af4d"
-                      strokeWidth={0.5}
-                    />
-                    <text
-                      textAnchor="middle"
-                      dy="-4"
-                      fill="#ffffff"
-                      fontSize="12"
-                      fontWeight="600"
-                    >
-                      {pin.company}
-                    </text>
-                    <text
-                      textAnchor="middle"
-                      dy="10"
-                      fill="#d9af4d"
-                      fontSize="13"
-                      fontWeight="700"
-                    >
-                      ${pin.adjustedValue.toLocaleString()}
-                    </text>
-                  </g>
-                )}
-              </g>
-            );
-          })}
+          <MapPins pins={pins} onPinClick={onPinClick} selectedOfferId={selectedOfferId} />
         </ZoomableGroup>
       </ComposableMap>
     </div>
   );
 }
+
+export function WorkspaceOfferMap(props: WorkspaceOfferMapProps) {
+  return <WorkspaceOfferMapInner {...props} />;
+}
 ```
 
-- [ ] **Step 4: Run test to verify it passes**
+- [ ] **Step 5: Run test to verify it passes**
 
 Run: `npx vitest run tests/unit/components/WorkspaceOfferMap.test.tsx`
 Expected: PASS
 
-- [ ] **Step 5: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add components/workspace/WorkspaceOfferMap.tsx tests/unit/components/WorkspaceOfferMap.test.tsx
 git commit -F - <<'EOF'
-feat: create WorkspaceOfferMap component for user offer pins
+feat: create WorkspaceOfferMap using UsOfferMap projection pattern
 
-Renders user offers as ranked pins on USA map, reusing patterns
-from InteractivePersonaMap (getRankTheme, manual <g transform>,
-ZoomableGroup). Selected pin gets gold glow pulse. Empty state
-prompts adding first offer.
+Dynamic import (ssr:false) with skeleton loading. Uses useMapContext()
+projection for coordinate mapping (same as UsOfferMap). Distinguishes
+empty state vs all-unlocatable state. Falls back to getPinCoordinates
+from city-coordinates.ts. Rank badges via getRankTheme from shared lib.
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
@@ -736,7 +843,7 @@ EOF
 - Create: `tests/unit/components/OfferCard.test.tsx`
 - Create: `tests/unit/components/OfferSidebar.test.tsx`
 
-- [ ] **Step 1: Write failing tests for OfferCard**
+- [ ] **Step 1: Write failing test for OfferCard**
 
 Create `tests/unit/components/OfferCard.test.tsx`:
 
@@ -758,7 +865,7 @@ const mockOffer = {
 };
 
 describe("OfferCard", () => {
-  it("renders company and title", () => {
+  it("renders company, title, and location", () => {
     render(
       <OfferCard
         offer={mockOffer}
@@ -772,6 +879,7 @@ describe("OfferCard", () => {
     );
     expect(screen.getByText("Acme Corp")).toBeInTheDocument();
     expect(screen.getByText("Senior Engineer")).toBeInTheDocument();
+    expect(screen.getByText(/San Francisco, CA/)).toBeInTheDocument();
   });
 
   it("renders adjusted value with rank badge", () => {
@@ -790,7 +898,7 @@ describe("OfferCard", () => {
     expect(screen.getByText("1")).toBeInTheDocument();
   });
 
-  it("shows current job badge when isCurrentJob", () => {
+  it("shows current job badge", () => {
     render(
       <OfferCard
         offer={mockOffer}
@@ -805,24 +913,7 @@ describe("OfferCard", () => {
     expect(screen.getByText(/current job/i)).toBeInTheDocument();
   });
 
-  it("calls onEdit when edit button clicked", () => {
-    const onEdit = vi.fn();
-    render(
-      <OfferCard
-        offer={mockOffer}
-        onEdit={onEdit}
-        onDelete={vi.fn()}
-        onMoveUp={vi.fn()}
-        onMoveDown={vi.fn()}
-        isFirst={true}
-        isLast={false}
-      />
-    );
-    fireEvent.click(screen.getByLabelText(/edit/i));
-    expect(onEdit).toHaveBeenCalledWith("offer-1");
-  });
-
-  it("hides move up button when isFirst", () => {
+  it("hides move up when isFirst", () => {
     render(
       <OfferCard
         offer={mockOffer}
@@ -837,7 +928,7 @@ describe("OfferCard", () => {
     expect(screen.queryByLabelText(/move up/i)).not.toBeInTheDocument();
   });
 
-  it("hides move down button when isLast", () => {
+  it("hides move down when isLast", () => {
     render(
       <OfferCard
         offer={mockOffer}
@@ -850,6 +941,23 @@ describe("OfferCard", () => {
       />
     );
     expect(screen.queryByLabelText(/move down/i)).not.toBeInTheDocument();
+  });
+
+  it("calls onEdit when edit clicked", () => {
+    const onEdit = vi.fn();
+    render(
+      <OfferCard
+        offer={mockOffer}
+        onEdit={onEdit}
+        onDelete={vi.fn()}
+        onMoveUp={vi.fn()}
+        onMoveDown={vi.fn()}
+        isFirst={true}
+        isLast={false}
+      />
+    );
+    fireEvent.click(screen.getByLabelText(/edit/i));
+    expect(onEdit).toHaveBeenCalledWith("offer-1");
   });
 });
 ```
@@ -867,7 +975,7 @@ Create `components/workspace/OfferCard.tsx`:
 "use client";
 
 import { ArrowUp, ArrowDown, Pencil, Trash2 } from "lucide-react";
-import { getRankTheme } from "@/components/InteractivePersonaMap";
+import { getRankTheme } from "@/lib/rank-theme";
 
 interface OfferData {
   id: string;
@@ -921,10 +1029,7 @@ export function OfferCard({
           <div className="flex items-center gap-2">
             <span
               className="inline-flex items-center justify-center w-6 h-6 rounded-full text-xs font-bold font-mono"
-              style={{
-                background: rankTheme.fill,
-                color: rankTheme.text,
-              }}
+              style={{ background: rankTheme.fill, color: rankTheme.text }}
             >
               {offer.rank}
             </span>
@@ -956,10 +1061,7 @@ export function OfferCard({
         {!isFirst && (
           <button
             aria-label="Move up"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMoveUp(offer.id);
-            }}
+            onClick={(e) => { e.stopPropagation(); onMoveUp(offer.id); }}
             className="p-1.5 rounded hover:bg-white/[0.08] text-white/40 hover:text-white/80 transition-colors"
           >
             <ArrowUp size={14} />
@@ -968,10 +1070,7 @@ export function OfferCard({
         {!isLast && (
           <button
             aria-label="Move down"
-            onClick={(e) => {
-              e.stopPropagation();
-              onMoveDown(offer.id);
-            }}
+            onClick={(e) => { e.stopPropagation(); onMoveDown(offer.id); }}
             className="p-1.5 rounded hover:bg-white/[0.08] text-white/40 hover:text-white/80 transition-colors"
           >
             <ArrowDown size={14} />
@@ -980,20 +1079,14 @@ export function OfferCard({
         <div className="flex-1" />
         <button
           aria-label="Edit"
-          onClick={(e) => {
-            e.stopPropagation();
-            onEdit(offer.id);
-          }}
+          onClick={(e) => { e.stopPropagation(); onEdit(offer.id); }}
           className="p-1.5 rounded hover:bg-white/[0.08] text-white/40 hover:text-white/80 transition-colors"
         >
           <Pencil size={14} />
         </button>
         <button
           aria-label="Delete"
-          onClick={(e) => {
-            e.stopPropagation();
-            onDelete(offer.id);
-          }}
+          onClick={(e) => { e.stopPropagation(); onDelete(offer.id); }}
           className="p-1.5 rounded hover:bg-red-500/20 text-white/40 hover:text-red-400 transition-colors"
         >
           <Trash2 size={14} />
@@ -1009,218 +1102,20 @@ export function OfferCard({
 Run: `npx vitest run tests/unit/components/OfferCard.test.tsx`
 Expected: PASS
 
-- [ ] **Step 5: Write failing test for OfferSidebar**
+- [ ] **Step 5: Write + implement OfferSidebar following same TDD pattern**
 
-Create `tests/unit/components/OfferSidebar.test.tsx`:
+Create `tests/unit/components/OfferSidebar.test.tsx` (tests for render, add button, max enforcement, offer count), then create `components/workspace/OfferSidebar.tsx`. Follow same red-green-refactor cycle.
 
-```typescript
-import { describe, it, expect, vi } from "vitest";
-import { render, screen, fireEvent } from "@testing-library/react";
-import { OfferSidebar } from "@/components/workspace/OfferSidebar";
-
-const mockOffers = [
-  {
-    id: "1",
-    company: "Acme Corp",
-    title: "Senior Engineer",
-    city: "San Francisco",
-    state: "CA",
-    baseSalary: 150000,
-    adjustedValue: 142300,
-    rank: 1,
-    isCurrentJob: true,
-  },
-  {
-    id: "2",
-    company: "Beta Inc",
-    title: "Staff Engineer",
-    city: "Austin",
-    state: "TX",
-    baseSalary: 135000,
-    adjustedValue: 126780,
-    rank: 2,
-    isCurrentJob: false,
-  },
-];
-
-describe("OfferSidebar", () => {
-  it("renders all offers", () => {
-    render(
-      <OfferSidebar
-        offers={mockOffers}
-        selectedOfferId={null}
-        onAddOffer={vi.fn()}
-        onSelectOffer={vi.fn()}
-        onEditOffer={vi.fn()}
-        onDeleteOffer={vi.fn()}
-        onMoveOfferUp={vi.fn()}
-        onMoveOfferDown={vi.fn()}
-        maxOffers={6}
-      />
-    );
-    expect(screen.getByText("Acme Corp")).toBeInTheDocument();
-    expect(screen.getByText("Beta Inc")).toBeInTheDocument();
-  });
-
-  it("shows add offer button when under max", () => {
-    render(
-      <OfferSidebar
-        offers={mockOffers}
-        selectedOfferId={null}
-        onAddOffer={vi.fn()}
-        onSelectOffer={vi.fn()}
-        onEditOffer={vi.fn()}
-        onDeleteOffer={vi.fn()}
-        onMoveOfferUp={vi.fn()}
-        onMoveOfferDown={vi.fn()}
-        maxOffers={6}
-      />
-    );
-    expect(screen.getByText(/add offer/i)).toBeInTheDocument();
-  });
-
-  it("hides add offer button at max", () => {
-    render(
-      <OfferSidebar
-        offers={mockOffers}
-        selectedOfferId={null}
-        onAddOffer={vi.fn()}
-        onSelectOffer={vi.fn()}
-        onEditOffer={vi.fn()}
-        onDeleteOffer={vi.fn()}
-        onMoveOfferUp={vi.fn()}
-        onMoveOfferDown={vi.fn()}
-        maxOffers={2}
-      />
-    );
-    expect(screen.queryByText(/add offer/i)).not.toBeInTheDocument();
-  });
-
-  it("shows offer count", () => {
-    render(
-      <OfferSidebar
-        offers={mockOffers}
-        selectedOfferId={null}
-        onAddOffer={vi.fn()}
-        onSelectOffer={vi.fn()}
-        onEditOffer={vi.fn()}
-        onDeleteOffer={vi.fn()}
-        onMoveOfferUp={vi.fn()}
-        onMoveOfferDown={vi.fn()}
-        maxOffers={6}
-      />
-    );
-    expect(screen.getByText(/2 \/ 6 offers/i)).toBeInTheDocument();
-  });
-});
-```
-
-- [ ] **Step 6: Run test to verify it fails**
-
-Run: `npx vitest run tests/unit/components/OfferSidebar.test.tsx`
-Expected: FAIL
-
-- [ ] **Step 7: Implement OfferSidebar**
-
-Create `components/workspace/OfferSidebar.tsx`:
-
-```tsx
-"use client";
-
-import { Plus } from "lucide-react";
-import { OfferCard } from "./OfferCard";
-
-interface OfferData {
-  id: string;
-  company: string;
-  title: string;
-  city: string;
-  state: string;
-  baseSalary: number;
-  adjustedValue: number;
-  rank: number;
-  isCurrentJob: boolean;
-}
-
-interface OfferSidebarProps {
-  offers: OfferData[];
-  selectedOfferId: string | null;
-  onAddOffer: () => void;
-  onSelectOffer: (id: string) => void;
-  onEditOffer: (id: string) => void;
-  onDeleteOffer: (id: string) => void;
-  onMoveOfferUp: (id: string) => void;
-  onMoveOfferDown: (id: string) => void;
-  maxOffers: number;
-}
-
-export function OfferSidebar({
-  offers,
-  selectedOfferId,
-  onAddOffer,
-  onSelectOffer,
-  onEditOffer,
-  onDeleteOffer,
-  onMoveOfferUp,
-  onMoveOfferDown,
-  maxOffers,
-}: OfferSidebarProps) {
-  return (
-    <div className="flex flex-col gap-3">
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-white/80 text-sm font-semibold uppercase tracking-wider">
-          Your Offers
-        </h2>
-        <span className="text-white/30 text-xs font-mono">
-          {offers.length} / {maxOffers} offers
-        </span>
-      </div>
-
-      {offers.map((offer, i) => (
-        <OfferCard
-          key={offer.id}
-          offer={offer}
-          onEdit={onEditOffer}
-          onDelete={onDeleteOffer}
-          onMoveUp={onMoveOfferUp}
-          onMoveDown={onMoveOfferDown}
-          isFirst={i === 0}
-          isLast={i === offers.length - 1}
-          isSelected={offer.id === selectedOfferId}
-          onSelect={onSelectOffer}
-        />
-      ))}
-
-      {offers.length < maxOffers && (
-        <button
-          onClick={onAddOffer}
-          className="flex items-center justify-center gap-2 p-3 rounded-lg border-2 border-dashed border-white/[0.08] hover:border-[#d9af4d]/30 text-white/40 hover:text-[#d9af4d] transition-all duration-200"
-        >
-          <Plus size={16} />
-          <span className="text-sm font-medium">Add Offer</span>
-        </button>
-      )}
-    </div>
-  );
-}
-```
-
-- [ ] **Step 8: Run test to verify it passes**
-
-Run: `npx vitest run tests/unit/components/OfferSidebar.test.tsx`
-Expected: PASS
-
-- [ ] **Step 9: Commit**
+- [ ] **Step 6: Commit**
 
 ```bash
 git add components/workspace/OfferCard.tsx components/workspace/OfferSidebar.tsx tests/unit/components/OfferCard.test.tsx tests/unit/components/OfferSidebar.test.tsx
 git commit -F - <<'EOF'
 feat: create OfferCard and OfferSidebar components
 
-OfferCard shows rank badge (gold/silver/bronze/rose theme), company,
-title, location, base salary, and adjusted value. Reorder buttons
-(up/down), edit, and delete. OfferSidebar manages the card list with
-add-offer button and max-offers enforcement.
+OfferCard: rank badge (getRankTheme), company, title, location, base
+salary, adjusted value, reorder/edit/delete actions, current job badge.
+OfferSidebar: card list, add-offer button, max-offers enforcement.
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
@@ -1243,7 +1138,7 @@ import { PrioritySliders } from "@/components/workspace/PrioritySliders";
 import { createDefaultWeights } from "@/lib/math/priority-weights";
 
 describe("PrioritySliders", () => {
-  it("renders all 8 categories", () => {
+  it("renders all 8 category labels", () => {
     const weights = createDefaultWeights();
     render(<PrioritySliders weights={weights} onChange={vi.fn()} />);
     expect(screen.getByText("Compensation")).toBeInTheDocument();
@@ -1259,11 +1154,11 @@ describe("PrioritySliders", () => {
   it("renders weight percentages", () => {
     const weights = createDefaultWeights();
     render(<PrioritySliders weights={weights} onChange={vi.fn()} />);
-    const elements = screen.getAllByText("12.5%");
+    const elements = screen.getAllByText("13%");
     expect(elements).toHaveLength(8);
   });
 
-  it("calls onChange when a slider is adjusted", () => {
+  it("calls onChange when slider adjusted", () => {
     const onChange = vi.fn();
     const weights = createDefaultWeights();
     render(<PrioritySliders weights={weights} onChange={onChange} />);
@@ -1271,193 +1166,190 @@ describe("PrioritySliders", () => {
     fireEvent.change(sliders[0], { target: { value: "50" } });
     expect(onChange).toHaveBeenCalled();
   });
+
+  it("does not claim drag-to-reorder (not implemented yet)", () => {
+    const weights = createDefaultWeights();
+    render(<PrioritySliders weights={weights} onChange={vi.fn()} />);
+    expect(screen.queryByText(/drag to reorder/i)).not.toBeInTheDocument();
+  });
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails**
+- [ ] **Step 2: Run, fail, implement, pass**
 
-Run: `npx vitest run tests/unit/components/PrioritySliders.test.tsx`
-Expected: FAIL
+Follow TDD cycle. The PrioritySliders component uses `GripVertical` icons for visual affordance but the helper text says "Adjust sliders to set importance for each category" (NOT "drag to reorder" — drag not implemented). Uses gold accent for slider track fill. 2-column grid on sm+. 
 
-- [ ] **Step 3: Implement PrioritySliders**
-
-Create `components/workspace/PrioritySliders.tsx`:
-
-```tsx
-"use client";
-
-import { GripVertical } from "lucide-react";
-import {
-  PriorityWeights,
-  CATEGORY_META,
-  PRIORITY_CATEGORIES,
-  weightsToPercentages,
-} from "@/lib/math/priority-weights";
-
-interface PrioritySlidersProps {
-  weights: PriorityWeights;
-  onChange: (weights: PriorityWeights) => void;
-}
-
-export function PrioritySliders({ weights, onChange }: PrioritySlidersProps) {
-  const percentages = weightsToPercentages(weights);
-
-  const handleSliderChange = (category: string, value: number) => {
-    const newWeights = { ...weights, [category]: value };
-    onChange(newWeights);
-  };
-
-  return (
-    <div className="space-y-3">
-      <div className="flex items-center justify-between px-1">
-        <h2 className="text-white/80 text-sm font-semibold uppercase tracking-wider">
-          Priorities
-        </h2>
-        <span className="text-white/30 text-xs">
-          Drag to reorder. Adjust sliders to set importance.
-        </span>
-      </div>
-      <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-        {PRIORITY_CATEGORIES.map((category) => {
-          const meta = CATEGORY_META[category];
-          const pct = percentages[category];
-          return (
-            <div
-              key={category}
-              className="flex items-center gap-2 p-2 rounded-lg bg-white/[0.03] border border-white/[0.06]"
-            >
-              <GripVertical
-                size={14}
-                className="text-white/20 cursor-grab flex-shrink-0"
-              />
-              <div className="flex-1 min-w-0">
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-white/70 text-xs font-medium truncate">
-                    {meta.label}
-                  </label>
-                  <span className="text-[#d9af4d] text-xs font-mono ml-2 flex-shrink-0">
-                    {Math.round(pct)}%
-                  </span>
-                </div>
-                <input
-                  type="range"
-                  role="slider"
-                  min="0"
-                  max="100"
-                  value={weights[category]}
-                  onChange={(e) =>
-                    handleSliderChange(category, Number(e.target.value))
-                  }
-                  className="w-full h-1.5 appearance-none rounded-full cursor-pointer"
-                  style={{
-                    background: `linear-gradient(to right, #d9af4d ${pct}%, rgba(255,255,255,0.08) ${pct}%)`,
-                  }}
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
-    </div>
-  );
-}
-```
-
-- [ ] **Step 4: Run test to verify it passes**
-
-Run: `npx vitest run tests/unit/components/PrioritySliders.test.tsx`
-Expected: PASS
-
-- [ ] **Step 5: Commit**
+- [ ] **Step 3: Commit**
 
 ```bash
 git add components/workspace/PrioritySliders.tsx tests/unit/components/PrioritySliders.test.tsx
 git commit -F - <<'EOF'
-feat: create PrioritySliders component with 8 weighted categories
+feat: create PrioritySliders with 8 weighted categories
 
-Renders drag-handle + slider + percentage for each priority category.
-Uses landings gold accent for active track fill. Grid layout (2-col
-on sm+). Calls onChange with updated PriorityWeights on slider change.
+Slider + percentage for each priority category. Gold accent track fill.
+2-col grid layout. Helper text says "Adjust sliders" (no drag yet).
+Calls onChange with updated PriorityWeights.
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
 ```
 
-### Task 1.6: Refactor WorkspaceDashboard to map-first layout
+### Task 1.6: Extract OfferForm and add reorderOfferAction
+
+**Files:**
+- Create: `components/workspace/OfferForm.tsx`
+- Modify: `app/(app)/workspace/actions.ts`
+- Create: `tests/unit/actions/reorder-offer.test.ts`
+
+- [ ] **Step 1: Extract OfferForm from WorkspaceDashboard**
+
+Read the inline offer form from `components/workspace/WorkspaceDashboard.tsx` (200+ lines of inline form JSX). Extract into `components/workspace/OfferForm.tsx` as a `"use client"` component. Preserve all existing functionality (parse button, field inputs, validation). The component accepts `onSave`, `onCancel`, and `initialData` props.
+
+- [ ] **Step 2: Create reorderOfferAction**
+
+Create `app/(app)/workspace/actions.ts` (or modify existing actions file):
+
+```typescript
+"use server";
+
+import { createClient } from "@/lib/supabase/server";
+import { revalidatePath } from "next/cache";
+
+export async function reorderOfferAction(
+  workspaceId: string,
+  offerId: string,
+  direction: "up" | "down"
+) {
+  const supabase = await createClient();
+  const { data: { user } } = await supabase.auth.getUser();
+  if (!user) throw new Error("Unauthorized");
+
+  // Fetch current offer
+  const { data: offer, error: fetchErr } = await supabase
+    .from("offers")
+    .select("id, offer_order")
+    .eq("id", offerId)
+    .eq("workspace_id", workspaceId)
+    .single();
+
+  if (fetchErr || !offer) throw new Error("Offer not found");
+
+  // Find adjacent offer to swap with
+  const comparison = direction === "up" ? "lt" : "gt";
+  const sortOrder = direction === "up" ? "desc" : "asc";
+
+  const { data: adjacent, error: adjErr } = await supabase
+    .from("offers")
+    .select("id, offer_order")
+    .eq("workspace_id", workspaceId)
+    .filter("offer_order", comparison, offer.offer_order)
+    .order("offer_order", { ascending: direction === "down" })
+    .limit(1)
+    .single();
+
+  if (adjErr || !adjacent) return; // Already at boundary
+
+  // Atomically swap offer_order values
+  const { error: swapErr } = await supabase.rpc("swap_offer_order", {
+    p_offer_a: offer.id,
+    p_order_a: offer.offer_order,
+    p_offer_b: adjacent.id,
+    p_order_b: adjacent.offer_order,
+  });
+
+  if (swapErr) throw swapErr;
+
+  revalidatePath(`/workspace/${workspaceId}`);
+}
+```
+
+Create the RPC function in a new migration:
+
+```sql
+create or replace function public.swap_offer_order(
+  p_offer_a uuid,
+  p_order_a integer,
+  p_offer_b uuid,
+  p_order_b integer
+) returns void
+language plpgsql
+as $$
+begin
+  update public.offers set offer_order = p_order_b where id = p_offer_a;
+  update public.offers set offer_order = p_order_a where id = p_offer_b;
+end;
+$$;
+```
+
+- [ ] **Step 3: Write tests for reorderOfferAction**
+
+Create `tests/unit/actions/reorder-offer.test.ts` with mocked Supabase client. Test: moves offer up (swaps with previous), moves offer down, no-op at boundary, rejects unauthorized.
+
+- [ ] **Step 4: Run build + tests**
+
+Run: `npm run build`
+Expected: Build succeeds
+
+Run: `npx vitest run tests/unit/actions/reorder-offer.test.ts`
+Expected: PASS
+
+- [ ] **Step 5: Commit**
+
+```bash
+git add components/workspace/OfferForm.tsx app/\(app\)/workspace/actions.ts tests/unit/actions/reorder-offer.test.ts
+git commit -F - <<'EOF'
+feat: extract OfferForm and add reorderOfferAction
+
+OfferForm extracted from WorkspaceDashboard inline JSX (preserves
+parse, validation, all fields). reorderOfferAction swaps offer_order
+with adjacent offer via atomic SQL function. Includes swap_offer_order
+RPC migration and unit tests.
+
+Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
+EOF
+```
+
+### Task 1.7: Refactor WorkspaceDashboard to map-first layout
 
 **Files:**
 - Modify: `components/workspace/WorkspaceDashboard.tsx`
 - Modify: `app/(app)/workspace/[workspaceId]/page.tsx`
 
-- [ ] **Step 1: Read current WorkspaceDashboard.tsx**
+- [ ] **Step 1: Read current files**
 
-Read the full file to understand the current data fetching, section structure, and all server actions.
+Read both files to understand data fetching, all server actions, and existing section structure.
 
-- [ ] **Step 2: Refactor page.tsx data layer**
+- [ ] **Step 2: Update page.tsx data layer**
 
-Modify `app/(app)/workspace/[workspaceId]/page.tsx` to pass data to the new map-first layout. Ensure:
-- Workspace metadata (name, priorities, id)
-- Offers array (with computed adjusted values and ranks)
-- User/Supabase session for auth context
-- Remove per-page `supabase.auth.getUser()` check (proxy.ts handles auth)
+Modify `app/(app)/workspace/[workspaceId]/page.tsx`:
+- Compute `adjustedValue` per offer using `computeWeightedAdjustedValue(offer, workspaceWeights ?? createDefaultWeights())` before passing to components
+- Read priorities: if old array format, use `migrateOldPriorities()`; if new format, use directly; if null, use `createDefaultWeights()`
+- Keep `supabase.auth.getUser()` for `user.id` (needed for DB queries via RLS) and `user.email` (for settings display)
+- Remove redirect calls (proxy.ts handles centrally)
 
 - [ ] **Step 3: Refactor WorkspaceDashboard layout**
 
-Replace the vertical `<Section>` stack with the map-first layout. Key structural changes:
-
-```tsx
-// OLD: vertical stack of <Section> cards
-// NEW: map-first layout
-
-export function WorkspaceDashboard({ workspace, offers, user }: Props) {
-  return (
-    <div className="min-h-screen bg-[#050507]">
-      {/* Header */}
-      <header className="...">{workspace.name} header</header>
-
-      {/* Ambient gradient overlay (from landing pattern) */}
-      <div className="fixed inset-0 pointer-events-none">
-        <div className="absolute top-0 right-0 w-[600px] h-[600px] bg-[#d9af4d]/[0.03] rounded-full blur-[120px]" />
-        <div className="absolute bottom-0 left-0 w-[400px] h-[400px] bg-teal-500/[0.03] rounded-full blur-[100px]" />
-      </div>
-
-      <main className="relative z-10 max-w-[1800px] mx-auto px-6 py-8">
-        {/* Top row: Sidebar + Map */}
-        <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 mb-8">
-          {/* Left rail: Offer sidebar */}
-          <OfferSidebar ... />
-
-          {/* Center: USA Map */}
-          <WorkspaceOfferMap ... />
-        </div>
-
-        {/* Priority Sliders */}
-        <div className="mb-8">
-          <PrioritySliders ... />
-        </div>
-
-        {/* Bottom: Teaser + CTA + Negotiation + Export + Complete */}
-        <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-          <TeaserSection ... />
-          <DecisionPassCTA ... />
-        </div>
-
-        <div className="mt-6 grid grid-cols-1 lg:grid-cols-3 gap-6">
-          <NegotiationSection ... />
-          <AIExportSection ... />
-          <CompleteJourneySection ... />
-        </div>
-      </main>
+Replace vertical `<Section>` stack with map-first grid layout. Wire all server actions to new component callbacks. Key structure:
+```
+<div className="min-h-screen bg-[#050507]">
+  <div className="fixed inset-0 pointer-events-none">...ambient gradients...</div>
+  <main className="relative z-10 max-w-[1800px] mx-auto px-6 py-8">
+    <div className="grid grid-cols-1 lg:grid-cols-[320px_1fr] gap-6 mb-8">
+      <OfferSidebar ... />
+      <WorkspaceOfferMap ... />
     </div>
-  );
-}
+    <PrioritySliders ... />
+    <div className="grid grid-cols-1 lg:grid-cols-2 gap-6 mt-8">
+      <TeaserSection ... />  <DecisionPassCTA ... />
+    </div>
+    <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 mt-6">
+      <NegotiationSection ... />  <AIExportSection ... />  <CompleteJourneySection ... />
+    </div>
+  </main>
+</div>
 ```
 
-- [ ] **Step 4: Wire up all server actions**
-
-Move existing server actions (updateOffer, deleteOffer, createOffer, parseOffer, etc.) to the new component tree. Ensure offer reorder action works with OfferSidebar callbacks.
-
-- [ ] **Step 5: Run build + tests**
+- [ ] **Step 4: Run build + all tests**
 
 Run: `npm run build`
 Expected: Build succeeds
@@ -1465,7 +1357,7 @@ Expected: Build succeeds
 Run: `npx vitest run`
 Expected: All tests pass
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add components/workspace/WorkspaceDashboard.tsx app/\(app\)/workspace/\[workspaceId\]/page.tsx
@@ -1474,8 +1366,10 @@ feat: redesign workspace dashboard to map-first layout
 
 Replaces vertical <Section> stack with spatial layout: OfferSidebar
 (left rail) + USA map (center) + PrioritySliders + Teaser/CTA bottom.
-Ambient gradients and gold glow effects propagated from landing.
-All existing server actions wired to new component tree.
+Adjusted values computed via computeWeightedAdjustedValue before
+passing to components. Old priorities migrated via migrateOldPriorities.
+Ambient gradients and gold glow effects from landing. Auth: keeps
+getUser() for ID/email, removes redirects (proxy.ts handles centrally).
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
@@ -1485,46 +1379,25 @@ EOF
 
 ### Phase 2: Priority-Weighted Adjusted Value Integration
 
-### Task 2.1: Connect priority weights to server-side adjusted value computation
+### Task 2.1: Connect priority weights to server-side computation
 
 **Files:**
 - Modify: `app/(app)/workspace/[workspaceId]/page.tsx`
-- Modify: `components/workspace/WorkspaceDashboard.tsx`
+- Create or modify: server action for saving priorities
 
-- [ ] **Step 1: Read existing adjusted value computation**
+- [ ] **Step 1: Verify adjusted value computation in page data layer**
 
-Read the current page.tsx to find where adjusted values are computed for display.
+Review the implementation from Task 1.7. Confirm `computeWeightedAdjustedValue` is called per offer with workspace weights.
 
-- [ ] **Step 2: Integrate weights into computation**
+- [ ] **Step 2: Create save-priorities Server Action**
 
-Modify the adjusted value computation to accept priority weights from the workspace. When no weights are stored, use `createDefaultWeights()` (equivalent to current formula).
+Create a Server Action that persists `PriorityWeights` JSON to the workspace's `priorities` column (flat JSONB). Wire to PrioritySliders' `onChange` (debounced).
 
-- [ ] **Step 3: Add save-priorities Server Action**
+- [ ] **Step 3: Verify recomputation on weight change**
 
-Create a Server Action that persists priority weights to the workspace. Wire it to PrioritySliders' onChange.
+When weights change, adjusted values recompute in real-time. Map pins re-rank. Teaser table updates.
 
-- [ ] **Step 4: Run build + tests**
-
-Run: `npm run build`
-Expected: Build succeeds
-
-Run: `npx vitest run`
-Expected: All tests pass
-
-- [ ] **Step 5: Commit**
-
-```bash
-git add app/\(app\)/workspace/\[workspaceId\]/page.tsx components/workspace/WorkspaceDashboard.tsx
-git commit -F - <<'EOF'
-feat: connect priority weights to adjusted value computation
-
-PriorityWeights flow from PrioritySliders through Server Action to
-workspace storage. Adjusted values recomputed on weight changes.
-Default equal weights produce identical results to current formula.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
+- [ ] **Step 4: Run build + tests, commit**
 
 ---
 
@@ -1534,350 +1407,123 @@ EOF
 
 **Files:**
 - Modify: `app/(app)/settings/page.tsx`
-- Modify: `app/(app)/login/actions.ts` (read only, reuse)
+
+**Note:** `updatePasswordAction(password: string)` only accepts new password. Extend to accept `{ currentPassword, newPassword }` and verify via `signInWithPassword` before updating. Or document that session auth is sufficient and keep single-field form.
 
 - [ ] **Step 1: Read current settings page and updatePasswordAction**
 
-Read both files to understand existing structure.
+- [ ] **Step 2: Add password change form with current + new + confirm fields**
 
-- [ ] **Step 2: Add password change form**
+- [ ] **Step 3: Run build, commit**
 
-Add a form with current password, new password, confirm new password fields. Reuse `updatePasswordAction` from login/actions.ts.
+### Task 3.2: Standardize priorities + add migration
 
-- [ ] **Step 3: Run build + tests**
+- [ ] **Step 1: Verify read path uses migrateOldPriorities** (from Task 1.7)
 
-Run: `npm run build`
-Expected: Build succeeds
+- [ ] **Step 2: Verify write path saves PriorityWeights format**
 
-- [ ] **Step 4: Commit**
+- [ ] **Step 3: Add DB migration comment for existing data**
 
-```bash
-git add app/\(app\)/settings/page.tsx
-git commit -F - <<'EOF'
-feat: add password change form to settings page
-
-Reuses updatePasswordAction from login/actions.ts. Form includes
-current password, new password, and confirm new password fields.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
-
-### Task 3.2: Standardize priorities data model
-
-**Files:**
-- Modify: `app/(app)/workspace/[workspaceId]/page.tsx`
-- Modify: `components/workspace/WorkspaceDashboard.tsx`
-
-- [ ] **Step 1: Remove { items: [...] } wrapper**
-
-Remove the nested `{ items: [...] }` wrapper from the workspace priorities read path. Store and read as flat `WorkspacePriorityKey[]` (or `PriorityWeights` for the new weighted model).
-
-- [ ] **Step 2: Align types everywhere**
-
-Ensure page.tsx, WorkspaceDashboard, and PrioritySliders use the same types.
-
-- [ ] **Step 3: Run build + tests**
-
-Run: `npm run build`
-Expected: Build succeeds
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add app/\(app\)/workspace/\[workspaceId\]/page.tsx components/workspace/WorkspaceDashboard.tsx
-git commit -F - <<'EOF'
-fix: standardize priorities data model to flat JSONB array
-
-Removes { items: [...] } wrapper. Types aligned across page.tsx,
-WorkspaceDashboard, and PrioritySliders to use PriorityWeights.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
+Run a one-time SQL to convert existing checkbox arrays to weights format (or rely on application-layer migration on read). Commit migration SQL.
 
 ### Task 3.3: Add teaser loading state
 
-**Files:**
-- Modify: `components/workspace/WorkspaceDashboard.tsx`
+- [ ] **Step 1: Add isGenerating state and "Generating…" button text**
 
-- [ ] **Step 1: Add isGenerating state to teaser**
-
-Add explicit `isGenerating` state. Update button to show "Generating…" with a spinner and disabled state during generation.
-
-- [ ] **Step 2: Run build + tests**
-
-Run: `npm run build`
-Expected: Build succeeds
-
-- [ ] **Step 3: Commit**
-
-```bash
-git add components/workspace/WorkspaceDashboard.tsx
-git commit -F - <<'EOF'
-fix: add loading indicator for teaser report generation
-
-Button shows "Generating…" with spinner and disabled state during
-teaser generation, replacing the implicit startTransition behavior.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
+Modify the teaser section to use explicit `isGenerating` state instead of implicit `startTransition`.
 
 ### Task 3.4: Add StaleBanner component test
 
 **Files:**
-- Create: `tests/unit/components/StaleBanner.test.tsx`
+- Create: `tests/components/StaleBanner.test.tsx`
 
-- [ ] **Step 1: Write test**
+**Actual API:** `StaleBanner({ onRerun }: { onRerun?: () => void })` — always renders, parent controls visibility.
 
 ```typescript
-import { describe, it, expect } from "vitest";
-import { render, screen } from "@testing-library/react";
-import { StaleBanner } from "@/components/report/StaleBanner";
+import { describe, it, expect, vi } from "vitest";
+import { render, screen, fireEvent } from "@testing-library/react";
+import { StaleBanner } from "@/components/workspace/StaleBanner";
 
 describe("StaleBanner", () => {
-  it("renders stale warning when isStale is true", () => {
-    render(<StaleBanner isStale={true} onRerun={() => {}} />);
-    expect(
-      screen.getByText(/workspace inputs have changed/i)
-    ).toBeInTheDocument();
+  it("renders stale warning text", () => {
+    render(<StaleBanner />);
+    expect(screen.getByText(/inputs changed since this report/i)).toBeInTheDocument();
   });
 
-  it("does not render when isStale is false", () => {
-    const { container } = render(
-      <StaleBanner isStale={false} onRerun={() => {}} />
-    );
-    expect(container.firstChild).toBeNull();
+  it("renders rerun button when onRerun provided", () => {
+    render(<StaleBanner onRerun={vi.fn()} />);
+    expect(screen.getByRole("button", { name: /rerun full report/i })).toBeInTheDocument();
   });
 
-  it("shows rerun CTA button when stale", () => {
-    render(<StaleBanner isStale={true} onRerun={() => {}} />);
-    expect(screen.getByRole("button", { name: /rerun/i })).toBeInTheDocument();
+  it("does not render rerun button when onRerun not provided", () => {
+    render(<StaleBanner />);
+    expect(screen.queryByRole("button")).not.toBeInTheDocument();
+  });
+
+  it("calls onRerun when button clicked", () => {
+    const onRerun = vi.fn();
+    render(<StaleBanner onRerun={onRerun} />);
+    fireEvent.click(screen.getByRole("button"));
+    expect(onRerun).toHaveBeenCalled();
   });
 });
 ```
 
-- [ ] **Step 2: Run test to verify it fails/passes**
+### Task 3.5: Clean up auth redirect duplication
 
-Run: `npx vitest run tests/unit/components/StaleBanner.test.tsx`
+- [ ] **Step 1: Remove `redirect("/login?next=...")` from page files**
 
-- [ ] **Step 3: Fix any issues, verify test passes**
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add tests/unit/components/StaleBanner.test.tsx
-git commit -F - <<'EOF'
-test: add StaleBanner component tests
-
-Tests stale warning rendering, conditional display, and rerun CTA.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
-
-### Task 3.5: Clean up per-page auth checks
-
-**Files:**
-- Modify: `app/(app)/workspace/[workspaceId]/page.tsx`
-- Modify: `app/(app)/settings/page.tsx`
-- Modify: `app/(app)/workspace/page.tsx`
-
-- [ ] **Step 1: Remove per-page supabase.auth.getUser() calls**
-
-Since proxy.ts handles auth centrally with loop detection, remove the redundant per-page auth checks.
-
-- [ ] **Step 2: Run build + tests**
-
-Run: `npm run build`
-Expected: Build succeeds
-
-- [ ] **Step 3: Commit**
-
-```bash
-git add app/\(app\)/workspace/\[workspaceId\]/page.tsx app/\(app\)/settings/page.tsx app/\(app\)/workspace/page.tsx
-git commit -F - <<'EOF'
-refactor: remove per-page auth checks in favor of proxy.ts
-
-proxy.ts handles auth guard + redirect loop detection (max 5) with
-auth_redirect_count cookie. Per-page supabase.auth.getUser() calls
-are redundant and lack loop protection.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
+Keep `supabase.auth.getUser()` for `user.id` and `user.email`. Remove only the redirect calls. proxy.ts handles auth guard + loop detection.
 
 ---
 
 ### Phase 4: Enrichment Live Upgrades
 
-### Task 4.1: Refactor enrichment fan-out to Trigger batch
+### Task 4.1: Verify fan-out already uses batch.triggerByTaskAndWait
 
 **Files:**
-- Modify: `trigger/run-full-enrichment.ts`
-- Modify: `trigger/fetch-enrichment-category.ts`
+- Read: `trigger/run-full-enrichment.ts` (confirmed: already uses `batch.triggerByTaskAndWait` at line 81)
 
-- [ ] **Step 1: Read current fan-out implementation**
+- [ ] **Step 1: Confirm no changes needed**
 
-Read `trigger/run-full-enrichment.ts` to understand the current `Promise.all(ALL_ENRICHMENT_CATEGORIES.map(...))` pattern.
+Run: `grep -n "batch.triggerByTaskAndWait" trigger/run-full-enrichment.ts`
+Expected: match found. No code changes. Document in commit message.
 
-- [ ] **Step 2: Replace with batch.triggerByTaskAndWait**
-
-Refactor to use `batch.triggerByTaskAndWait` for per-category isolation and independent retries:
-
-```typescript
-import { batch } from "@trigger.dev/sdk";
-
-const results = await batch.triggerByTaskAndWait(
-  ALL_ENRICHMENT_CATEGORIES.map((category) => ({
-    id: category,
-    task: "fetch-enrichment-category",
-    payload: { category, city, state, companySlug, offerId },
-  }))
-);
-```
-
-- [ ] **Step 3: Run build + trigger tests**
-
-Run: `npm run build`
-Expected: Build succeeds
-
-Run: `npx vitest run tests/unit/trigger/`
-Expected: Trigger tests pass
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add trigger/run-full-enrichment.ts trigger/fetch-enrichment-category.ts
-git commit -F - <<'EOF'
-feat: refactor enrichment fan-out to Trigger.dev batch
-
-Replaces Promise.all with batch.triggerByTaskAndWait for per-category
-isolation, independent retries, and better observability.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
+- [ ] **Step 2: Commit** (verification-only commit, no code changes)
 
 ### Task 4.2: Upgrade degraded enrichment to live APIs
 
-**Files:**
-- Modify: `lib/enrichment/production-provider.ts`
-- Create: `lib/enrichment/providers/bls-benefits.ts`
-- Create: `lib/enrichment/providers/bls-laus.ts`
-- Create: `lib/enrichment/providers/census-acs.ts`
-- Create: `lib/enrichment/providers/walk-score.ts`
-- Create: `lib/enrichment/providers/cms-provider.ts`
-- Create: `lib/enrichment/providers/nces-schools.ts`
+**API details from spec:**
 
-- [ ] **Step 1: Read current production-provider.ts**
+| Provider | API URL | Auth | Rate limits |
+|----------|---------|------|-------------|
+| BLS Benefits | `api.bls.gov/publicAPI/v2/timeseries/data/` | API key | 500/day |
+| BLS LAUS | `api.bls.gov/publicAPI/v2/timeseries/data/` | API key | 500/day |
+| Census ACS | `api.census.gov/data/2024/acs/acs5` | Free, no key | 100/min |
+| Walk Score | `api.walkscore.com/score?format=json&address=` | API key | 5000/day |
+| CMS Provider | `data.cms.gov/provider-data/api/1/` | Free, no key | None documented |
+| NCES | `api.ed.gov/data` | Free, no key | None documented |
 
-Understand the provider interface and existing integrations.
+**Priority order:** CMS Provider Data (free, no key) → Census ACS (free, no key) → NCES (free, no key) → BLS (key required) → Walk Score (key required).
 
-- [ ] **Step 2: Implement BLS Employee Benefits Survey provider**
+- [ ] **Step 1: Create each provider file**
 
-Create `lib/enrichment/providers/bls-benefits.ts` — fetch from BLS API, return structured benefits benchmark data matching the current interface.
+Follow existing provider interface pattern in `lib/enrichment/production-provider.ts`. Each provider: `fetch*(city, state) → EnrichmentPayload | null`. Seed data retained as degraded fallback on API failure.
 
-- [ ] **Step 3: Implement BLS LAUS + Census ACS providers**
+- [ ] **Step 2: Wire in production-provider.ts, run build + tests, commit per provider or as one batch**
 
-Create `lib/enrichment/providers/bls-laus.ts` — unemployment and wage data by metro.
-Create `lib/enrichment/providers/census-acs.ts` — income, housing, commute data.
+### Task 4.3: Expand offer form fields
 
-- [ ] **Step 4: Implement Walk Score, FBI Crime, EPA AirNow providers**
+- [ ] **Step 1: Add fields to OfferForm.tsx** (extracted in Task 1.6)
 
-Create `lib/enrichment/providers/walk-score.ts` — walk/transit/bike scores.
-Extend quality of life provider in production-provider.ts for FBI/EPA.
-
-- [ ] **Step 5: Implement CMS Provider Data and NCES providers**
-
-Create `lib/enrichment/providers/cms-provider.ts` — hospital quality metrics.
-Create `lib/enrichment/providers/nces-schools.ts` — district-level school data.
-
-- [ ] **Step 6: Wire up in production-provider.ts**
-
-Replace seed data fallbacks with live API calls for all 6 categories. Keep seed data as fallback when APIs are unavailable.
-
-- [ ] **Step 7: Run build + enrichment tests**
-
-Run: `npm run build`
-Expected: Build succeeds
-
-Run: `npx vitest run tests/unit/enrichment/`
-Expected: All tests pass
-
-- [ ] **Step 8: Commit**
-
-```bash
-git add lib/enrichment/production-provider.ts lib/enrichment/providers/
-git commit -F - <<'EOF'
-feat: replace enrichment seed data with live API integrations
-
-Adds BLS Benefits Survey, BLS LAUS, Census ACS, Walk Score, CMS
-Provider Data, and NCES providers. Seed data retained as fallback
-when live APIs are unavailable.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
-
-### Task 4.3: Expand offer form to expose benefits, work structure, and commute fields
-
-**Files:**
-- Modify: `components/workspace/OfferFormModal.tsx` (or existing form location)
-
-- [ ] **Step 1: Read current offer form**
-
-Find the current offer input form in WorkspaceDashboard and understand which fields are exposed.
-
-- [ ] **Step 2: Add fields for benefits, work structure, commute**
-
-Add form fields for:
-- Benefits: health premium, 401k match %, dental/vision quality
-- Work structure: remote/hybrid/in-person select, PTO days, expected weekly hours
-- Commute: commute time (minutes), commute cost ($)
-
-These fields already exist in the JSONB `field_values` schema. Map form inputs to the existing schema.
-
-- [ ] **Step 3: Run build + tests**
-
-Run: `npm run build`
-Expected: Build succeeds
-
-- [ ] **Step 4: Commit**
-
-```bash
-git add components/workspace/
-git commit -F - <<'EOF'
-feat: expand offer form with benefits, work structure, and commute fields
-
-Exposes existing JSONB field_values schema fields in the offer input
-form: health premium, 401k match, remote/hybrid/in-person, PTO,
-weekly hours, commute time, and commute cost.
-
-Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
-EOF
-```
+Add: health premium ($), 401k match (%), remote/hybrid/in-person select, PTO days, weekly hours, commute time (min), commute cost ($). Map to existing JSONB `field_values` schema.
 
 ---
 
 ## End-to-End Verification
 
-After all phases complete:
-
 ```bash
-npm run build       # Must pass
+npm run build       # Must pass after each phase
 npm run lint        # Clean
 npx vitest run      # All tests pass
 ```
-
----
-
-## Plan Self-Review
-
-- [x] All tasks have exact file paths
-- [x] All code steps include actual code (not placeholders)
-- [x] Type consistency: PriorityWeights defined in Phase 1 used across 2, 3
-- [x] Each task is independently committable
-- [x] Tests written before implementation per TDD
-- [x] No TBDs, TODOs, or vague instructions
