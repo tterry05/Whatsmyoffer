@@ -4,7 +4,7 @@
 
 **Goal:** Resolve all audit findings and redesign workspace into a map-first spatial dashboard with priority-weighted adjusted value math. Incorporates 21 reviewer findings (6 blockers, 8 major, 7 minor) from fresh-context subagent review.
 
-**Architecture:** Five sequential phases. Phase 0 creates a client-bounded icon wrapper (preserving `export const metadata` on SEO pages). Phase 1 extracts `getRankTheme` to shared lib, creates map/sidebar/slider components using existing patterns (UsOfferMap projection, getPinCoordinates, dynamic import). Phase 2 adds weighted math with 5→8 category migration. Phase 3 fixes gaps (password, reorder action, loading, types, StaleBanner test). Phase 4 upgrades enrichment providers with API details.
+**Architecture:** Five sequential phases. Phase 0 creates a client-bounded icon wrapper (preserving `export const metadata` on SEO pages). Phase 1 extracts `getRankTheme` to shared lib, creates map/sidebar/slider components using existing patterns (UsOfferMap projection, getPinCoordinates, dynamic import). Phase 2 adds weighted math (8 categories, no backward compat needed — pre-launch). Phase 3 fixes gaps (password, reorder action, loading, types, StaleBanner test). Phase 4 upgrades enrichment providers with API details.
 
 **Tech Stack:** Next.js 16, React 19, Tailwind CSS 4, Supabase, Trigger.dev v3, Gemini API, Stripe, lucide-react, react-simple-maps (us-atlas)
 
@@ -17,7 +17,7 @@
 - `OfferForm` extracted from WorkspaceDashboard inline form (no pre-existing OfferFormModal)
 - `reorderOfferAction` created from scratch (no existing Server Action)
 - Auth cleanup preserves `getUser()` for `user.id`/`user.email`, removes only redirect logic
-- Migration path for 5 old keys → 8 new categories
+- Pre-launch: no backward compatibility. Old priorities format discarded.
 
 ---
 
@@ -252,11 +252,6 @@ describe("priority-weights", () => {
       expect(CATEGORY_META[key].description).toBeTruthy();
     }
   });
-
-  it("migrates old 5-key checkbox array to 8-category weights", () => {
-    const oldKeys = ["compensation", "location"];
-    const result = migrateOldPriorities(oldKeys);
-    // migrateOldPriorities returns 0-100 scale (consistent with createDefaultWeights)
     expect(result.compensation).toBe(50);
     expect(result.locationCOL).toBe(50);
     expect(result.workStructure).toBe(0);
@@ -339,33 +334,6 @@ export const CATEGORY_META: Record<
   },
 };
 
-// Maps old 5-key names to new 8-category keys
-const OLD_TO_NEW_KEY_MAP: Record<string, PriorityCategory> = {
-  compensation: "compensation",
-  location: "locationCOL",
-  growth: "roleGrowth",
-  family: "healthcareFamily",
-  worklife: "qualityOfLife",
-};
-
-export function migrateOldPriorities(oldKeys: string[]): PriorityWeights {
-  const matchedCount = oldKeys.filter((k) => k in OLD_TO_NEW_KEY_MAP).length;
-  const weightPerMatch = matchedCount > 0 ? 100 / matchedCount : 0;
-
-  const weights = createDefaultWeights();
-  // Reset all to 0 first
-  for (const key of PRIORITY_CATEGORIES) {
-    weights[key] = 0;
-  }
-  // Assign weights to matched keys
-  for (const oldKey of oldKeys) {
-    const newKey = OLD_TO_NEW_KEY_MAP[oldKey];
-    if (newKey) {
-      weights[newKey] = weightPerMatch;
-    }
-  }
-  return weights;
-}
 
 export function createDefaultWeights(): PriorityWeights {
   const equal = 100 / PRIORITY_CATEGORIES.length;
@@ -397,22 +365,12 @@ export function weightsToPercentages(
 }
 ```
 
-- [ ] **Step 4: Fix test: replace require() with static import**
-
-Update the migration test in `tests/unit/math/priority-weights.test.ts` to use a top-level import instead of `require()`:
-```diff
--    const { migrateOldPriorities } = require("@/lib/math/priority-weights");
-+    // migrateOldPriorities already imported at top of file
-```
-
-Add `migrateOldPriorities` to the top-level import.
-
-- [ ] **Step 5: Run test to verify it passes**
+- [ ] **Step 4: Run test to verify it passes**
 
 Run: `npx vitest run tests/unit/math/priority-weights.test.ts`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add lib/math/priority-weights.ts tests/unit/math/priority-weights.test.ts
@@ -420,7 +378,6 @@ git commit -F - <<'EOF'
 feat: add priority weight types with 5→8 category migration
 
 Defines 8 fixed priority categories from PRD field groups. Includes
-migrateOldPriorities for backward-compatible 5-key→8-category upgrade,
 normalizeWeights for adjusted value math, and weightsToPercentages
 for UI display. All-zero weights fall back to equal defaults.
 
@@ -534,12 +491,12 @@ export function computeWeightedAdjustedValue(
 
 If an existing `computeAdjustedValue` function exists, extend it with an optional `weights` parameter (defaulting to `createDefaultWeights()`) to preserve backward compatibility.
 
-- [ ] **Step 5: Run test to verify it passes**
+- [ ] **Step 4: Run test to verify it passes**
 
 Run: `npx vitest run tests/unit/math/adjusted-value.test.ts`
 Expected: PASS — all existing + new tests pass
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add lib/math/adjusted-value.ts tests/unit/math/adjusted-value.test.ts
@@ -817,12 +774,12 @@ export function WorkspaceOfferMap(props: WorkspaceOfferMapProps) {
 }
 ```
 
-- [ ] **Step 5: Run test to verify it passes**
+- [ ] **Step 4: Run test to verify it passes**
 
 Run: `npx vitest run tests/unit/components/WorkspaceOfferMap.test.tsx`
 Expected: PASS
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add components/workspace/WorkspaceOfferMap.tsx tests/unit/components/WorkspaceOfferMap.test.tsx
@@ -1115,7 +1072,7 @@ Expected: PASS
 
 Create `tests/unit/components/OfferSidebar.test.tsx` (tests for render, add button, max enforcement, offer count), then create `components/workspace/OfferSidebar.tsx`. Follow same red-green-refactor cycle.
 
-- [ ] **Step 6: Commit**
+- [ ] **Step 5: Commit**
 
 ```bash
 git add components/workspace/OfferCard.tsx components/workspace/OfferSidebar.tsx tests/unit/components/OfferCard.test.tsx tests/unit/components/OfferSidebar.test.tsx
@@ -1331,8 +1288,8 @@ Read both files to understand data fetching, all server actions, and existing se
 - [ ] **Step 2: Update page.tsx data layer**
 
 Modify `app/(app)/workspace/[workspaceId]/page.tsx`:
-- Compute `adjustedValue` per offer using `computeWeightedAdjustedValue(offer, workspaceWeights ?? createDefaultWeights())` before passing to components
-- Read priorities: if old array format, use `migrateOldPriorities()`; if new format, use directly; if null, use `createDefaultWeights()`
+- Compute `adjustedValue` per offer using `computeWeightedAdjustedValue(offer, workspaceWeights)` before passing to components
+- Read priorities: use stored `PriorityWeights` directly; if null, use `createDefaultWeights()`
 - Keep `supabase.auth.getUser()` for `user.id` (needed for DB queries via RLS) and `user.email` (for settings display)
 - Remove redirect calls (proxy.ts handles centrally)
 
@@ -1376,7 +1333,7 @@ feat: redesign workspace dashboard to map-first layout
 Replaces vertical <Section> stack with spatial layout: OfferSidebar
 (left rail) + USA map (center) + PrioritySliders + Teaser/CTA bottom.
 Adjusted values computed via computeWeightedAdjustedValue before
-passing to components. Old priorities migrated via migrateOldPriorities.
+passing to components.
 Ambient gradients and gold glow effects from landing. Auth: keeps
 getUser() for ID/email, removes redirects (proxy.ts handles centrally).
 
@@ -1427,7 +1384,7 @@ When weights change, adjusted values recompute in real-time. Map pins re-rank. T
 
 ### Task 3.2: Standardize priorities + add migration
 
-- [ ] **Step 1: Verify read path uses migrateOldPriorities** (from Task 1.7)
+- [ ] **Step 1: Verify read path uses PriorityWeights directly (no migration needed — pre-launch)**
 
 - [ ] **Step 2: Verify write path saves PriorityWeights format**
 
