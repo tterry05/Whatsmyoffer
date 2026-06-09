@@ -489,7 +489,7 @@ export function computeWeightedAdjustedValue(
 }
 ```
 
-If an existing `computeAdjustedValue` function exists, extend it with an optional `weights` parameter (defaulting to `createDefaultWeights()`) to preserve backward compatibility.
+If an existing `computeAdjustedValue` function exists, replace with `computeWeightedAdjustedValue` (no backward compat needed — pre-launch).
 
 - [ ] **Step 4: Run test to verify it passes**
 
@@ -506,7 +506,7 @@ feat: extend adjusted value math for priority weight multipliers
 Each of the 8 priority categories multiplies its corresponding
 adjustment component. With equal weights (default), result is
 identical to current formula. Optional weights parameter preserves
-backward compatibility. Zero weight nullifies category impact.
+Zero weight nullifies category impact.
 
 Co-authored-by: CommandCodeBot <noreply@commandcode.ai>
 EOF
