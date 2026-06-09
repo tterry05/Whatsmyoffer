@@ -863,3 +863,65 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
     throw error;
   }
 }
+
+/**
+ * Reorders an offer within a workspace by swapping offer_order with an adjacent offer.
+ */
+export async function reorderOfferAction(
+  workspaceId: string,
+  offerId: string,
+  direction: "up" | "down"
+) {
+  const { createClient } = await import("@/lib/supabase/server");
+  const supabase = createClient();
+  const { data: { user }, error: authError } = await supabase.auth.getUser();
+
+  if (authError || !user) {
+    throw new Error("Unauthorized");
+  }
+
+  const { data: workspace, error: wsError } = await supabase
+    .from("workspaces")
+    .select("id, user_id, input_version")
+    .eq("id", workspaceId)
+    .single();
+
+  if (wsError || !workspace || workspace.user_id !== user.id) {
+    throw new Error("Workspace not found or unauthorized");
+  }
+
+  const { data: offer, error: fetchErr } = await supabase
+    .from("offers")
+    .select("id, offer_order")
+    .eq("id", offerId)
+    .eq("workspace_id", workspaceId)
+    .single();
+
+  if (fetchErr || !offer) throw new Error("Offer not found");
+
+  const comparison = direction === "up" ? "lt" : "gt";
+  const sortOrder = direction === "up" ? "desc" : "asc";
+
+  const { data: adjacent, error: adjErr } = await supabase
+    .from("offers")
+    .select("id, offer_order")
+    .eq("workspace_id", workspaceId)
+    .filter("offer_order", comparison, offer.offer_order)
+    .order("offer_order", { ascending: direction === "down" })
+    .limit(1)
+    .single();
+
+  if (adjErr || !adjacent) return;
+
+  const { error: swapErr } = await supabase.rpc("swap_offer_order", {
+    p_offer_a: offer.id,
+    p_order_a: offer.offer_order,
+    p_offer_b: adjacent.id,
+    p_order_b: adjacent.offer_order,
+  });
+
+  if (swapErr) throw swapErr;
+
+  const { revalidatePath } = await import("next/cache");
+  revalidatePath(`/workspace/${workspaceId}`);
+}
