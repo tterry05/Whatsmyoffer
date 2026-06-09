@@ -337,7 +337,10 @@ export function WorkspaceDashboard({
     });
   }
 
+  const [teaserGenerating, setTeaserGenerating] = useState(false);
+
   function handleTeaserGenerate() {
+    setTeaserGenerating(true);
     startTransition(async () => {
       try {
         const result = await generateTeaserReportAction({ workspaceId: workspace.id });
@@ -347,6 +350,8 @@ export function WorkspaceDashboard({
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Teaser generation failed");
+      } finally {
+        setTeaserGenerating(false);
       }
     });
   }
@@ -743,10 +748,10 @@ export function WorkspaceDashboard({
           <button
             type="button"
             onClick={handleTeaserGenerate}
-            disabled={pending || offers.length === 0}
+            disabled={pending || teaserGenerating || offers.length === 0}
             className="rounded-full border border-brand-teal/30 bg-brand-teal/10 px-4 py-2 text-sm font-semibold text-brand-teal disabled:opacity-50"
           >
-            Generate teaser
+            {teaserGenerating ? "Generating..." : "Generate teaser"}
           </button>
           {teaserRankings && teaserRankings.length > 0 ? (
             <table className="mt-4 w-full text-sm">
