@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { ArrowRight, Calculator, MapPin, Scale } from "lucide-react";
+import { ArrowRight, Calculator, MapPin, Scale } from "@/components/seo/SeoIcons";
 
 import { comparisons, cities } from "@/lib/content/comparisons";
 import { pageMetadata, safeJsonLd } from "@/lib/seo";

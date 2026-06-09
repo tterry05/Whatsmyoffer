@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, ChevronRight, Scale, ShieldAlert, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ArrowLeft, ArrowRight, ChevronRight, Scale, ShieldAlert, ThumbsDown, ThumbsUp } from "@/components/seo/SeoIcons";
 
 import { comparisons, cities } from "@/lib/content/comparisons";
 import { pageMetadata, safeJsonLd } from "@/lib/seo";

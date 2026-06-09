@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { ArrowLeft, ArrowRight, Calendar, ChevronRight } from "lucide-react";
+import { ArrowLeft, ArrowRight, Calendar, ChevronRight } from "@/components/seo/SeoIcons";
 
 import { guides } from "@/lib/content/guides";
 import { pageMetadata, safeJsonLd } from "@/lib/seo";
