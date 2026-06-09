@@ -1,3 +1,5 @@
+import { normalizeWeights, type PriorityWeights, createDefaultWeights } from "./priority-weights";
+
 export interface CompensationInput {
   baseSalary?: number | null;
   targetBonusValue?: number | null;
@@ -168,4 +170,41 @@ export function calculateAdjustedValue(input: AdjustedValueInput): AdjustedValue
     flexCommute,
     adjustedValue,
   };
+}
+
+export interface WeightedOfferInput {
+  grossPackage: number;
+  taxDrag: number;
+  colDelta: number;
+  benefitsValue: number;
+  flexCommuteValue: number;
+  roleGrowthValue: number;
+  healthcareFamilyValue: number;
+  qolValue: number;
+}
+
+export function computeWeightedAdjustedValue(
+  offer: WeightedOfferInput,
+  weights?: PriorityWeights
+): number {
+  const w = weights ?? createDefaultWeights();
+  const n = Object.keys(w).length; // Number of categories (8)
+
+  // Scale each weight against the equal-distribution baseline (100/n).
+  // At equal weights (100/n each), each multiplier = 1.0, reproducing standard formula.
+  // A zero weight nullifies that category's impact.
+  // A doubled weight doubles that category's impact.
+  const scale = n / 100;
+
+  const adjusted =
+    offer.grossPackage +
+    offer.taxDrag * w.locationCOL * scale +
+    offer.colDelta * w.locationCOL * scale +
+    offer.benefitsValue * w.benefits * scale +
+    offer.flexCommuteValue * w.commute * scale +
+    offer.roleGrowthValue * w.roleGrowth * scale +
+    offer.healthcareFamilyValue * w.healthcareFamily * scale +
+    offer.qolValue * w.qualityOfLife * scale;
+
+  return Math.round(adjusted);
 }

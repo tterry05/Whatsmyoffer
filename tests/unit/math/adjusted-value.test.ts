@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { calculateAdjustedValue } from "@/lib/math/adjusted-value";
+import { calculateAdjustedValue, computeWeightedAdjustedValue } from "@/lib/math/adjusted-value";
+import { createDefaultWeights } from "@/lib/math/priority-weights";
+import type { PriorityWeights } from "@/lib/math/priority-weights";
 
 describe("calculateAdjustedValue", () => {
   it("reconciles adjusted value from all component parts", () => {
@@ -230,5 +232,57 @@ describe("calculateAdjustedValue", () => {
 
     expect(negativeComp.grossPackage).toBe(-55000);
     expect(negativeComp.tax).toBe(0); // Tax drag is 0, not a positive offset
+  });
+});
+
+describe("computeWeightedAdjustedValue", () => {
+  const offer = {
+    grossPackage: 100000,
+    taxDrag: -5000,
+    colDelta: -10000,
+    benefitsValue: 8000,
+    flexCommuteValue: 2000,
+    roleGrowthValue: 3000,
+    healthcareFamilyValue: 1000,
+    qolValue: -2000,
+  };
+
+  it("with equal weights equals unweighted adjusted value", () => {
+    const equalWeights = createDefaultWeights();
+    const weighted = computeWeightedAdjustedValue(offer, equalWeights);
+    const unweighted =
+      100000 - 5000 - 10000 + 8000 + 2000 + 3000 + 1000 - 2000;
+    expect(weighted).toBeCloseTo(unweighted, 0);
+  });
+
+  it("zero weight on locationCOL removes tax and COL impact", () => {
+    const weights: PriorityWeights = {
+      ...createDefaultWeights(),
+      locationCOL: 0,
+    };
+    const result = computeWeightedAdjustedValue(offer, weights);
+    const expected = 100000 + 8000 + 2000 + 3000 + 1000 - 2000;
+    expect(result).toBeCloseTo(expected, 0);
+  });
+
+  it("doubling benefits weight amplifies benefit impact", () => {
+    const defaultWeights = createDefaultWeights();
+    const baseResult = computeWeightedAdjustedValue(offer, defaultWeights);
+    const doubledBenefits: PriorityWeights = {
+      ...defaultWeights,
+      benefits: defaultWeights.benefits * 2,
+    };
+    const weightedResult = computeWeightedAdjustedValue(
+      offer,
+      doubledBenefits
+    );
+    expect(weightedResult).toBeGreaterThan(baseResult);
+  });
+
+  it("works with default weights when none provided", () => {
+    const result = computeWeightedAdjustedValue(offer);
+    const unweighted =
+      100000 - 5000 - 10000 + 8000 + 2000 + 3000 + 1000 - 2000;
+    expect(result).toBeCloseTo(unweighted, 0);
   });
 });
