@@ -6,6 +6,18 @@ This document serves as the primary router and operational guide for any agentic
 
 ---
 
+## 0. Pre-Launch Status
+
+**This app is not launched. There are zero real users. There is zero real user data.**
+
+Until the first external user signs up, these rules apply to ALL work:
+
+- **No backward compatibility ever.** Break schemas, rename columns, drop tables, change APIs, delete code freely.
+- **No migration code for old formats.** If the old data model is wrong, delete it and build the new one. No migrateOldX() functions.
+- **Reset the database anytime.** supabase db reset is cheap. Test data is disposable.
+- **Don't preserve dead code.** If it's being replaced, delete it. Git history remembers it.
+- **This pre-launch window is indefinite.**
+
 ## 1. Core Product Concepts ("The Magic")
 
 To work effectively here, you must understand the key logic that makes the product work:
@@ -31,11 +43,6 @@ To work effectively here, you must understand the key logic that makes the produ
 *   **Data Access Boundary:**
     *   **Normal User CRUD:** Client submissions go to Server Actions or API routes, which use user-scoped Supabase client under RLS. Clients must never write directly to the database.
     *   **Privileged Workflows:** Stripe webhooks, Trigger.dev runner tasks, and hard-delete operations use a narrow, auditable Supabase service role key.
-*   **Frozen Marketing Surface (Do NOT Modify):**
-    The landing page and interactive demo map are permanent public showcases. Do **not** touch these for authenticated product work:
-    *   `app/(marketing)/` (homepage, legal pages)
-    *   `components/` demo files, including `UsOfferMap.tsx`
-    *   `lib/data.ts` and `lib/map-data.ts` (demo personas)
 
 ---
 
@@ -57,6 +64,7 @@ When working on a task, refer to these guides:
 ## 4. Agent Skills & Superpowers Protocol
 
 All agents must follow the **Superpowers protocol** when operating in this repository:
+THE AGENT MUST LOOK AT ALL SKILLS, IF ANY ARE USEFUL AT ALL AND WOULD PROVIDE ATLEAST 10% BENEFIT TO WORK, THE SKILL MUST BE READ AND USED.
 
 1.  **Instruction Priority:**
     1.  *User Explicit Rules* (CLAUDE.md, GEMINI.md, AGENTS.md, direct requests) — Highest priority.
