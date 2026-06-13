@@ -89,3 +89,18 @@ export async function generateReportNarrative(
     throw error;
   }
 }
+
+/**
+ * Append a structured "## Data sources" section to the narrative.
+ * Each entry shows the source label, optional URL, and the categories it covers.
+ */
+export function appendSourcesSection(
+  narrative: string,
+  appendix: Array<{ label: string; url?: string; categories: string[] }>
+): string {
+  if (!appendix.length) return narrative;
+  const lines = appendix.map(
+    (s) => `- ${s.label}${s.url ? ` (${s.url})` : ""}: ${s.categories.join(", ")}`
+  );
+  return `${narrative.trim()}\n\n## Data sources\n${lines.join("\n")}`;
+}

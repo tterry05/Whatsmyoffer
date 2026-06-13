@@ -179,6 +179,11 @@ const CATALOG: Record<string, Omit<DataSourceRef, "confidence"> & { defaultConfi
     label: "Test provider",
     defaultConfidence: "verified",
   },
+  "test-stub": {
+    id: "test-stub",
+    label: "Test stub provider",
+    defaultConfidence: "verified",
+  },
 };
 
 export function resolveSourceRef(

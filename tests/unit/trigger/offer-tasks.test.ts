@@ -104,9 +104,10 @@ describe("trigger offer task wrappers", () => {
     });
 
     expect(result.status).toBe("completed");
-    expect(result.reportRun.reportSnapshot.narrative).toBe(
-      "Structured comparison narrative for the workspace."
-    );
+    const narrative = result.reportRun.reportSnapshot.narrative as string;
+    expect(narrative).toContain("Structured comparison narrative for the workspace.");
+    expect(narrative).toContain("## Data sources");
+    expect(narrative).toContain("Test stub provider");
     expect(result.reportRun.consumedQuota).toBe(false);
     expect(result.decisionPass?.reportRunsUsed).toBe(2);
   });

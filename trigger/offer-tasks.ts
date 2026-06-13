@@ -1,4 +1,4 @@
-import { generateReportNarrative } from "@/lib/ai/report-narrative";
+import { appendSourcesSection, generateReportNarrative } from "@/lib/ai/report-narrative";
 import { consumeFullReportQuota } from "@/lib/billing/report-run-quota";
 import { enrichmentDedupeKey } from "@/lib/enrichment/orchestrate";
 import { createProductionEnrichmentProvider } from "@/lib/enrichment/providers";
@@ -166,10 +166,21 @@ export async function generateFullReportSnapshot(
     narrative,
   });
 
+  // Append structured data sources to the narrative
+  const appendix = snapshot.sourcesAppendix?.map((entry) => ({
+    label: entry.label,
+    url: entry.url,
+    categories: entry.categories,
+  }));
+  const enrichedNarrative = appendSourcesSection(narrative, appendix ?? []);
+
   const completedRun: ReportRunRecord = {
     ...input.reportRun,
     status: "completed",
-    reportSnapshot: snapshot as unknown as Record<string, unknown>,
+    reportSnapshot: {
+      ...snapshot,
+      narrative: enrichedNarrative,
+    } as unknown as Record<string, unknown>,
   };
 
   return {
