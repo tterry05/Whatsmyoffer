@@ -738,12 +738,21 @@ export function WorkspaceDashboard({
                         key={chip.category}
                         className="rounded-full border border-brand-teal/20 bg-brand-teal/10 px-2 py-0.5 text-xs text-brand-teal"
                       >
-                        {chip.label}: {chip.status === "ready" ? "✓" : "…"}
+                        {chip.label} · {chip.source?.label ?? "Source pending"}
+                        {chip.status === "ready" ? " ✓" : " …"}
                       </span>
                     ))}
                   </div>
                 </div>
               ))}
+              {teaserPublic.sourceCount > 0 ? (
+                <p className="text-xs text-brand-muted">
+                  {teaserPublic.sourceCount} verified data sources consulted.
+                </p>
+              ) : null}
+              {teaserPublic.methodologyDisclaimer ? (
+                <p className="text-xs text-brand-muted/80">{teaserPublic.methodologyDisclaimer}</p>
+              ) : null}
               <p className="text-sm text-brand-gold/90">{teaserPublic.paywallMessage}</p>
             </div>
           ) : null}
