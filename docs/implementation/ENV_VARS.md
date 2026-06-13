@@ -37,6 +37,12 @@ None for paid reports — all enrichment keys above are required at launch.
 
 Census ACS and CMS Provider Data require no keys.
 
+## Optional runtime
+
+| Variable | Scope | Default | Used by |
+|----------|-------|---------|---------|
+| `LOG_LEVEL` | Server + Trigger workers | `debug` (dev), `info` (production) | `lib/logging/logger.ts`  filters JSON log verbosity |
+
 ## Trigger.dev workers
 
 Copy into Trigger.dev → Environment Variables (Production + Dev):
@@ -51,6 +57,7 @@ Copy into Trigger.dev → Environment Variables (Production + Dev):
 - `EPA_AIRNOW_API_KEY`
 - `FINNHUB_API_KEY`
 - `GOOGLE_MAPS_API_KEY`
+- `LOG_LEVEL` (optional)
 
 ## Local development
 
