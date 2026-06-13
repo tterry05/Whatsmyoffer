@@ -1,49 +1,79 @@
 # Environment Variables
 
-**Last updated:** 2026-06-06
+**Last updated:** 2026-06-09
 
 All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 
-| Variable | Scope | Required | Source | Used by |
-|----------|-------|----------|--------|---------|
-| `NEXT_PUBLIC_SITE_URL` | Client + server | Yes | Your domain | Checkout redirects, OAuth callbacks, SEO |
-| `NEXT_PUBLIC_SUPABASE_URL` | Client + server | Yes | Supabase project settings | Auth, RLS client |
-| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client + server | Yes | Supabase project settings | User-scoped Supabase SSR, Google OAuth |
-| `SUPABASE_URL` | Server only | Optional alias | Same as public URL | Server Supabase client |
-| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Yes | Supabase project settings | Webhooks, Trigger.dev, `enrichment_cache`, hard delete |
-| `STRIPE_SECRET_KEY` | Server only | Yes | [Stripe Dashboard](https://dashboard.stripe.com/acct_1TWP6SKFBNAOpMA0/apikeys) | Checkout session creation |
-| `STRIPE_WEBHOOK_SECRET` | Server only | Yes | Stripe webhook endpoint | `api/stripe/webhook` signature verification |
-| `STRIPE_DECISION_PASS_PRICE_ID` | Server only | Yes | [`STRIPE_SETUP.md`](STRIPE_SETUP.md) | $15 Decision Pass Checkout (10 full reports) |
-| `TRIGGER_SECRET_KEY` | Server only | Yes | Trigger.dev project | Task triggers from API routes |
-| `TRIGGER_PROJECT_REF` | Server only | Yes | Trigger.dev project | `trigger.config.ts` |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Server only | Yes | Google AI Studio | Gemini offer parsing |
-| `APIFY_TOKEN` | Server only | Yes | Apify console | Company sentiment scrapers |
-| `API_NINJAS_KEY` | Server only | Yes | API Ninjas | Live tax + COL enrichment |
-| `GOOGLE_MAPS_API_KEY` | Server only | Not wired yet | Google Cloud | Planned commute/geocoding |
-| `FINNHUB_API_KEY` | Server only | Optional | Finnhub | Company news (free tier) |
+**Setup walkthrough:** [`../SETUP_GUIDE.md`](../SETUP_GUIDE.md) (includes Trigger.dev cloud copy list and Apify actor inventory).
 
-**Google OAuth** is configured in the Supabase dashboard (not via `.env`). See [`GOOGLE_OAUTH_SETUP.md`](GOOGLE_OAUTH_SETUP.md).
+## Required
 
-**Auth email (Resend)** is configured as Supabase custom SMTP (not via `.env`). See [`RESEND_SETUP.md`](RESEND_SETUP.md).
+| Variable | Scope | Source | Used by |
+|----------|-------|--------|---------|
+| `NEXT_PUBLIC_SITE_URL` | Client + server | Your domain | Checkout redirects, OAuth callbacks, SEO |
+| `NEXT_PUBLIC_SUPABASE_URL` | Client + server | Supabase project settings | Auth, RLS client |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client + server | Supabase project settings | User-scoped Supabase SSR, Google OAuth |
+| `SUPABASE_URL` | Server only | Same as public URL | Server Supabase client (`lib/supabase/server.ts`) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Server only | Supabase project settings | Webhooks, Trigger.dev, `enrichment_cache`, hard delete |
+| `STRIPE_SECRET_KEY` | Server only | [Stripe Dashboard](https://dashboard.stripe.com/acct_1TWP6SKFBNAOpMA0/apikeys) | Checkout session creation |
+| `STRIPE_WEBHOOK_SECRET` | Server only | Stripe webhook endpoint | `api/stripe/webhook` signature verification |
+| `STRIPE_DECISION_PASS_PRICE_ID` | Server only | [`STRIPE_SETUP.md`](STRIPE_SETUP.md) | $15 Decision Pass Checkout (10 full reports) |
+| `TRIGGER_SECRET_KEY` | Server only | Trigger.dev project | Task triggers from API routes (`lib/trigger/dispatch.ts`) |
+| `TRIGGER_PROJECT_REF` | Server only | Trigger.dev project | `trigger.config.ts` |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Server only | [Google AI Studio](https://aistudio.google.com/apikey) | Gemini: parsing, narratives, negotiation, exports |
+| `APIFY_TOKEN` | Server only | [Apify console](https://console.apify.com/) | Glassdoor, Blind, Levels.fyi, Layoffs.fyi (`lib/enrichment/scrapers/apify.ts`) |
+| `API_NINJAS_KEY` | Server only | [API Ninjas](https://api-ninjas.com/) | Live tax + COL (`lib/enrichment/api-ninjas.ts`) |
+
+## Optional
+
+| Variable | Scope | Source | Used by |
+|----------|-------|--------|---------|
+| `FINNHUB_API_KEY` | Server only | [Finnhub](https://finnhub.io/) | Company news (`news_macro`); skipped if unset |
+| `GOOGLE_MAPS_API_KEY` | Server only | Google Cloud | Declared in `lib/env.ts` but **not called** yet (planned commute/geocoding) |
+
+## Not in `.env` (dashboard configuration)
+
+| Integration | Doc |
+|-------------|-----|
+| Google OAuth (Supabase provider) | [`GOOGLE_OAUTH_SETUP.md`](GOOGLE_OAUTH_SETUP.md) · [`SETUP_GUIDE.md`](../SETUP_GUIDE.md#3-google-oauth-sign-in) |
+| Resend SMTP (Supabase auth email) | [`RESEND_SETUP.md`](RESEND_SETUP.md) · [`SETUP_GUIDE.md`](../SETUP_GUIDE.md#16-resend-auth-email-via-supabase-smtp) |
+
+## Trigger.dev workers
+
+Trigger.dev runs in a separate runtime. Copy these into the Trigger.dev project environment (Production + Dev):
+
+- `SUPABASE_SERVICE_ROLE_KEY`
+- `NEXT_PUBLIC_SUPABASE_URL`
+- `GOOGLE_GENERATIVE_AI_API_KEY`
+- `API_NINJAS_KEY`
+- `APIFY_TOKEN`
+- `FINNHUB_API_KEY` (optional)
+
+Vercel env vars are **not** automatically available to Trigger workers.
+
+## Optional enrichment (Phase 4)
+
+| Variable | Used by |
+|----------|---------|
+| `BLS_API_KEY` | `lib/enrichment/providers/bls.ts` — unemployment + benefits incidence |
+| `WALK_SCORE_API_KEY` | `lib/enrichment/providers/walk-score.ts` — QoL scores |
+
+Census ACS and CMS Provider Data require no API keys. Without BLS/Walk Score keys, enrichment falls back to seed data.
 
 ## Local development
 
-Copy `.env.example` → `.env.local` for local dev (Next.js loads it automatically). Follow [`SETUP_GUIDE.md`](../SETUP_GUIDE.md#2-local-environment-file).
-
-`NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_URL` should be the same project URL.
-
-Stripe CLI forwards webhooks:
+Copy `.env.example` → `.env.local`. `NEXT_PUBLIC_SUPABASE_URL` and `SUPABASE_URL` should match.
 
 ```bash
-stripe listen --forward-to localhost:3000/api/stripe/webhook
+npm run dev:local   # Next.js + Trigger worker + Stripe webhook forward
 ```
 
-Trigger.dev local dev requires `npm run trigger:dev` with `TRIGGER_SECRET_KEY` from the dev environment.
+Stripe CLI webhook secret goes in `.env.local` as `STRIPE_WEBHOOK_SECRET` while `stripe listen` is active.
 
 ## Vercel deployment
 
-Set all server-only variables in the Vercel project (Production + Preview). Do not expose service role or Stripe secret to preview branches shared publicly without access control.
+Set all required variables for Production (and Preview if testing PRs). Never expose `SUPABASE_SERVICE_ROLE_KEY` or Stripe secrets on public preview branches without access control.
 
 ## Validation
 
-`lib/env.ts` validates required vars at runtime on the server using Zod. Missing keys throw `ConfigurationError` with the variable name.
+`lib/env.ts` validates required vars at runtime on the server. Missing keys throw `ConfigurationError` with the variable name. Optional keys return `undefined` when unset.

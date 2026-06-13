@@ -9,11 +9,13 @@ import { OfferFieldValuesSchema } from "@/lib/offers/field-schema";
 import { getTeaserEnrichmentHighlights } from "@/lib/enrichment/teaser-enrichment";
 import { nextInputVersion } from "@/lib/reports/report-state";
 import { logger } from "@/lib/logging/logger";
+import { CITY_COORDINATES } from "@/lib/city-coordinates";
+import { geocodeCityState } from "@/lib/geocoding/nominatim";
+import type { PriorityWeights } from "@/lib/math/priority-weights";
 import {
-  WORKSPACE_PRIORITY_KEYS,
-  type EntitlementInfo,
-  type WorkspacePriorityKey,
-} from "@/lib/workspace/types";
+  serializeWorkspacePriorityWeights,
+} from "@/lib/workspace/priority-storage";
+import type { EntitlementInfo } from "@/lib/workspace/types";
 
 function logActionError(actionName: string, error: unknown, details?: Record<string, any>) {
   logger.error("workspace_action_failed", {
@@ -112,13 +114,48 @@ function buildOfferFields(input: CreateOfferInput): Record<string, OfferField> {
     if (input.commute.annualTimeValue !== undefined) {
       fields.annualTimeValue = normalizeOfferField({ value: input.commute.annualTimeValue });
     }
+    if (input.commute.commuteMinutes !== undefined) {
+      fields.commuteMinutes = normalizeOfferField({ value: input.commute.commuteMinutes });
+    }
   }
 
   if (input.location?.colIndex !== undefined) {
     fields.colIndex = normalizeOfferField({ value: input.location.colIndex });
   }
 
+  if (input.workStructure?.remotePolicy !== undefined) {
+    fields.remotePolicy = normalizeOfferField({ value: input.workStructure.remotePolicy });
+  }
+  if (input.workStructure?.ptoDays !== undefined) {
+    fields.ptoDays = normalizeOfferField({ value: input.workStructure.ptoDays });
+  }
+  if (input.workStructure?.weeklyHours !== undefined) {
+    fields.weeklyHours = normalizeOfferField({ value: input.workStructure.weeklyHours });
+  }
+
   return fields;
+}
+
+async function attachGeocodeFields(
+  fields: Record<string, OfferField>,
+  city?: string,
+  state?: string
+) {
+  if (!city?.trim() || !state?.trim() || city.toLowerCase() === "remote") {
+    return;
+  }
+
+  const cityKey = city.trim();
+  const locationKey = `${cityKey}, ${state.trim()}`;
+  if (CITY_COORDINATES[cityKey] || CITY_COORDINATES[locationKey]) {
+    return;
+  }
+
+  const geo = await geocodeCityState(cityKey, state.trim());
+  if (!geo) return;
+
+  fields.geoLat = normalizeOfferField({ value: geo.lat, source: "enriched" });
+  fields.geoLng = normalizeOfferField({ value: geo.lng, source: "enriched" });
 }
 
 function validateOfferInput(
@@ -132,6 +169,7 @@ function validateOfferInput(
     | "benefits"
     | "commute"
     | "location"
+    | "workStructure"
   >
 ) {
   if (input.state !== undefined && input.state !== null && input.state.length !== 2) {
@@ -151,7 +189,10 @@ function validateOfferInput(
     ["PTO days", input.benefits?.ptoDays],
     ["Commute cost", input.commute?.annualCost],
     ["Commute time value", input.commute?.annualTimeValue],
+    ["Commute minutes", input.commute?.commuteMinutes],
     ["Cost-of-living index", input.location?.colIndex],
+    ["PTO days", input.workStructure?.ptoDays],
+    ["Weekly hours", input.workStructure?.weeklyHours],
   ];
 
   for (const [label, value] of numericFields) {
@@ -189,9 +230,15 @@ export interface CreateOfferInput {
   commute?: {
     annualCost?: number;
     annualTimeValue?: number;
+    commuteMinutes?: number;
   };
   location?: {
     colIndex?: number;
+  };
+  workStructure?: {
+    remotePolicy?: "remote" | "hybrid" | "in_person";
+    ptoDays?: number;
+    weeklyHours?: number;
   };
 }
 
@@ -310,6 +357,8 @@ export async function createOfferAction(input: CreateOfferInput) {
     const adjustedValue = breakdown.adjustedValue;
 
     const fields = buildOfferFields(input);
+    await attachGeocodeFields(fields, input.city, input.state);
+
     const fieldValues = {
       schemaVersion: 1,
       fields,
@@ -403,6 +452,9 @@ export async function updateOfferAction(input: UpdateOfferInput) {
     const fields = buildOfferFields(input);
     const existingFieldValues = (existingOffer.field_values as { fields?: Record<string, OfferField> })?.fields ?? {};
     const mergedFields = { ...existingFieldValues, ...fields };
+    const city = input.city ?? existingOffer.city;
+    const state = input.state ?? existingOffer.state;
+    await attachGeocodeFields(mergedFields, city ?? undefined, state ?? undefined);
 
     const fieldValues = OfferFieldValuesSchema.parse({
       schemaVersion: 1,
@@ -482,20 +534,16 @@ export async function deleteOfferAction(input: { workspaceId: string; offerId: s
  */
 export async function updateWorkspacePrioritiesAction(input: {
   workspaceId: string;
-  priorities: WorkspacePriorityKey[];
+  weights: PriorityWeights;
 }) {
   try {
     const { supabase, user } = await requireUser();
     const workspace = await requireWorkspace(supabase, input.workspaceId, user.id);
 
-    const valid = input.priorities.filter((p) =>
-      WORKSPACE_PRIORITY_KEYS.includes(p as WorkspacePriorityKey)
-    );
-
     const { error } = await supabase
       .from("workspaces")
       .update({
-        priorities: { schemaVersion: 1, items: valid },
+        priorities: serializeWorkspacePriorityWeights(input.weights),
         input_version: nextInputVersion(workspace.input_version),
       })
       .eq("id", input.workspaceId);
@@ -505,7 +553,7 @@ export async function updateWorkspacePrioritiesAction(input: {
     }
 
     revalidatePath(`/workspace/${input.workspaceId}`);
-    return { priorities: valid };
+    return { weights: input.weights };
   } catch (error) {
     logActionError("updateWorkspacePrioritiesAction", error, { workspaceId: input.workspaceId });
     throw error;

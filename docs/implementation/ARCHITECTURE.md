@@ -2,13 +2,16 @@
 
 ## Trajectory
 
-This repository starts as the public marketing site and evolves into the full What's My Offer application. Product work should extend this repo rather than move the application into a separate codebase.
+This repository is the **full What's My Offer application** — marketing site and authenticated product in one repo.
 
-| Phase | Scope |
-|-------|-------|
-| Now | Marketing homepage, demo personas, static negotiation/AI previews, legal pages |
-| Next | Supabase Auth, persistent workspace, server-mediated offer input, ephemeral offer-letter parsing, teaser report |
-| Then | Decision Pass, paid report generation, live enrichment, negotiation mode, AI export, deletion flow |
+| Phase | Scope | Status |
+|-------|-------|--------|
+| Marketing | Homepage, demo personas, SEO guides/compare pages, legal | **Shipped** |
+| Core product | Supabase Auth, workspaces, offers, ephemeral parse, teaser reports | **Shipped** |
+| Monetization & reports | Decision Pass (Stripe), full reports (Trigger.dev), enrichment pipeline | **Shipped** (5 enrichment categories on seed data) |
+| Post-offer tools | Negotiation scripts, AI export, account deletion, stale report warnings | **Shipped** |
+| Workspace UX v2 | Map-first dashboard, 8-category priority sliders, weighted adjusted value | **In progress** — components + math exist; dashboard integration incomplete ([`STATUS.md`](../STATUS.md)) |
+| Enrichment v2 | BLS, Walk Score, Census, CMS, NCES live providers | **Planned** (audit Phase 4) |
 
 ## Runtime Stack
 

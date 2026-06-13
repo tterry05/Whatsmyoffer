@@ -58,3 +58,38 @@ export async function updatePasswordAction(password: string): Promise<AuthAction
 
   return { ok: true, message: "Password updated." };
 }
+
+export async function changePasswordAction(
+  currentPassword: string,
+  newPassword: string
+): Promise<AuthActionResult> {
+  if (!currentPassword.trim()) {
+    return { ok: false, error: "Current password is required." };
+  }
+
+  const validation = validatePassword(newPassword);
+  if (!validation.ok) {
+    return { ok: false, error: validation.message };
+  }
+
+  const supabase = createClient();
+  const {
+    data: { user },
+    error: userError,
+  } = await supabase.auth.getUser();
+
+  if (userError || !user?.email) {
+    return { ok: false, error: "You must be signed in to change your password." };
+  }
+
+  const { error: signInError } = await supabase.auth.signInWithPassword({
+    email: user.email,
+    password: currentPassword,
+  });
+
+  if (signInError) {
+    return { ok: false, error: "Current password is incorrect." };
+  }
+
+  return updatePasswordAction(newPassword);
+}

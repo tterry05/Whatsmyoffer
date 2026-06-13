@@ -2,33 +2,36 @@
 
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useMemo, useState, useTransition } from "react";
+import { useEffect, useMemo, useState, useTransition } from "react";
 import {
   completeWorkspaceAction,
   createOfferAction,
   deleteOfferAction,
   generateTeaserReportAction,
   promoteAcceptedOfferAction,
+  reorderOfferAction,
   saveCounterofferAction,
   saveNegotiationScriptAction,
   updateOfferAction,
   updateWorkspacePrioritiesAction,
 } from "@/app/(app)/workspace/actions";
-import {
-  WORKSPACE_PRIORITY_KEYS,
-  type EntitlementInfo,
-  type WorkspacePriorityKey,
-} from "@/lib/workspace/types";
+import type { EntitlementInfo } from "@/lib/workspace/types";
 import { DecisionPassStatus } from "@/components/workspace/DecisionPassStatus";
 import { FieldStateBadge } from "@/components/workspace/FieldStateBadge";
 import { ReportGenerationPoller } from "@/components/workspace/ReportGenerationPoller";
 import { StaleBanner } from "@/components/workspace/StaleBanner";
 import { formatUsdFromCents } from "@/lib/billing/pricing";
 import { DECISION_PASS_PRICE_CENTS } from "@/lib/billing/pricing";
+import { OfferForm, type OfferFormData } from "@/components/workspace/OfferForm";
 import { OfferSidebar } from "@/components/workspace/OfferSidebar";
 import { WorkspaceOfferMap } from "@/components/workspace/WorkspaceOfferMap";
 import { PrioritySliders } from "@/components/workspace/PrioritySliders";
-import { createDefaultWeights, type PriorityWeights } from "@/lib/math/priority-weights";
+import type { PriorityWeights } from "@/lib/math/priority-weights";
+import {
+  getOfferCoordinates,
+  rankOffersByWeightedValue,
+  type OfferRankingInput,
+} from "@/lib/workspace/offer-rankings";
 import type { OfferFieldState } from "@/lib/offers/field-values";
 
 interface OfferRow {
@@ -64,7 +67,7 @@ interface WorkspaceDashboardProps {
     name: string;
     status: string;
     inputVersion: number;
-    priorities: WorkspacePriorityKey[];
+    priorityWeights: PriorityWeights;
     currentOfferId: string | null;
     completedAt: string | null;
   };
@@ -79,27 +82,6 @@ interface WorkspaceDashboardProps {
   showStaleBanner: boolean;
   userEmail: string;
 }
-
-const PRIORITY_LABELS: Record<WorkspacePriorityKey, string> = {
-  compensation: "Total compensation",
-  location: "Location & COL",
-  growth: "Career growth",
-  family: "Family & schools",
-  worklife: "Work-life balance",
-};
-
-const EMPTY_FORM = {
-  companyName: "",
-  title: "",
-  city: "",
-  state: "",
-  baseSalary: "",
-  targetBonusPct: "",
-  targetBonusValue: "",
-  signingBonus: "",
-  equityAnnualizedValue: "",
-  isCurrentJob: false,
-};
 
 function formatCurrency(value: number | null | undefined) {
   if (value == null) return "—";
@@ -137,26 +119,14 @@ export function WorkspaceDashboard({
 
   const [selectedOfferId, setSelectedOfferId] = useState<string | null>(null);
   const [priorityWeights, setPriorityWeights] = useState<PriorityWeights>(
-    createDefaultWeights()
-  );
-  const mapOffers = useMemo(
-    () =>
-      offers.map((o, i) => ({
-        id: o.id,
-        city: o.city ?? "",
-        state: o.state ?? "",
-        company: o.companyName,
-        title: o.title ?? "",
-        adjustedValue: o.adjustedValue ?? 0,
-        rank: i + 1,
-      })),
-    [offers]
+    workspace.priorityWeights
   );
 
-  const [priorities, setPriorities] = useState<WorkspacePriorityKey[]>(workspace.priorities);
+  useEffect(() => {
+    setPriorityWeights(workspace.priorityWeights);
+  }, [workspace.priorityWeights]);
   const [editingOfferId, setEditingOfferId] = useState<string | null>(null);
   const [showAddForm, setShowAddForm] = useState(offers.length === 0);
-  const [form, setForm] = useState(EMPTY_FORM);
   const [parseText, setParseText] = useState("");
   const [parseLoading, setParseLoading] = useState(false);
   const [parsedFields, setParsedFields] = useState<Record<string, { state: OfferFieldState }>>({});
@@ -209,50 +179,118 @@ export function WorkspaceDashboard({
   const canAddOffer = offers.length < 6;
   const isCompleted = workspace.status === "completed";
 
+  const rankingInputs: OfferRankingInput[] = useMemo(
+    () =>
+      offers.map((o) => ({
+        id: o.id,
+        companyName: o.companyName,
+        title: o.title,
+        city: o.city,
+        state: o.state,
+        baseSalary: o.baseSalary,
+        targetBonusPct: o.targetBonusPct,
+        targetBonusValue: o.targetBonusValue,
+        signingBonus: o.signingBonus,
+        equityAnnualizedValue: o.equityAnnualizedValue,
+        isCurrentJob: o.isCurrentJob,
+        offerOrder: o.offerOrder,
+        fieldValues: o.fieldValues,
+      })),
+    [offers]
+  );
+
+  const rankedOffers = useMemo(
+    () => rankOffersByWeightedValue(rankingInputs, priorityWeights),
+    [rankingInputs, priorityWeights]
+  );
+
+  const mapOffers = useMemo(() => {
+    let remoteIndex = 0;
+    return rankedOffers.map((o) => {
+      const isRemote = o.city?.toLowerCase() === "remote";
+      const remoteSlot = isRemote ? remoteIndex++ : 0;
+      return {
+        id: o.id,
+        city: o.city ?? "",
+        state: o.state ?? "",
+        company: o.companyName,
+        title: o.title ?? "",
+        adjustedValue: o.weightedAdjustedValue,
+        rank: o.rank,
+        coordinates:
+          getOfferCoordinates(o.city, o.state, o.fieldValues, remoteSlot) ?? undefined,
+      };
+    });
+  }, [rankedOffers]);
+
+  const sidebarOffers = useMemo(
+    () =>
+      rankedOffers.map((o) => ({
+        id: o.id,
+        company: o.companyName,
+        title: o.title ?? "",
+        city: o.city ?? "",
+        state: o.state ?? "",
+        baseSalary: o.baseSalary ?? 0,
+        adjustedValue: o.weightedAdjustedValue,
+        rank: o.rank,
+        isCurrentJob: o.isCurrentJob,
+        geocodingStatus: o.geocodingStatus,
+      })),
+    [rankedOffers]
+  );
+
   const inputClass =
     "w-full rounded-xl border border-white/10 bg-brand-surface-2 px-3 py-2 text-sm text-brand-text placeholder:text-brand-muted focus:border-brand-gold/40 focus:outline-none";
 
   const selectClass =
     "rounded-xl border border-white/10 bg-brand-surface-2 px-3 py-2 text-sm text-brand-text focus:border-brand-gold/40 focus:outline-none";
 
+  const [formDefaults, setFormDefaults] = useState<Partial<OfferFormData> | undefined>();
+
   function resetForm() {
-    setForm(EMPTY_FORM);
     setParsedFields({});
+    setFormDefaults(undefined);
     setEditingOfferId(null);
   }
 
-  function loadOfferIntoForm(offer: OfferRow) {
-    setEditingOfferId(offer.id);
-    setShowAddForm(true);
-    setForm({
-      companyName: offer.companyName,
-      title: offer.title ?? "",
-      city: offer.city ?? "",
-      state: offer.state ?? "",
-      baseSalary: offer.baseSalary?.toString() ?? "",
-      targetBonusPct: offer.targetBonusPct?.toString() ?? "",
-      targetBonusValue: offer.targetBonusValue?.toString() ?? "",
-      signingBonus: offer.signingBonus?.toString() ?? "",
-      equityAnnualizedValue: offer.equityAnnualizedValue?.toString() ?? "",
-      isCurrentJob: offer.isCurrentJob,
-    });
-  }
+  function offerRowToFormData(offer: OfferRow): Partial<OfferFormData> {
+    const fields = (offer.fieldValues as { fields?: Record<string, { value?: unknown }> })?.fields;
+    const num = (key: string) => {
+      const v = fields?.[key]?.value;
+      return typeof v === "number" ? v : undefined;
+    };
+    const str = (key: string) => {
+      const v = fields?.[key]?.value;
+      return typeof v === "string" ? v : undefined;
+    };
 
-  function buildOfferPayload() {
     return {
-      workspaceId: workspace.id,
-      companyName: form.companyName.trim(),
-      title: form.title || undefined,
-      city: form.city || undefined,
-      state: form.state || undefined,
-      baseSalary: form.baseSalary ? Number(form.baseSalary) : undefined,
-      targetBonusPct: form.targetBonusPct ? Number(form.targetBonusPct) : undefined,
-      targetBonusValue: form.targetBonusValue ? Number(form.targetBonusValue) : undefined,
-      signingBonus: form.signingBonus ? Number(form.signingBonus) : undefined,
-      equityAnnualizedValue: form.equityAnnualizedValue
-        ? Number(form.equityAnnualizedValue)
-        : undefined,
-      isCurrentJob: form.isCurrentJob,
+      companyName: offer.companyName,
+      title: offer.title ?? undefined,
+      city: offer.city ?? undefined,
+      state: offer.state ?? undefined,
+      baseSalary: offer.baseSalary ?? undefined,
+      signingBonus: offer.signingBonus ?? undefined,
+      equityAnnualizedValue: offer.equityAnnualizedValue ?? undefined,
+      isCurrentJob: offer.isCurrentJob,
+      benefits: {
+        healthcarePremiumDeltaAnnual: num("healthcarePremiumDeltaAnnual"),
+        employer401kMatchPct: num("employer401kMatchPct"),
+      },
+      workStructure: {
+        remotePolicy: (() => {
+          const v = str("remotePolicy");
+          if (v === "remote" || v === "hybrid" || v === "in_person") return v;
+          return undefined;
+        })(),
+        ptoDays: num("ptoDays"),
+        weeklyHours: num("weeklyHours"),
+      },
+      commute: {
+        commuteMinutes: num("commuteMinutes"),
+        annualCost: num("annualCost"),
+      },
     };
   }
 
@@ -270,13 +308,13 @@ export function WorkspaceDashboard({
 
       const summary = data.parsed?.summary ?? {};
       const fields = data.parsed?.fields ?? {};
-      setForm((prev) => ({
+      setFormDefaults((prev) => ({
         ...prev,
-        companyName: summary.companyName ?? prev.companyName,
-        title: summary.title ?? prev.title,
-        city: summary.city ?? prev.city,
-        state: summary.state ?? prev.state,
-        baseSalary: summary.baseSalary != null ? String(summary.baseSalary) : prev.baseSalary,
+        companyName: summary.companyName ?? prev?.companyName ?? "",
+        title: summary.title ?? prev?.title,
+        city: summary.city ?? prev?.city,
+        state: summary.state ?? prev?.state,
+        baseSalary: summary.baseSalary ?? prev?.baseSalary,
       }));
       const fieldStates: Record<string, { state: OfferFieldState }> = {};
       for (const [key, val] of Object.entries(fields)) {
@@ -292,11 +330,24 @@ export function WorkspaceDashboard({
     }
   }
 
-  function handleSaveOffer() {
+  function handleOfferFormSave(data: OfferFormData) {
     setError(null);
     startTransition(async () => {
       try {
-        const payload = buildOfferPayload();
+        const payload = {
+          workspaceId: workspace.id,
+          companyName: data.companyName,
+          title: data.title,
+          city: data.city,
+          state: data.state,
+          baseSalary: data.baseSalary,
+          signingBonus: data.signingBonus,
+          equityAnnualizedValue: data.equityAnnualizedValue,
+          isCurrentJob: data.isCurrentJob,
+          benefits: data.benefits,
+          workStructure: data.workStructure,
+          commute: data.commute,
+        };
         if (editingOfferId) {
           await updateOfferAction({ ...payload, offerId: editingOfferId });
           setMessage("Offer updated.");
@@ -309,6 +360,17 @@ export function WorkspaceDashboard({
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Save failed");
+      }
+    });
+  }
+
+  function handleMoveOffer(offerId: string, direction: "up" | "down") {
+    startTransition(async () => {
+      try {
+        await reorderOfferAction(workspace.id, offerId, direction);
+        router.refresh();
+      } catch (err) {
+        setError(err instanceof Error ? err.message : "Failed to reorder offer");
       }
     });
   }
@@ -328,7 +390,10 @@ export function WorkspaceDashboard({
   function handlePrioritiesSave() {
     startTransition(async () => {
       try {
-        await updateWorkspacePrioritiesAction({ workspaceId: workspace.id, priorities });
+        await updateWorkspacePrioritiesAction({
+          workspaceId: workspace.id,
+          weights: priorityWeights,
+        });
         setMessage("Priorities saved.");
         router.refresh();
       } catch (err) {
@@ -510,7 +575,7 @@ export function WorkspaceDashboard({
   );
 
   return (
-    <div className="mx-auto max-w-4xl px-6 py-10">
+    <div className="mx-auto max-w-7xl px-6 py-10">
       <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
         <div>
           <Link href="/workspace" className="text-xs text-brand-muted hover:text-brand-gold">
@@ -542,203 +607,88 @@ export function WorkspaceDashboard({
       ) : null}
 
       <div className="space-y-6">
-        <Section title="Offers">
-          <ul className="space-y-2">
-            {offers.map((offer) => (
-              <li
-                key={offer.id}
-                className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-white/8 bg-brand-surface-2/50 px-4 py-3"
-              >
-                <div>
-                  <p className="font-medium text-brand-text">
-                    {offer.isCurrentJob ? "Current job · " : ""}
-                    {offer.companyName}
-                  </p>
-                  <p className="text-xs text-brand-muted">
-                    {offer.title ?? "No title"} · {formatCurrency(offer.adjustedValue)} adjusted
-                  </p>
-                </div>
-                <div className="flex gap-2">
-                  <button
-                    type="button"
-                    onClick={() => loadOfferIntoForm(offer)}
-                    className="rounded-full border border-white/10 px-3 py-1 text-xs text-brand-muted hover:text-brand-text"
-                  >
-                    Edit
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleDeleteOffer(offer.id)}
-                    disabled={pending}
-                    className="rounded-full border border-brand-rose/20 px-3 py-1 text-xs text-brand-rose hover:bg-brand-rose/10"
-                  >
-                    Delete
-                  </button>
-                </div>
-              </li>
-            ))}
-          </ul>
-
-          {canAddOffer && !isCompleted ? (
-            <div className="mt-4">
-              {!showAddForm ? (
-                <button
-                  type="button"
-                  onClick={() => {
-                    resetForm();
-                    setShowAddForm(true);
-                  }}
-                  className="text-sm font-medium text-brand-gold hover:text-brand-gold-soft"
-                >
-                  + Add offer
-                </button>
-              ) : (
-                <div className="mt-4 space-y-4 rounded-xl border border-white/8 bg-brand-surface-2/30 p-4">
-                  <p className="text-sm font-medium text-brand-text">
-                    {editingOfferId ? "Edit offer" : "Add offer"}
-                  </p>
-
-                  <details className="rounded-xl border border-brand-teal/20 bg-brand-teal/5 p-3">
-                    <summary className="text-sm font-medium text-brand-teal">
-                      Parse from offer letter (paste text)
-                    </summary>
-                    <textarea
-                      value={parseText}
-                      onChange={(e) => setParseText(e.target.value)}
-                      rows={4}
-                      placeholder="Paste offer letter text…"
-                      className={`${inputClass} mt-3`}
-                    />
-                    {parsedFieldBadges.length > 0 ? (
-                      <div className="mt-2 flex flex-wrap gap-2">{parsedFieldBadges}</div>
-                    ) : null}
-                    <button
-                      type="button"
-                      onClick={handleParseOffer}
-                      disabled={parseLoading || !parseText.trim()}
-                      className="mt-3 rounded-full border border-brand-teal/30 bg-brand-teal/10 px-4 py-1.5 text-xs font-semibold text-brand-teal disabled:opacity-50"
-                    >
-                      {parseLoading ? "Parsing…" : "Parse & apply"}
-                    </button>
-                  </details>
-
-                  <div className="grid gap-3 sm:grid-cols-2">
-                    <input
-                      className={inputClass}
-                      placeholder="Company name *"
-                      value={form.companyName}
-                      onChange={(e) => setForm({ ...form, companyName: e.target.value })}
-                    />
-                    <input
-                      className={inputClass}
-                      placeholder="Title"
-                      value={form.title}
-                      onChange={(e) => setForm({ ...form, title: e.target.value })}
-                    />
-                    <input
-                      className={inputClass}
-                      placeholder="City"
-                      value={form.city}
-                      onChange={(e) => setForm({ ...form, city: e.target.value })}
-                    />
-                    <input
-                      className={inputClass}
-                      placeholder="State (2-letter)"
-                      maxLength={2}
-                      value={form.state}
-                      onChange={(e) => setForm({ ...form, state: e.target.value.toUpperCase() })}
-                    />
-                    <input
-                      className={inputClass}
-                      placeholder="Base salary"
-                      type="number"
-                      value={form.baseSalary}
-                      onChange={(e) => setForm({ ...form, baseSalary: e.target.value })}
-                    />
-                    <input
-                      className={inputClass}
-                      placeholder="Signing bonus"
-                      type="number"
-                      value={form.signingBonus}
-                      onChange={(e) => setForm({ ...form, signingBonus: e.target.value })}
-                    />
-                    <input
-                      className={inputClass}
-                      placeholder="Equity (annualized)"
-                      type="number"
-                      value={form.equityAnnualizedValue}
-                      onChange={(e) => setForm({ ...form, equityAnnualizedValue: e.target.value })}
-                    />
-                    <label className="flex items-center gap-2 text-sm text-brand-muted">
-                      <input
-                        type="checkbox"
-                        checked={form.isCurrentJob}
-                        onChange={(e) => setForm({ ...form, isCurrentJob: e.target.checked })}
-                        className="rounded border-white/20"
-                      />
-                      Current job (Offer 0)
-                    </label>
-                  </div>
-
-                  <div className="flex flex-wrap gap-2">
-                    <button
-                      type="button"
-                      onClick={handleSaveOffer}
-                      disabled={pending || !form.companyName.trim()}
-                      className="rounded-full border border-brand-gold/30 bg-brand-gold/15 px-4 py-2 text-sm font-semibold text-brand-gold disabled:opacity-50"
-                    >
-                      {pending ? "Saving…" : editingOfferId ? "Update offer" : "Save offer"}
-                    </button>
-                    <button
-                      type="button"
-                      onClick={() => {
-                        resetForm();
-                        setShowAddForm(false);
-                      }}
-                      className="rounded-full border border-white/10 px-4 py-2 text-sm text-brand-muted"
-                    >
-                      Cancel
-                    </button>
-                  </div>
-                </div>
-              )}
-            </div>
-          ) : null}
-        </Section>
-
-        <Section title="Priorities">
-          <p className="mb-3 text-sm text-brand-muted">
-            Select what matters most — used to weight full report recommendations.
-          </p>
-          <div className="flex flex-wrap gap-3">
-            {WORKSPACE_PRIORITY_KEYS.map((key) => (
-              <label
-                key={key}
-                className="flex cursor-pointer items-center gap-2 rounded-full border border-white/10 px-3 py-1.5 text-sm text-brand-text has-checked:border-brand-gold/40 has-checked:bg-brand-gold/10"
-              >
-                <input
-                  type="checkbox"
-                  checked={priorities.includes(key)}
-                  onChange={(e) => {
-                    setPriorities((prev) =>
-                      e.target.checked ? [...prev, key] : prev.filter((p) => p !== key)
-                    );
-                  }}
-                  className="rounded border-white/20"
-                />
-                {PRIORITY_LABELS[key]}
-              </label>
-            ))}
+        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+          <div className="lg:col-span-4 h-[520px] rounded-[20px] border border-white/[0.06] bg-[#0a0c10]/60 p-4">
+            <OfferSidebar
+              offers={sidebarOffers}
+              selectedOfferId={selectedOfferId}
+              onSelectOffer={setSelectedOfferId}
+              onEdit={(id) => {
+                const row = offers.find((o) => o.id === id);
+                if (!row) return;
+                setEditingOfferId(id);
+                setShowAddForm(true);
+                setFormDefaults(offerRowToFormData(row));
+              }}
+              onDelete={handleDeleteOffer}
+              onMoveUp={(id) => handleMoveOffer(id, "up")}
+              onMoveDown={(id) => handleMoveOffer(id, "down")}
+              onAddOffer={() => {
+                if (!canAddOffer || isCompleted) return;
+                resetForm();
+                setShowAddForm(true);
+              }}
+            />
           </div>
+          <div className="lg:col-span-8 h-[520px] overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#071017]">
+            <WorkspaceOfferMap
+              offers={mapOffers}
+              selectedOfferId={selectedOfferId}
+              onPinClick={setSelectedOfferId}
+            />
+          </div>
+        </div>
+
+        {showAddForm && canAddOffer && !isCompleted ? (
+          <div className="space-y-4">
+            <details className="rounded-xl border border-brand-teal/20 bg-brand-teal/5 p-3">
+              <summary className="text-sm font-medium text-brand-teal">
+                Parse from offer letter (paste text)
+              </summary>
+              <textarea
+                value={parseText}
+                onChange={(e) => setParseText(e.target.value)}
+                rows={4}
+                placeholder="Paste offer letter text…"
+                className={`${inputClass} mt-3`}
+              />
+              {parsedFieldBadges.length > 0 ? (
+                <div className="mt-2 flex flex-wrap gap-2">{parsedFieldBadges}</div>
+              ) : null}
+              <button
+                type="button"
+                onClick={handleParseOffer}
+                disabled={parseLoading || !parseText.trim()}
+                className="mt-3 rounded-full border border-brand-teal/30 bg-brand-teal/10 px-4 py-1.5 text-xs font-semibold text-brand-teal disabled:opacity-50"
+              >
+                {parseLoading ? "Parsing…" : "Parse & apply"}
+              </button>
+            </details>
+
+            <OfferForm
+              key={editingOfferId ?? "new"}
+              initialData={formDefaults}
+              isSaving={pending}
+              onSave={handleOfferFormSave}
+              onCancel={() => {
+                resetForm();
+                setShowAddForm(false);
+              }}
+            />
+          </div>
+        ) : null}
+
+        <div className="space-y-4">
+          <PrioritySliders weights={priorityWeights} onChange={setPriorityWeights} />
           <button
             type="button"
             onClick={handlePrioritiesSave}
             disabled={pending}
-            className="mt-4 rounded-full border border-brand-gold/30 bg-brand-gold/15 px-4 py-2 text-sm font-semibold text-brand-gold disabled:opacity-50"
+            className="rounded-full border border-brand-gold/30 bg-brand-gold/15 px-4 py-2 text-sm font-semibold text-brand-gold disabled:opacity-50"
           >
             Save priorities
           </button>
-        </Section>
+        </div>
 
         <Section title="Teaser report">
           <p className="mb-3 text-sm text-brand-muted">

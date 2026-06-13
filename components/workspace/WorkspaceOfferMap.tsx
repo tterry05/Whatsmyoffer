@@ -17,6 +17,7 @@ interface OfferPin {
   title: string;
   adjustedValue: number;
   rank: number;
+  coordinates?: [number, number];
 }
 
 interface WorkspaceOfferMapProps {
@@ -35,12 +36,16 @@ const MapInner = dynamic(
 
 export function WorkspaceOfferMap(props: WorkspaceOfferMapProps) {
   // Check if we have any geocodable offers
-  const hasGeocodableOffer = props.offers.some((offer) => {
-    if (offer.city.toLowerCase() === "remote") return true;
-    const location = `${offer.city}, ${offer.state}`;
-    const coords = getPinCoordinates(location);
-    return coords[0] !== -108 || coords[1] !== 33.5;
-  });
+  const hasGeocodableOffer = props.offers.some(
+    (offer) =>
+      Boolean(offer.coordinates) ||
+      (offer.city.toLowerCase() === "remote") ||
+      (() => {
+        const location = `${offer.city}, ${offer.state}`;
+        const coords = getPinCoordinates(location);
+        return coords[0] !== -108 || coords[1] !== 33.5;
+      })()
+  );
 
   if (props.offers.length === 0) {
     return (

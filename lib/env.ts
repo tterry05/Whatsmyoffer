@@ -92,6 +92,12 @@ export const env = {
   get FINNHUB_API_KEY(): string | undefined {
     return optionalValue(process.env.FINNHUB_API_KEY);
   },
+  get BLS_API_KEY(): string | undefined {
+    return optionalValue(process.env.BLS_API_KEY);
+  },
+  get WALK_SCORE_API_KEY(): string | undefined {
+    return optionalValue(process.env.WALK_SCORE_API_KEY);
+  },
 };
 
 export function assertClientSupabaseConfig(): {

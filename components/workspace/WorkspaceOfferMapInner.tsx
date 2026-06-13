@@ -14,6 +14,7 @@ interface OfferPin {
   title: string;
   adjustedValue: number;
   rank: number;
+  coordinates?: [number, number];
 }
 
 interface WorkspaceOfferMapInnerProps {
@@ -115,18 +116,23 @@ export default function WorkspaceOfferMapInner({
   let remoteIndex = 0;
   const pins: PinWithCoords[] = [];
   for (const offer of offers) {
+    if (offer.coordinates) {
+      pins.push({ ...offer, coordinates: offer.coordinates });
+      continue;
+    }
+
     if (offer.city.toLowerCase() === "remote") {
       const coords = getPinCoordinates("Remote", remoteIndex++);
       pins.push({ ...offer, coordinates: coords });
-    } else {
-      const location = `${offer.city}, ${offer.state}`;
-      const coords = getPinCoordinates(location);
-      // Detect Remote sentinel fallback
-      if (coords[0] === -108 && coords[1] === 33.5) {
-        continue; // Skip ungeocodable offers
-      }
-      pins.push({ ...offer, coordinates: coords });
+      continue;
     }
+
+    const location = `${offer.city}, ${offer.state}`;
+    const coords = getPinCoordinates(location);
+    if (coords[0] === -108 && coords[1] === 33.5) {
+      continue;
+    }
+    pins.push({ ...offer, coordinates: coords });
   }
 
   return (

@@ -4,7 +4,93 @@
 
 Use this checklist in order. Each section ends with the exact `.env` variables to copy.
 
-**Templates:** [`.env.example`](../.env.example) · **Variable reference:** [`docs/implementation/ENV_VARS.md`](implementation/ENV_VARS.md)
+**Templates:** [`.env.example`](../.env.example) · **Variable reference:** [`docs/implementation/ENV_VARS.md`](implementation/ENV_VARS.md) · **Product status:** [`STATUS.md`](STATUS.md)
+
+---
+
+## API keys inventory (what you need today)
+
+The audit-resolution work (June 2026) **did not add new live enrichment providers**. The Trigger.dev pipeline still uses the same external services as before. Source every key below before running paid full reports locally or in production.
+
+### Required in `.env.local` / Vercel
+
+| Variable | Service | Sign up | Used by |
+|----------|---------|---------|---------|
+| `NEXT_PUBLIC_SITE_URL` | Your domain | Vercel / DNS | Checkout redirects, OAuth, SEO |
+| `NEXT_PUBLIC_SUPABASE_URL` | [Supabase](https://supabase.com) | Project → Settings → API | Auth, database, RLS |
+| `SUPABASE_URL` | Same as above | Same value as public URL | Server Supabase client |
+| `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase | Project → Settings → API | Browser + SSR auth |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase | Project → Settings → API (secret) | Webhooks, Trigger tasks, enrichment cache, admin paths |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Create API key | Offer parsing, report narratives, negotiation, AI export |
+| `API_NINJAS_KEY` | [API Ninjas](https://api-ninjas.com/) | Dashboard → API Key | Live **tax** + **cost of living** on paid reports |
+| `APIFY_TOKEN` | [Apify](https://console.apify.com/) | Settings → Integrations → API tokens | Company scrapers (see [Apify actors](#apify-actors-used-by-triggerdev)) |
+| `STRIPE_SECRET_KEY` | [Stripe](https://dashboard.stripe.com) | Developers → API keys | Decision Pass Checkout |
+| `STRIPE_WEBHOOK_SECRET` | Stripe | Webhook endpoint signing secret | `POST /api/stripe/webhook` |
+| `STRIPE_DECISION_PASS_PRICE_ID` | Stripe | Product catalog → Price ID | $15 one-time pass |
+| `TRIGGER_SECRET_KEY` | [Trigger.dev](https://cloud.trigger.dev) | Project → API Keys (dev vs prod) | Dispatching background tasks from Next.js |
+| `TRIGGER_PROJECT_REF` | Trigger.dev | Project settings (`proj_...`) | `trigger.config.ts` |
+
+### Optional in `.env`
+
+| Variable | Service | When to add |
+|----------|---------|-------------|
+| `FINNHUB_API_KEY` | [Finnhub](https://finnhub.io/) | Company news sentiment (`news_macro`); omit to degrade gracefully |
+| `GOOGLE_MAPS_API_KEY` | Google Cloud | **Not wired in app yet** — planned commute/geocoding |
+
+### Dashboard-only (not in `.env`)
+
+| What | Where |
+|------|-------|
+| Google OAuth client ID + secret | Google Cloud Console → Supabase → Providers → Google |
+| Resend SMTP password | Resend API key pasted into Supabase → Authentication → SMTP Settings |
+
+### Optional enrichment APIs (Phase 4 — degrade to seeds if omitted)
+
+| Variable | Service | Sign up | Used for |
+|----------|---------|---------|----------|
+| `BLS_API_KEY` | [BLS Public Data API](https://www.bls.gov/developers/) | Free registration | Benefits incidence + state unemployment (`local_economy`, `benefits_benchmark`) |
+| `WALK_SCORE_API_KEY` | [Walk Score API](https://www.walkscore.com/professional/api.php) | Professional API key | Walk/transit/bike scores (`quality_of_life`) |
+
+Census ACS and CMS Provider Data are called without keys. Add both optional keys to **Trigger.dev cloud env** as well as `.env.local`.
+
+### Apify actors used by Trigger.dev
+
+Paid reports and weekly company refresh call these actors via `APIFY_TOKEN`:
+
+| Actor | Purpose |
+|-------|---------|
+| `silentflow/glassdoor-scraper-ppe` | Glassdoor ratings & sentiment |
+| `maximedupre/teamblind-reviews-scraper` | Team Blind reviews |
+| `consummate_mandala/levels-fyi-salary-scraper` | Levels.fyi compensation |
+| `apify/layoffs-fyi-scraper` | Layoff events |
+
+### Trigger.dev cloud environment variables
+
+Copy the **same server keys** into Trigger.dev → Project → **Environment Variables** (Production and Dev as needed). Workers run outside Vercel and do not inherit Vercel env automatically.
+
+| Variable | Required |
+|----------|----------|
+| `SUPABASE_SERVICE_ROLE_KEY` | Yes |
+| `NEXT_PUBLIC_SUPABASE_URL` | Yes |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | Yes (full report narratives) |
+| `API_NINJAS_KEY` | Yes |
+| `APIFY_TOKEN` | Yes |
+| `FINNHUB_API_KEY` | Optional |
+| `BLS_API_KEY` | Optional |
+| `WALK_SCORE_API_KEY` | Optional |
+
+After `npm run trigger:deploy`, confirm these tasks exist:
+
+| Task / schedule | ID | Purpose |
+|-----------------|-----|---------|
+| Full report | `generate-full-report` | Paid report pipeline |
+| Enrichment batch | `run-full-enrichment` | Parallel 10-category workers |
+| Per-category fetch | `fetch-enrichment-category` | Single category worker |
+| Monthly cron | `refresh-enrichment-cache` | Tier-1 cache refresh (`0 6 1 * *` UTC) |
+| Weekly cron | `refresh-company-scrapes` | Apify company refresh |
+| Ephemeral parse | `parse-offer-ephemeral` | Background offer-letter parse |
+| Negotiation | `generate-negotiation-script` | Negotiation draft |
+| AI export | `generate-ai-export` | Export content generation |
 
 ---
 
@@ -450,7 +536,7 @@ When using `npm run dev:local`, `stripe listen` runs automatically — copy the 
 
 ## 7. Trigger.dev (background jobs)
 
-Handles full report generation, enrichment batches, and monthly cache refresh.
+Handles full report generation, enrichment batches, negotiation/export generation, and scheduled cache refresh. See [API keys inventory](#api-keys-inventory-what-you-need-today) for the complete env var list and task IDs.
 
 ### 7.1 Create a Trigger.dev project
 
@@ -476,18 +562,7 @@ TRIGGER_SECRET_KEY=tr_dev_...    # local dev
 
 ### 7.3 Environment variables on Trigger.dev (production workers)
 
-In Trigger.dev dashboard → your project → **Environment Variables** (Production), set at least:
-
-| Variable | Why |
-|----------|-----|
-| `SUPABASE_SERVICE_ROLE_KEY` | DB writes from tasks |
-| `NEXT_PUBLIC_SUPABASE_URL` | Supabase client |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | Narratives |
-| `APIFY_TOKEN` | Company scrapers |
-| `API_NINJAS_KEY` | Tax / COL |
-| `TRIGGER_SECRET_KEY` | (often auto-injected per env) |
-
-Optional: `FINNHUB_API_KEY`.
+In Trigger.dev dashboard → your project → **Environment Variables** (Production + Dev), set every row from [Trigger.dev cloud environment variables](#triggerdev-cloud-environment-variables) above. `TRIGGER_SECRET_KEY` is often auto-injected per environment; add the Supabase + enrichment + Gemini keys manually.
 
 ### 7.4 Local development
 
@@ -509,16 +584,7 @@ Without the Trigger worker, full reports stay `queued`.
 npm run trigger:deploy
 ```
 
-After deploy, check Trigger dashboard:
-
-| Task / schedule | ID | Purpose |
-|-----------------|-----|---------|
-| Full report | `generate-full-report` | Paid report pipeline |
-| Enrichment batch | `run-full-enrichment` | Parallel category workers |
-| Monthly cron | `refresh-enrichment-cache` | `0 6 1 * *` UTC — fills `enrichment_cache` |
-| Company scrapes | `refresh-company-scrapes` | Scheduled company refresh |
-
-Schedules only run in cloud after `trigger:deploy`.
+After deploy, check the Trigger dashboard for all tasks listed in [Trigger.dev cloud environment variables](#triggerdev-cloud-environment-variables). Schedules only run in cloud after `trigger:deploy`.
 
 ---
 

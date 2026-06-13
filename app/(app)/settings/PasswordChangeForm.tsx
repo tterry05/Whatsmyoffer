@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { updatePasswordAction } from "@/app/(app)/login/actions";
+import { changePasswordAction } from "@/app/(app)/login/actions";
 
 export function PasswordChangeForm() {
   const [currentPassword, setCurrentPassword] = useState("");
@@ -28,7 +28,7 @@ export function PasswordChangeForm() {
 
     setLoading(true);
     try {
-      const result = await updatePasswordAction(newPassword);
+      const result = await changePasswordAction(currentPassword, newPassword);
       if (result.ok) {
         setMessage(result.message ?? "Password updated.");
         setCurrentPassword("");

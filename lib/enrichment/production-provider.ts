@@ -37,6 +37,10 @@ import {
   buildQualityOfLifeComposite,
   buildSchoolsFamilyPayload,
 } from "@/lib/enrichment/seeds/state-reference-data";
+import { fetchBenefitsIncidenceBenchmark, fetchStateUnemploymentRate } from "@/lib/enrichment/providers/bls";
+import { fetchStateMedianIncome } from "@/lib/enrichment/providers/census-acs";
+import { fetchStateHospitalCount } from "@/lib/enrichment/providers/cms";
+import { fetchWalkScore } from "@/lib/enrichment/providers/walk-score";
 import { KFF_2024_BENEFITS_BENCHMARK } from "@/lib/enrichment/seeds/benefits-benchmark";
 import {
   scrapeCompanyIntelligence,
@@ -281,14 +285,21 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const payload = { ...KFF_2024_BENEFITS_BENCHMARK };
+    const bls = await fetchBenefitsIncidenceBenchmark();
+    const payload = {
+      ...KFF_2024_BENEFITS_BENCHMARK,
+      ...(bls?.healthInsuranceCoveragePct != null
+        ? { blsHealthCoveragePct: bls.healthInsuranceCoveragePct }
+        : {}),
+    };
+    const provider = bls ? "bls-ebs" : "kff-2024-seed-fallback";
 
     await writeEnrichmentCache({
       cacheKey,
-      provider: "kff-2024-seed-fallback",
+      provider,
       category: "benefits_benchmark",
       sourceVersion: "2024",
-      confidence: 0.65,
+      confidence: bls ? 0.8 : 0.65,
       payload,
       expiresAt: ttlDays(365),
     });
@@ -296,8 +307,8 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     return {
       category: "benefits_benchmark",
       payload,
-      degraded: true,
-      provider: "kff-2024-seed-fallback",
+      degraded: !bls,
+      provider,
     };
   }
 
@@ -321,26 +332,36 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
 
     try {
-      const live = await fetchCityCostOfLiving({
-        city: context.city,
-        state: context.state,
-      });
+      const [live, bls, census] = await Promise.all([
+        fetchCityCostOfLiving({ city: context.city, state: context.state }),
+        fetchStateUnemploymentRate(context.state),
+        fetchStateMedianIncome(context.state),
+      ]);
 
+      const hasLiveLabor = Boolean(bls?.unemploymentRate != null || census?.medianHouseholdIncome);
       const payload = {
         city: live.city,
         state: live.state,
         colIndex: live.colIndex,
         housingIndex: live.housingIndex,
+        unemploymentRate: bls?.unemploymentRate ?? null,
+        medianHouseholdIncome: census?.medianHouseholdIncome ?? null,
         laborMarketSignal:
-          live.colIndex >= 120 ? "high_cost_growth_market" : "moderate_cost_market",
+          bls?.unemploymentRate != null && bls.unemploymentRate < 4
+            ? "tight_labor_market"
+            : live.colIndex >= 120
+              ? "high_cost_growth_market"
+              : "moderate_cost_market",
       };
+
+      const provider = hasLiveLabor ? "bls-census-live" : "derived-col-index-fallback";
 
       await writeEnrichmentCache({
         cacheKey,
-        provider: "derived-col-index-fallback",
+        provider,
         category: "local_economy",
         sourceVersion: String(enrichmentDataYear()),
-        confidence: 0.55,
+        confidence: hasLiveLabor ? 0.75 : 0.55,
         payload,
         expiresAt: ttlDays(30),
       });
@@ -348,8 +369,8 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       return {
         category: "local_economy",
         payload,
-        degraded: true,
-        provider: "derived-col-index-fallback",
+        degraded: !hasLiveLabor,
+        provider,
       };
     } catch (error) {
       logger.error("enrichment_provider_call_failed", {
@@ -472,11 +493,15 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const payload = buildQualityOfLifeComposite(context.state, {
-      city: context.city,
-    });
+    const address = `${context.city}, ${context.state}`;
+    const [walkScore, seedPayload] = await Promise.all([
+      fetchWalkScore(address),
+      Promise.resolve(
+        buildQualityOfLifeComposite(context.state, { city: context.city })
+      ),
+    ]);
 
-    if (!payload) {
+    if (!seedPayload && !walkScore) {
       logger.warn("enrichment_cache_miss_fallback", {
         category: "quality_of_life",
         city: context.city,
@@ -490,12 +515,25 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
+    const payload = {
+      ...(seedPayload ?? {}),
+      ...(walkScore
+        ? {
+            walkScore: walkScore.walkScore,
+            transitScore: walkScore.transitScore,
+            bikeScore: walkScore.bikeScore,
+          }
+        : {}),
+    };
+
+    const provider = walkScore ? "walkscore-state-composite" : "state-seed";
+
     await writeEnrichmentCache({
       cacheKey,
-      provider: "state-seed",
+      provider,
       category: "quality_of_life",
       sourceVersion: String(enrichmentDataYear()),
-      confidence: 0.65,
+      confidence: walkScore ? 0.8 : 0.65,
       payload,
       expiresAt: ttlDays(90),
     });
@@ -503,8 +541,8 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     return {
       category: "quality_of_life",
       payload,
-      degraded: isDegradedCategory("quality_of_life"),
-      provider: "state-seed",
+      degraded: !walkScore && isDegradedCategory("quality_of_life"),
+      provider,
     };
   }
 
@@ -529,8 +567,12 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const payload = buildHealthcareAccessPayload(context.state);
-    if (!payload) {
+    const [cms, seedPayload] = await Promise.all([
+      fetchStateHospitalCount(context.state),
+      Promise.resolve(buildHealthcareAccessPayload(context.state)),
+    ]);
+
+    if (!seedPayload && !cms) {
       logger.warn("enrichment_cache_miss_fallback", {
         category: "healthcare_access",
         state: context.state,
@@ -543,9 +585,15 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
+    const payload = {
+      ...(seedPayload ?? {}),
+      ...(cms?.hospitalCount != null ? { cmsHospitalCount: cms.hospitalCount } : {}),
+    };
+    const provider = cms ? "cms-commonwealth-composite" : "commonwealth-fund-seed";
+
     await writeEnrichmentCache({
       cacheKey,
-      provider: "commonwealth-fund-seed",
+      provider,
       category: "healthcare_access",
       sourceVersion: String(enrichmentDataYear()),
       confidence: 0.7,
@@ -556,8 +604,8 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     return {
       category: "healthcare_access",
       payload,
-      degraded: isDegradedCategory("healthcare_access"),
-      provider: "commonwealth-fund-seed",
+      degraded: !cms && isDegradedCategory("healthcare_access"),
+      provider,
     };
   }
 

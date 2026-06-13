@@ -3,7 +3,7 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorkspaceEntitlementAction } from "@/app/(app)/workspace/actions";
 import { WorkspaceDashboard } from "@/components/workspace/WorkspaceDashboard";
 import { shouldShowStaleBanner } from "@/lib/reports/report-state";
-import type { WorkspacePriorityKey } from "@/lib/workspace/types";
+import { parseWorkspacePriorityWeights } from "@/lib/workspace/priority-storage";
 
 export const dynamic = "force-dynamic";
 
@@ -75,13 +75,8 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
     { inputVersion: workspace.input_version }
   );
 
-  const priorityItems = Array.isArray(
-    (workspace.priorities as { items?: unknown })?.items
-  )
-    ? ((workspace.priorities as { items: string[] }).items as WorkspacePriorityKey[])
-    : [];
+  const priorityWeights = parseWorkspacePriorityWeights(workspace.priorities);
 
-  // Map offers to the format expected by workspace components
   const offerRows = (offers ?? []).map((o) => ({
     id: o.id,
     companyName: o.company_name ?? "",
@@ -116,7 +111,7 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
         name: workspace.name,
         status: workspace.status,
         inputVersion: workspace.input_version,
-        priorities: priorityItems,
+        priorityWeights,
         currentOfferId: workspace.current_offer_id,
         completedAt: workspace.completed_at,
       }}

@@ -2,6 +2,21 @@
 
 **Status:** **v1 provider registry locked** (§11). Architecture and access model locked: `enrichment_cache` is **backend-only** — users never read it; Trigger.dev and privileged server paths use the service role.
 
+**Runtime reality (2026-06-09):** `lib/enrichment/production-provider.ts` calls these at report time:
+
+| Category | Live provider | Env var |
+|----------|---------------|---------|
+| `tax` | API Ninjas income tax | `API_NINJAS_KEY` |
+| `cost_of_living` | API Ninjas COL | `API_NINJAS_KEY` |
+| `salary_benchmark` | Apify Levels.fyi (+ cache) | `APIFY_TOKEN` |
+| `company_health` | Apify Glassdoor, Blind, Layoffs | `APIFY_TOKEN` |
+| `news_macro` | Finnhub (optional) | `FINNHUB_API_KEY` |
+| `benefits_benchmark` | BLS EBS (optional) + KFF seed fallback | `BLS_API_KEY` |
+| `local_economy` | API Ninjas COL + BLS LAUS + Census ACS | `BLS_API_KEY` (optional) |
+| `quality_of_life` | Walk Score (optional) + state seed composite | `WALK_SCORE_API_KEY` |
+| `healthcare_access` | CMS hospital count + Commonwealth Fund seed | — |
+| `schools_family` | NCES state proxy **seed** | — |
+
 **Related docs:**
 
 | Doc | Role |
