@@ -29,6 +29,15 @@ function logActionError(actionName: string, error: unknown, details?: Record<str
   });
 }
 
+function failAction(
+  actionName: string,
+  error: unknown,
+  message = "Something went wrong. Please try again."
+): never {
+  logActionError(actionName, error);
+  throw new Error(message);
+}
+
 
 async function requireUser() {
   const supabase = createClient();
@@ -69,7 +78,7 @@ async function bumpWorkspaceInputVersion(
     .eq("id", workspaceId);
 
   if (error) {
-    throw new Error(error.message);
+    failAction("bumpWorkspaceInputVersion", error);
   }
 }
 
@@ -382,7 +391,7 @@ export async function createWorkspaceAction(input: CreateWorkspaceInput) {
       .single();
 
     if (error) {
-      throw new Error(error.message);
+      failAction("updateWorkspaceProfile", error);
     }
 
     return data;
@@ -427,7 +436,7 @@ export async function createOfferAction(input: CreateOfferInput) {
       .eq("workspace_id", input.workspaceId);
 
     if (offersError) {
-      throw new Error(offersError.message);
+      failAction("createOffer", offersError);
     }
 
     const existingOrders = (existingOffers || []).map((o: { offer_order: number }) => o.offer_order);
@@ -494,7 +503,7 @@ export async function createOfferAction(input: CreateOfferInput) {
       .single();
 
     if (insertError) {
-      throw new Error(insertError.message);
+      failAction("createOffer", insertError);
     }
 
     await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version ?? 1);
@@ -589,7 +598,7 @@ export async function updateOfferAction(input: UpdateOfferInput) {
       .single();
 
     if (updateError || !updatedOffer) {
-      throw new Error(updateError?.message || "Failed to update offer");
+      failAction("updateOffer", updateError, "Failed to update offer");
     }
 
     await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
@@ -617,7 +626,7 @@ export async function deleteOfferAction(input: { workspaceId: string; offerId: s
       .eq("workspace_id", input.workspaceId);
 
     if (deleteError) {
-      throw new Error(deleteError.message);
+      failAction("deleteOffer", deleteError);
     }
 
     await bumpWorkspaceInputVersion(supabase, input.workspaceId, workspace.input_version);
@@ -650,7 +659,7 @@ export async function updateWorkspacePrioritiesAction(input: {
       .eq("id", input.workspaceId);
 
     if (error) {
-      throw new Error(error.message);
+      failAction("updateWorkspaceProfile", error);
     }
 
     revalidatePath(`/workspace/${input.workspaceId}`);
@@ -678,7 +687,7 @@ export async function completeWorkspaceAction(input: { workspaceId: string }) {
       .eq("id", input.workspaceId);
 
     if (error) {
-      throw new Error(error.message);
+      failAction("updateWorkspaceProfile", error);
     }
 
     revalidatePath(`/workspace/${input.workspaceId}`);
@@ -720,7 +729,7 @@ export async function promoteAcceptedOfferAction(input: { workspaceId: string; o
       .eq("id", input.offerId);
 
     if (offerUpdateError) {
-      throw new Error(offerUpdateError.message);
+      failAction("setCurrentOffer", offerUpdateError);
     }
 
     const { error: workspaceError } = await supabase
@@ -729,7 +738,7 @@ export async function promoteAcceptedOfferAction(input: { workspaceId: string; o
       .eq("id", input.workspaceId);
 
     if (workspaceError) {
-      throw new Error(workspaceError.message);
+      failAction("setCurrentOffer", workspaceError);
     }
 
     revalidatePath(`/workspace/${input.workspaceId}`);
@@ -825,7 +834,7 @@ export async function saveNegotiationScriptAction(input: {
       .single();
 
     if (error || !reportRun) {
-      throw new Error(error?.message || "Failed to save negotiation script");
+      failAction("saveNegotiationScript", error, "Failed to save negotiation script");
     }
 
     revalidatePath(`/workspace/${input.workspaceId}`);
@@ -879,7 +888,7 @@ export async function saveCounterofferAction(input: {
         .eq("id", input.negotiationRunId);
 
       if (updateError) {
-        throw new Error(updateError.message);
+        failAction("saveCounteroffer", updateError);
       }
 
       revalidatePath(`/workspace/${input.workspaceId}`);
@@ -908,7 +917,7 @@ export async function saveCounterofferAction(input: {
       .single();
 
     if (error || !reportRun) {
-      throw new Error(error?.message || "Failed to save counteroffer");
+      failAction("saveCounteroffer", error, "Failed to save counteroffer");
     }
 
     revalidatePath(`/workspace/${input.workspaceId}`);
@@ -951,7 +960,7 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
       .order("offer_order", { ascending: true });
 
     if (offersError) {
-      throw new Error(offersError.message);
+      failAction("createOffer", offersError);
     }
 
     const rankings = (offers || [])
@@ -1004,7 +1013,7 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
       .single();
 
     if (insertError || !reportRun) {
-      throw new Error(insertError?.message || "Failed to create teaser report");
+      failAction("generateTeaserReport", insertError, "Failed to create teaser report");
     }
 
     return {

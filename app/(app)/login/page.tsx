@@ -9,6 +9,11 @@ import { PasswordRequirementsHint } from "@/components/workspace/PasswordRequire
 import { validatePassword } from "@/lib/auth/password-policy";
 import { getBrowserSupabaseConfig } from "@/lib/supabase/client-config";
 import { signUpWithPasswordAction } from "./actions";
+import {
+  buildAuthCallbackUrl,
+  sanitizeRedirectPath,
+} from "@/lib/auth/safe-redirect";
+import { HcaptchaWidget } from "@/components/auth/HcaptchaWidget";
 
 function LoginForm() {
   const supabaseConfig = useMemo(() => getBrowserSupabaseConfig(), []);
@@ -21,7 +26,7 @@ function LoginForm() {
   );
   const router = useRouter();
   const searchParams = useSearchParams();
-  const next = searchParams.get("next") || "/workspace";
+  const next = sanitizeRedirectPath(searchParams.get("next"));
   const callbackError = searchParams.get("error");
 
   const [email, setEmail] = useState("");
@@ -33,6 +38,7 @@ function LoginForm() {
       : null
   );
   const [message, setMessage] = useState<string | null>(null);
+  const [captchaToken, setCaptchaToken] = useState<string | null>(null);
 
   if (!supabase) {
     return (
@@ -46,20 +52,25 @@ function LoginForm() {
     );
   }
 
-  const authRedirectOrigin =
-    typeof window !== "undefined"
-      ? window.location.origin
-      : process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000";
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setLoading(true);
     setError(null);
     setMessage(null);
 
+    const hcaptchaSiteKey = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY;
+    if (hcaptchaSiteKey && !captchaToken) {
+      setError("Please complete the CAPTCHA.");
+      setLoading(false);
+      return;
+    }
+
     const { error: authError } = await supabase.auth.signInWithPassword({
       email,
       password,
+      ...(hcaptchaSiteKey
+        ? { options: { captchaToken: captchaToken ?? undefined } }
+        : {}),
     });
 
     if (authError) {
@@ -84,10 +95,18 @@ function LoginForm() {
       return;
     }
 
+    const hcaptchaSiteKey = process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY;
+    if (hcaptchaSiteKey && !captchaToken) {
+      setError("Please complete the CAPTCHA.");
+      setLoading(false);
+      return;
+    }
+
     const result = await signUpWithPasswordAction(
       email,
       password,
-      `${authRedirectOrigin}/auth/callback?next=${encodeURIComponent(next)}`
+      buildAuthCallbackUrl(next),
+      captchaToken || undefined
     );
 
     if (!result.ok) {
@@ -106,7 +125,7 @@ function LoginForm() {
     const { error: authError } = await supabase.auth.signInWithOAuth({
       provider: "google",
       options: {
-        redirectTo: `${authRedirectOrigin}/auth/callback?next=${encodeURIComponent(next)}`,
+        redirectTo: buildAuthCallbackUrl(next),
       },
     });
 
@@ -214,6 +233,8 @@ function LoginForm() {
             <PasswordRequirementsHint />
           </div>
         </div>
+
+        <HcaptchaWidget onVerify={setCaptchaToken} />
 
         <div className="flex flex-col gap-3 sm:flex-row">
           <button

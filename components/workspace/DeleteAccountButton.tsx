@@ -20,7 +20,12 @@ export function DeleteAccountButton() {
     setError(null);
     startTransition(async () => {
       try {
-        const res = await fetch("/api/account/delete", { method: "POST" });
+        const res = await fetch("/api/account/delete", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          credentials: "include",
+          body: JSON.stringify({}),
+        });
         const data = await res.json();
         if (!res.ok) throw new Error(data.error || "Delete failed");
         router.push("/");

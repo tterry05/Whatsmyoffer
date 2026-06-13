@@ -75,3 +75,27 @@ npm run dev:local
 ## 7. Alignment status
 
 When all steps pass: product is at **100% vision alignment** for v1 pre-launch scope.
+
+## 8. Security hardening (pre-launch)
+
+### App (code)
+- [ ] All tasks in `docs/superpowers/plans/2026-06-13-security-hardening.md` complete
+- [ ] `npm test && npm run build && npm run security:check` pass
+- [ ] `npm audit --audit-level=high` passes
+- [ ] Migration `20260607000000_report_quota_rpc.sql` applied (`reserve_full_report_run` exists)
+
+### Hosted Supabase (manual)
+- [ ] hCaptcha: `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` on Vercel; secret in Supabase dashboard (see SETUP_GUIDE §1.7)
+- [ ] Hosted Supabase → Authentication → Password: min 8 chars, complexity enabled
+- [ ] Hosted Supabase → Authentication → CAPTCHA: hCaptcha enabled
+- [ ] Hosted Supabase → URL Configuration: redirect allowlist includes `{SITE_URL}/auth/callback`
+- [ ] DB network restrictions configured (no open `0.0.0.0/0`)
+
+### Production headers
+- [ ] `curl -I https://YOUR_DOMAIN` shows X-Frame-Options, CSP, HSTS
+- [ ] CSP enforcing (not Report-Only)
+
+### Manual security smoke
+- [ ] `/login?next=//evil.com` → lands on `/workspace` (same origin)
+- [ ] Cross-origin POST to `/api/account/delete` returns 403
+- [ ] Auth sign-up/sign-in works with CAPTCHA enabled

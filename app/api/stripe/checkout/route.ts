@@ -4,6 +4,11 @@ import { env } from "@/lib/env";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { logger } from "@/lib/logging/logger";
+import {
+  csrfForbiddenResponse,
+  verifySameOriginRequest,
+} from "@/lib/security/verify-request-origin";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 
 function getStripeClient(): Stripe {
   return new Stripe(env.STRIPE_SECRET_KEY, {
@@ -12,6 +17,10 @@ function getStripeClient(): Stripe {
 }
 
 export async function POST(request: Request) {
+  if (!verifySameOriginRequest(request)) {
+    return csrfForbiddenResponse();
+  }
+
   const requestId = crypto.randomUUID();
   const log = logger.child({ requestId });
 
@@ -25,6 +34,9 @@ export async function POST(request: Request) {
     if (authError || !user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const rl = checkRateLimit(`stripe-checkout:${user.id}`, 10, 10 * 60 * 1000);
+    if (!rl.ok) return rateLimitExceededResponse(rl.retryAfterSec);
 
     let body: { purpose?: string; workspaceId?: string };
     try {

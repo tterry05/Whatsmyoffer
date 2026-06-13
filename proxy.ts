@@ -1,9 +1,12 @@
 import type { NextRequest } from "next/server";
+import { NextResponse } from "next/server";
 import {
   redirectWithSessionCookies,
   updateSession,
 } from "@/lib/supabase/proxy";
 import { logger } from "@/lib/logging/logger";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
+import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
 
 export async function proxy(request: NextRequest) {
   const { response: sessionResponse, isAuthenticated } =
@@ -26,6 +29,17 @@ export async function proxy(request: NextRequest) {
     pathname === "/login" || pathname === "/login/forgot-password";
 
   const isResetPasswordRoute = pathname === "/login/reset-password";
+
+  if (isLoginEntryRoute) {
+    const ip = getClientIp(request);
+    const rl = checkRateLimit(`login:${ip}`, 30, 5 * 60 * 1000);
+    if (!rl.ok) {
+      return new NextResponse("Too many requests", {
+        status: 429,
+        headers: { "Retry-After": String(rl.retryAfterSec) },
+      });
+    }
+  }
 
   if (isAuthenticated && pathname === "/") {
     const redirectUrl = request.nextUrl.clone();
@@ -60,14 +74,18 @@ export async function proxy(request: NextRequest) {
     );
     redirectResponse.cookies.set("auth_redirect_count", String(redirectCount), {
       maxAge: 10,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
     });
     return redirectResponse;
   }
 
   if (isAuthenticated && isLoginEntryRoute) {
     const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname =
-      request.nextUrl.searchParams.get("next") || "/workspace";
+    redirectUrl.pathname = sanitizeRedirectPath(
+      request.nextUrl.searchParams.get("next")
+    );
     redirectUrl.searchParams.delete("next");
 
     redirectCount++;
@@ -85,6 +103,9 @@ export async function proxy(request: NextRequest) {
     );
     redirectResponse.cookies.set("auth_redirect_count", String(redirectCount), {
       maxAge: 10,
+      httpOnly: true,
+      secure: process.env.NODE_ENV === "production",
+      sameSite: "lax",
     });
     return redirectResponse;
   }

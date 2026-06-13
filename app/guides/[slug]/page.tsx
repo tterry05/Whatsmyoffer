@@ -5,6 +5,7 @@ import { ArrowLeft, ArrowRight, Calendar, ChevronRight } from "@/components/seo/
 
 import { guides } from "@/lib/content/guides";
 import { pageMetadata, safeJsonLd } from "@/lib/seo";
+import { sanitizeGuideHtml } from "@/lib/content/sanitize-html";
 import { ContentHeader } from "@/components/seo/ContentHeader";
 import { ContentFooter } from "@/components/seo/ContentFooter";
 
@@ -227,7 +228,7 @@ export default async function GuidePage({ params }: Props) {
                     </h2>
                     <div
                       className="text-sm text-brand-muted leading-relaxed space-y-4 font-sans prose prose-invert"
-                      dangerouslySetInnerHTML={{ __html: section.content }}
+                      dangerouslySetInnerHTML={{ __html: sanitizeGuideHtml(section.content) }}
                     />
                   </section>
                 ))}

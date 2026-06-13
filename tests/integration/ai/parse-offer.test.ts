@@ -75,7 +75,7 @@ describe("ephemeral offer parsing", () => {
     const response = await POST(
       new Request("http://localhost/api/parse-offer", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({
           text: "Offer from Acme Corp as Senior Engineer in Austin, TX with $145,000 base salary.",
         }),
@@ -121,7 +121,7 @@ describe("ephemeral offer parsing", () => {
     const response = await POST(
       new Request("http://localhost/api/parse-offer", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ text: "Competitive compensation package." }),
       })
     );
@@ -146,7 +146,7 @@ describe("ephemeral offer parsing", () => {
     const response = await POST(
       new Request("http://localhost/api/parse-offer", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ text: "Offer details" }),
       })
     );

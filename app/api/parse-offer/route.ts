@@ -2,8 +2,17 @@ import { dispatchParseOfferJob } from "@/lib/trigger/dispatch";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logging/logger";
+import {
+  csrfForbiddenResponse,
+  verifySameOriginRequest,
+} from "@/lib/security/verify-request-origin";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
 
 export async function POST(request: Request) {
+  if (!verifySameOriginRequest(request)) {
+    return csrfForbiddenResponse();
+  }
+
   const requestId = crypto.randomUUID();
   const reqLogger = logger.child({ requestId });
 
@@ -16,6 +25,9 @@ export async function POST(request: Request) {
   if (authError || !user) {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const rl = checkRateLimit(`parse-offer:${user.id}`, 10, 10 * 60 * 1000);
+  if (!rl.ok) return rateLimitExceededResponse(rl.retryAfterSec);
 
   let body: { text?: string };
   try {

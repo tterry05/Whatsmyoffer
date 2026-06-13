@@ -101,6 +101,9 @@ export const env = {
   get GOOGLE_MAPS_API_KEY(): string {
     return requireValue("GOOGLE_MAPS_API_KEY", process.env.GOOGLE_MAPS_API_KEY);
   },
+  get NEXT_PUBLIC_HCAPTCHA_SITE_KEY(): string | undefined {
+    return optionalValue(process.env.NEXT_PUBLIC_HCAPTCHA_SITE_KEY);
+  },
 };
 
 export function assertClientSupabaseConfig(): {

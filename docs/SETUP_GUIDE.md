@@ -45,6 +45,11 @@ Use this checklist in order. Each section ends with the exact `.env` variables t
 |------|-------|
 | Google OAuth client ID + secret | Google Cloud Console → Supabase → Providers → Google |
 | Resend SMTP password | Resend API key pasted into Supabase → Authentication → SMTP Settings |
+| hCaptcha secret (`HCAPTCHA_SECRET`) | hCaptcha dashboard → Secret; paste into Supabase → Authentication → Attack Protection → CAPTCHA |
+
+### hCaptcha (also in `.env.local` / Vercel)
+
+| `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` | [hCaptcha](https://www.hcaptcha.com/) | [Dashboard](https://dashboard.hcaptcha.com/) → Sites | Login/sign-up widget (Vercel + `.env.local`) |
 
 ### Apify actors used by Trigger.dev
 
@@ -95,6 +100,7 @@ After `npm run trigger:deploy`, confirm these tasks exist:
 |------|---------|----------------|
 | 1 | [Supabase](#1-supabase-database--auth) | Database, auth, and API keys everything else depends on |
 | 1b | [Resend](#16-resend-auth-email-via-supabase-smtp) | Production sign-up confirmation + password reset (dashboard only) |
+| 1c | [hCaptcha](#17-hcaptcha-auth-captcha) | Auth CAPTCHA (required for production launch) |
 | 2 | [Local `.env`](#2-local-environment-file) | Unblocks `npm run dev` |
 | 3 | [Google OAuth](#3-google-oauth-sign-in) | Login (optional but expected in prod) |
 | 4 | [Google Gemini](#4-google-gemini-ai) | Offer parsing and report narratives |
@@ -303,6 +309,59 @@ You can edit subject/body HTML in the dashboard; no repo changes.
 
 ---
 
+### 1.7 hCaptcha (auth CAPTCHA)
+
+Protects sign-up and sign-in from automated abuse. Required for production launch.
+
+#### 1.7.1 Create hCaptcha account and site
+
+1. Sign up at [hcaptcha.com](https://www.hcaptcha.com/).
+2. Open [dashboard.hcaptcha.com](https://dashboard.hcaptcha.com/) → **Sites** → **New site**.
+3. **Hostname:** add `localhost` (local testing), your production domain (e.g. `whatsmyoffer.com`), and Vercel preview domain if you test previews.
+4. Copy **Sitekey** → this is `NEXT_PUBLIC_HCAPTCHA_SITE_KEY`.
+5. Copy **Secret** → this is `HCAPTCHA_SECRET` (server-only).
+
+**Test keys (local only):** [hCaptcha test keys](https://docs.hcaptcha.com/#test-keys) — sitekey `10000000-ffff-ffff-ffff-000000000001`, secret `0x0000000000000000000000000000000000000000`.
+
+#### 1.7.2 Configure Next.js (client widget)
+
+Add to `.env.local` and **Vercel → Project → Environment Variables**:
+
+```bash
+NEXT_PUBLIC_HCAPTCHA_SITE_KEY=your-sitekey
+```
+
+Restart `npm run dev` after changing. The login page renders `HcaptchaWidget` only when this var is set.
+
+#### 1.7.3 Configure Supabase (server verification)
+
+**Hosted (production):**
+
+1. Supabase Dashboard → **Authentication** → **Attack Protection** (or **Settings** → **CAPTCHA**).
+2. Enable **hCaptcha**.
+3. Paste **Secret key** (`HCAPTCHA_SECRET`) — not the sitekey.
+4. Save.
+
+**Local (`supabase start`):**
+
+1. Add to `supabase/.env` or shell env: `HCAPTCHA_SECRET=your-secret` (or test secret).
+2. In `supabase/config.toml`, set `[auth.captcha] enabled = true` only when testing CAPTCHA locally.
+3. Default repo config keeps `enabled = false` so local auth works without keys.
+
+#### 1.7.4 Verify
+
+1. Set `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` in `.env.local`.
+2. Open `/login` — hCaptcha checkbox should appear.
+3. Sign up — confirmation email should send; Supabase rejects missing/invalid `captchaToken` when CAPTCHA is enabled.
+
+| Symptom | Fix |
+|---------|-----|
+| Widget missing | Set `NEXT_PUBLIC_HCAPTCHA_SITE_KEY`; restart dev server |
+| `captcha verification failed` | Secret in Supabase must match sitekey pair; check hostname allowlist in hCaptcha dashboard |
+| Local auth broken after enabling | Set `enabled = false` in `config.toml` or add test keys |
+
+---
+
 ## 2. Local environment file
 
 **Use `.env.local` for local development.** Next.js loads it automatically and it overrides `.env`. This is the right place for test Stripe price IDs (`STRIPE_DECISION_PASS_PRICE_ID`) and the Stripe CLI webhook secret while developing.
@@ -319,6 +378,10 @@ NEXT_PUBLIC_SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 SUPABASE_URL=https://YOUR_PROJECT_REF.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=eyJ...
 SUPABASE_SERVICE_ROLE_KEY=eyJ...
+
+# Auth CAPTCHA (optional local — required production)
+NEXT_PUBLIC_HCAPTCHA_SITE_KEY=
+# HCAPTCHA_SECRET goes in Supabase dashboard, not here
 ```
 
 Then:
@@ -698,6 +761,7 @@ FBI_CRIME_API_KEY=...
 EPA_AIRNOW_API_KEY=...
 FINNHUB_API_KEY=...
 GOOGLE_MAPS_API_KEY=...
+NEXT_PUBLIC_HCAPTCHA_SITE_KEY=...    # required when CAPTCHA enabled in production
 ```
 
 Redeploy after changing env vars.
@@ -733,6 +797,33 @@ Some sources appear in the research catalog ([`ENRICHMENT_DATA.md`](implementati
 | **NCES / Commonwealth / CMS** (per-metro live) | Reference ingest only | Tier-1 cron writes state-level proxy payloads from bulk reference data, not live per-district API calls. Good enough for v1 family/healthcare signals. |
 
 **When to add them:** After launch, if users report weak COL/schools signals in specific metros, ZORI ingest and NCES live lookups are the highest ROI — still $0 data cost, mostly build time.
+
+---
+
+### Log sanitization (API keys in URLs)
+
+Several enrichment providers require API keys in query strings (Finnhub, EPA AirNow, FBI Crime, Google Distance Matrix). These calls are server-side only over HTTPS. Ensure production log pipelines (Vercel, Supabase, Trigger.dev) do **not** log full request URLs with query strings. Google Distance Matrix does not support header-based API keys — query param is required.
+
+---
+
+## Production security (hosted Supabase)
+
+### Authentication
+1. **Dashboard → Authentication → Providers → Email**
+   - Minimum password length: **8**
+   - Password requirements: **lower_upper_letters_digits_symbols**
+2. **Dashboard → Authentication → Attack Protection → CAPTCHA**
+   - Enable hCaptcha; set secret from `HCAPTCHA_SECRET`
+   - Add `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` to Vercel env
+3. **Dashboard → Authentication → URL Configuration**
+   - Site URL: `{NEXT_PUBLIC_SITE_URL}`
+   - Redirect URLs: `{NEXT_PUBLIC_SITE_URL}/auth/callback`, `{NEXT_PUBLIC_SITE_URL}/auth/callback/**`
+4. **Session cookies:** confirm `SameSite=Lax` minimum (Strict preferred if OAuth allows)
+
+### Database network restrictions
+1. **Dashboard → Project Settings → Database → Network Restrictions**
+2. Allow only Vercel deployment egress IPs + developer static IPs
+3. Block `0.0.0.0/0` in production
 
 ---
 

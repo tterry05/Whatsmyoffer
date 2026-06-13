@@ -62,3 +62,20 @@ npm run dev:local   # Next + Trigger + Stripe webhook
 ## Validation
 
 `lib/env.ts` validates required vars at runtime (throws `ConfigurationError` if missing). Test runtime (`vitest`) uses `test-*` placeholders.
+
+## Launch hardening (optional local, required production)
+
+| Variable | Scope | Source | Used by |
+|----------|-------|--------|---------|
+| `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` | Client + server | [hCaptcha dashboard](https://dashboard.hcaptcha.com/) → Sites → Sitekey | Login/sign-up widget (`HcaptchaWidget`) |
+| `HCAPTCHA_SECRET` | Server (Supabase only) | Same dashboard → Secret | Supabase Auth CAPTCHA verification (hosted dashboard + `supabase/config.toml`) |
+
+**Where each key goes:**
+- `NEXT_PUBLIC_HCAPTCHA_SITE_KEY` → `.env.local`, **Vercel** (required for widget to render)
+- `HCAPTCHA_SECRET` → **Supabase Dashboard** → Authentication → Attack Protection → CAPTCHA secret (not Next.js `lib/env.ts`)
+
+**Local dev:** Leave both unset and keep `[auth.captcha] enabled = false` in `supabase/config.toml` — auth works without CAPTCHA. For local CAPTCHA testing, use [hCaptcha test keys](https://docs.hcaptcha.com/#test-keys).
+
+**Never** prefix `SUPABASE_SERVICE_ROLE_KEY` with `NEXT_PUBLIC_`. The anon key is the only Supabase key safe for client bundles.
+
+Signup walkthrough: [`SETUP_GUIDE.md` §1.7](../SETUP_GUIDE.md#17-hcaptcha-auth-captcha).

@@ -4,8 +4,18 @@ import { dispatchFullReportJob } from "@/lib/trigger/dispatch";
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logging/logger";
+import {
+  csrfForbiddenResponse,
+  verifySameOriginRequest,
+} from "@/lib/security/verify-request-origin";
+import { checkRateLimit, rateLimitExceededResponse } from "@/lib/security/rate-limit";
+import { clientErrorMessage } from "@/lib/errors/sanitize-server-error";
 
 export async function POST(request: Request) {
+  if (!verifySameOriginRequest(request)) {
+    return csrfForbiddenResponse();
+  }
+
   const requestId = crypto.randomUUID();
   const routeLogger = logger.child({ requestId, route: "api/reports/generate" });
 
@@ -22,6 +32,9 @@ export async function POST(request: Request) {
     if (!user) {
       return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
     }
+
+    const rl = checkRateLimit(`reports-generate:${user.id}`, 5, 10 * 60 * 1000);
+    if (!rl.ok) return rateLimitExceededResponse(rl.retryAfterSec);
 
     let body: { workspaceId?: string };
     try {
@@ -86,6 +99,30 @@ export async function POST(request: Request) {
       return NextResponse.json({ error: entitlement.error, code: entitlement.code }, { status: 402 });
     }
 
+    // Idempotency: return existing in-flight run instead of creating duplicate
+    const { data: inFlight } = await supabase
+      .from("report_runs")
+      .select("id, status")
+      .eq("workspace_id", workspaceId)
+      .eq("input_version", workspace.input_version)
+      .eq("run_kind", "full_report")
+      .in("status", ["queued", "running"])
+      .order("created_at", { ascending: false })
+      .limit(1)
+      .maybeSingle();
+
+    if (inFlight) {
+      routeLogger.info("report_generation_idempotent_return", {
+        reportRunId: inFlight.id,
+        workspaceId,
+      });
+      return NextResponse.json({
+        reportRunId: inFlight.id,
+        status: inFlight.status,
+        idempotent: true,
+      });
+    }
+
     const reserved = await reserveFullReportRun({
       userId: user.id,
       workspaceId,
@@ -99,11 +136,19 @@ export async function POST(request: Request) {
       if (status === 402) {
         routeLogger.warn("quota_exceeded", { userId: user.id, workspaceId });
       } else {
-        throw new Error(reserved.message);
+        routeLogger.error("quota_reservation_failed", {
+          userId: user.id,
+          workspaceId,
+          code: reserved.code,
+          message: reserved.message,
+        });
       }
       return NextResponse.json(
         {
-          error: reserved.message,
+          error:
+            status === 402
+              ? reserved.message
+              : "Failed to generate report",
           code: reserved.code === "quota_exceeded" ? "QUOTA_EXCEEDED" : reserved.code,
         },
         { status }
@@ -131,7 +176,7 @@ export async function POST(request: Request) {
   } catch (error) {
     routeLogger.error("report_generation_failed", { error });
     return NextResponse.json(
-      { error: "Failed to generate report", errorId: requestId },
+      { error: clientErrorMessage("report_generation_failed", error, "Failed to generate report"), errorId: requestId },
       { status: 500 }
     );
   }

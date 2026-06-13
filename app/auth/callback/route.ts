@@ -1,15 +1,12 @@
 import { createClient } from "@/lib/supabase/server";
 import { NextResponse } from "next/server";
 import { logger } from "@/lib/logging/logger";
+import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 
 export async function GET(request: Request) {
   const { searchParams, origin } = new URL(request.url);
   const code = searchParams.get("code");
-  let next = searchParams.get("next") ?? "/workspace";
-
-  if (!next.startsWith("/")) {
-    next = "/workspace";
-  }
+  const next = sanitizeRedirectPath(searchParams.get("next"));
 
   if (code) {
     const supabase = createClient();

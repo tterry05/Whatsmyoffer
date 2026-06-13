@@ -138,6 +138,19 @@ function buildSupabaseMock() {
       }),
       order: vi.fn().mockImplementation(() => chain),
       limit: vi.fn().mockImplementation(() => chain),
+      in: vi.fn().mockImplementation((column: string, values: unknown[]) => {
+        const prevFilter = currentFilter;
+        currentFilter = (row) => prevFilter(row) && values.includes(row[column]);
+        terminalOnEq = true;
+        return chain;
+      }),
+      maybeSingle: vi.fn().mockImplementation(async () => {
+        const filtered = (store as unknown as Record<string, unknown>[]).filter(currentFilter);
+        if (filtered.length === 0) {
+          return { data: null, error: null };
+        }
+        return { data: filtered[0], error: null };
+      }),
       single: vi.fn().mockImplementation(async () => {
         if (chain.data && chain.data.length > 0) {
           return { data: chain.data[0], error: null };
@@ -250,7 +263,7 @@ describe("report run lifecycle", () => {
     const response = await POST(
       new Request("http://localhost/api/reports/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ workspaceId: "ws-1" }),
       })
     );
@@ -275,7 +288,7 @@ describe("report run lifecycle", () => {
     const response = await POST(
       new Request("http://localhost/api/reports/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ workspaceId: "ws-1" }),
       })
     );
@@ -299,7 +312,7 @@ describe("report run lifecycle", () => {
     let response = await POST(
       new Request("http://localhost/api/reports/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ workspaceId: "ws-1" }),
       })
     );
@@ -314,7 +327,7 @@ describe("report run lifecycle", () => {
     response = await POST(
       new Request("http://localhost/api/reports/generate", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ workspaceId: "ws-1" }),
       })
     );

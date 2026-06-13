@@ -115,7 +115,11 @@ describe("hard account deletion", () => {
 
   it("route only allows the authenticated user to delete their own account", async () => {
     const { POST } = await import("@/app/api/account/delete/route");
-    const response = await POST();
+    const req = new Request("https://whatsmyoffer.com/api/account/delete", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://whatsmyoffer.com" },
+    });
+    const response = await POST(req);
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -134,7 +138,11 @@ describe("hard account deletion", () => {
     } as unknown as ReturnType<typeof createClient>);
 
     const { POST } = await import("@/app/api/account/delete/route");
-    const response = await POST();
+    const req = new Request("https://whatsmyoffer.com/api/account/delete", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://whatsmyoffer.com" },
+    });
+    const response = await POST(req);
     const body = await response.json();
 
     expect(response.status).toBe(401);
@@ -143,7 +151,11 @@ describe("hard account deletion", () => {
 
   it("logs account_deletion_started and account_deletion_completed when user account is deleted successfully", async () => {
     const { POST } = await import("@/app/api/account/delete/route");
-    const response = await POST();
+    const req = new Request("https://whatsmyoffer.com/api/account/delete", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://whatsmyoffer.com" },
+    });
+    const response = await POST(req);
     const body = await response.json();
 
     expect(response.status).toBe(200);
@@ -200,7 +212,11 @@ describe("hard account deletion", () => {
     );
 
     const { POST } = await import("@/app/api/account/delete/route");
-    const response = await POST();
+    const req = new Request("https://whatsmyoffer.com/api/account/delete", {
+      method: "POST",
+      headers: { "content-type": "application/json", origin: "https://whatsmyoffer.com" },
+    });
+    const response = await POST(req);
     const body = await response.json();
 
     expect(response.status).toBe(500);

@@ -3,6 +3,7 @@ import { processStripeWebhookEvent } from "@/lib/billing/stripe-ledger";
 import { NextResponse } from "next/server";
 import Stripe from "stripe";
 import { logger } from "@/lib/logging/logger";
+import { clientErrorMessage } from "@/lib/errors/sanitize-server-error";
 
 function getStripeClient(): Stripe {
   return new Stripe(env.STRIPE_SECRET_KEY, {
@@ -23,9 +24,8 @@ export async function POST(request: Request) {
   try {
     event = getStripeClient().webhooks.constructEvent(payload, sig || "", webhookSecret);
   } catch (err) {
-    const message = err instanceof Error ? err.message : "Unknown error";
-    log.error("stripe_webhook_signature_failed", { error: err instanceof Error ? err : new Error(message) });
-    return new Response(`Webhook signature verification failed: ${message}`, {
+    clientErrorMessage("stripe_webhook_signature_failed", err, "Webhook signature verification failed", log);
+    return new Response("Webhook signature verification failed", {
       status: 400,
     });
   }

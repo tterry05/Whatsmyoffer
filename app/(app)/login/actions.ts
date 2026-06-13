@@ -1,6 +1,7 @@
 "use server";
 
 import { validatePassword } from "@/lib/auth/password-policy";
+import { sanitizeRedirectUrl } from "@/lib/auth/safe-redirect";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthActionResult =
@@ -10,18 +11,27 @@ export type AuthActionResult =
 export async function signUpWithPasswordAction(
   email: string,
   password: string,
-  emailRedirectTo: string
+  emailRedirectTo: string,
+  captchaToken?: string
 ): Promise<AuthActionResult> {
   const validation = validatePassword(password);
   if (!validation.ok) {
     return { ok: false, error: validation.message };
   }
 
+  const redirectValidation = sanitizeRedirectUrl(emailRedirectTo);
+  if (!redirectValidation.ok) {
+    return { ok: false, error: redirectValidation.error };
+  }
+
   const supabase = createClient();
   const { error } = await supabase.auth.signUp({
     email,
     password,
-    options: { emailRedirectTo },
+    options: {
+      emailRedirectTo: redirectValidation.url,
+      captchaToken: captchaToken || undefined,
+    },
   });
 
   if (error) {

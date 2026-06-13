@@ -258,7 +258,7 @@ describe("Stripe Decision Pass ledger", () => {
     const response = await POST(
       new Request("http://localhost/api/stripe/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ purpose: "topup", workspaceId: "ws-1" }),
       })
     );
@@ -305,7 +305,7 @@ describe("Stripe Decision Pass ledger", () => {
     const response = await POST(
       new Request("http://localhost/api/stripe/checkout", {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
         body: JSON.stringify({ purpose: "decision_pass", workspaceId: "ws-1" }),
       })
     );
@@ -707,7 +707,7 @@ describe("Stripe Decision Pass ledger", () => {
       const response = await POST(
         new Request("http://localhost/api/stripe/checkout", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
           body: JSON.stringify({ purpose: "decision_pass", workspaceId: "ws-checkout" }),
         })
       );
@@ -758,7 +758,7 @@ describe("Stripe Decision Pass ledger", () => {
       const response = await POST(
         new Request("http://localhost/api/stripe/checkout", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
           body: JSON.stringify({ purpose: "decision_pass", workspaceId: "ws-checkout" }),
         })
       );
@@ -800,7 +800,7 @@ describe("Stripe Decision Pass ledger", () => {
       const response = await POST(
         new Request("http://localhost/api/stripe/checkout", {
           method: "POST",
-          headers: { "Content-Type": "application/json" },
+          headers: { "Content-Type": "application/json", origin: "http://localhost:3000" },
           body: JSON.stringify({ purpose: "decision_pass", workspaceId: "ws-checkout" }),
         })
       );
