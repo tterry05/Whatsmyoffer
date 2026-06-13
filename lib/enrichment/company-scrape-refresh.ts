@@ -12,6 +12,7 @@ import {
 } from "@/lib/enrichment/company-slug";
 import { scrapeCompanyIntelligence } from "@/lib/enrichment/scrapers/apify";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logging/logger";
 
 const MAX_COMPANIES_PER_RUN = 200;
 const TTL_DAYS = 7;
@@ -26,19 +27,22 @@ export async function refreshCompanyScrapes(): Promise<{
   companiesProcessed: number;
   companiesSkipped: number;
 }> {
-  const supabase = createAdminClient();
-  const cutoff = new Date();
-  cutoff.setDate(cutoff.getDate() - 90);
+  const started = Date.now();
+  logger.info("company_scrape_refresh_batch_started");
+  try {
+    const supabase = createAdminClient();
+    const cutoff = new Date();
+    cutoff.setDate(cutoff.getDate() - 90);
 
-  const { data: offers, error } = await supabase
-    .from("offers")
-    .select("company_name, updated_at")
-    .gte("updated_at", cutoff.toISOString())
-    .not("company_name", "is", null);
+    const { data: offers, error } = await supabase
+      .from("offers")
+      .select("company_name, updated_at")
+      .gte("updated_at", cutoff.toISOString())
+      .not("company_name", "is", null);
 
-  if (error) {
-    throw new Error(`Failed to load offers for company scrape refresh: ${error.message}`);
-  }
+    if (error) {
+      throw new Error(`Failed to load offers for company scrape refresh: ${error.message}`);
+    }
 
   const bySlug = new Map<string, string>();
   for (const offer of offers ?? []) {
@@ -142,5 +146,17 @@ export async function refreshCompanyScrapes(): Promise<{
     }
   }
 
-  return { companiesProcessed, companiesSkipped };
+    logger.info("company_scrape_refresh_batch_completed", {
+      companiesProcessed,
+      companiesSkipped,
+      durationMs: Date.now() - started,
+    });
+    return { companiesProcessed, companiesSkipped };
+  } catch (error) {
+    logger.error("company_scrape_refresh_batch_failed", {
+      error,
+      durationMs: Date.now() - started,
+    });
+    throw error;
+  }
 }

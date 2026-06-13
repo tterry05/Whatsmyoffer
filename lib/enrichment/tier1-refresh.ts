@@ -22,6 +22,7 @@ import { fetchStateCrimeSummary } from "@/lib/enrichment/sources/fbi-crime";
 import { fetchStateOewsWageProxy } from "@/lib/enrichment/providers/bls-oews";
 import { fetchStateMedianIncome } from "@/lib/enrichment/providers/census-acs";
 import { createAdminClient } from "@/lib/supabase/admin";
+import { logger } from "@/lib/logging/logger";
 
 const DEFAULT_SALARY_FOR_TAX = 120_000;
 const DEFAULT_ROLE = "software engineer";
@@ -42,15 +43,18 @@ export async function refreshTier1EnrichmentCache(): Promise<{
   qualityOfLifeRows: number;
   schoolsFamilyRows: number;
 }> {
-  const supabase = createAdminClient();
-  const { data: offers, error } = await supabase
-    .from("offers")
-    .select("city, state, title, base_salary")
-    .not("state", "is", null);
+  const started = Date.now();
+  logger.info("tier1_refresh_batch_started");
+  try {
+    const supabase = createAdminClient();
+    const { data: offers, error } = await supabase
+      .from("offers")
+      .select("city, state, title, base_salary")
+      .not("state", "is", null);
 
-  if (error) {
-    throw new Error(`Failed to load offers for enrichment refresh: ${error.message}`);
-  }
+    if (error) {
+      throw new Error(`Failed to load offers for enrichment refresh: ${error.message}`);
+    }
 
   const states = new Set<string>();
   const locations = new Map<string, { city: string; state: string }>();
@@ -252,14 +256,20 @@ export async function refreshTier1EnrichmentCache(): Promise<{
     }
   }
 
-  return {
-    taxRows,
-    colRows,
-    salaryRows,
-    benefitsRows: 1,
-    localEconomyRows,
-    healthcareRows,
-    qualityOfLifeRows,
-    schoolsFamilyRows,
-  };
+    const result = {
+      taxRows,
+      colRows,
+      salaryRows,
+      benefitsRows: 1,
+      localEconomyRows,
+      healthcareRows,
+      qualityOfLifeRows,
+      schoolsFamilyRows,
+    };
+    logger.info("tier1_refresh_batch_completed", { ...result, durationMs: Date.now() - started });
+    return result;
+  } catch (error) {
+    logger.error("tier1_refresh_batch_failed", { error, durationMs: Date.now() - started });
+    throw error;
+  }
 }
