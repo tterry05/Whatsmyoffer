@@ -4,6 +4,8 @@ import { getWorkspaceEntitlementAction } from "@/app/(app)/workspace/actions";
 import { FullReportViewer } from "@/components/report/FullReportViewer";
 import { shouldShowStaleBanner } from "@/lib/reports/report-state";
 import { getOrCreateUserWorkspaceId } from "@/lib/workspace/single-workspace";
+import { logger } from "@/lib/logging/logger";
+import { isReportSnapshotStructurallyValid } from "@/lib/reports/validate-snapshot";
 
 export const dynamic = "force-dynamic";
 
@@ -48,6 +50,17 @@ export default async function ReportViewerPage({ params }: PageProps) {
 
   const entitlement = await getWorkspaceEntitlementAction();
   const snapshot = (reportRun.report_snapshot as Record<string, unknown>) ?? {};
+
+  if (
+    reportRun.status === "completed" &&
+    !isReportSnapshotStructurallyValid(snapshot)
+  ) {
+    logger.warn("report_snapshot_invalid", {
+      reportRunId,
+      workspaceId: reportRun.workspace_id,
+      userId: user.id,
+    });
+  }
 
   const showStale =
     shouldShowStaleBanner(
