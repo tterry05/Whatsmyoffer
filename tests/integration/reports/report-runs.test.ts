@@ -11,7 +11,12 @@ vi.mock("@/lib/supabase/server", () => ({
 
 vi.mock("@/lib/enrichment/teaser-enrichment", () => ({
   getTeaserEnrichmentHighlights: vi.fn().mockResolvedValue([
-    { category: "tax", label: "State tax drag", value: "8.9% effective", source: "state-seed" },
+    {
+      category: "tax",
+      label: "State tax drag",
+      value: "8.9% effective",
+      source: { id: "state-seed", label: "State seed data", confidence: "degraded" as const },
+    },
   ]),
 }));
 

@@ -7,12 +7,14 @@ import {
   taxCacheKey,
 } from "@/lib/enrichment/cache-keys";
 import { resolveAliasSlug } from "@/lib/enrichment/company-slug";
+import { resolveSourceRef } from "@/lib/sources/source-catalog";
+import type { DataSourceRef } from "@/lib/sources/types";
 
 export interface TeaserEnrichmentHighlight {
   category: string;
   label: string;
   value: string;
-  source: string;
+  source: DataSourceRef;
 }
 
 /**
@@ -32,7 +34,10 @@ export async function getTeaserEnrichmentHighlights(offer: {
         category: "tax",
         label: "State tax drag",
         value: `${(Number(taxCached.payload.totalEffectiveRate) * 100).toFixed(1)}% effective`,
-        source: taxCached.provider,
+        source: resolveSourceRef(taxCached.provider, {
+          datasetVintage: taxCached.sourceVersion ?? undefined,
+          fetchedAt: taxCached.fetchedAt,
+        }),
       });
     }
   }
@@ -47,7 +52,10 @@ export async function getTeaserEnrichmentHighlights(offer: {
         category: "cost_of_living",
         label: "Cost of living index",
         value: String(colCached.payload.colIndex),
-        source: colCached.provider,
+        source: resolveSourceRef(colCached.provider, {
+          datasetVintage: colCached.sourceVersion ?? undefined,
+          fetchedAt: colCached.fetchedAt,
+        }),
       });
     }
 
@@ -60,7 +68,10 @@ export async function getTeaserEnrichmentHighlights(offer: {
         category: "quality_of_life",
         label: "Quality of life score",
         value: String(qolCached.payload.compositeScore),
-        source: qolCached.provider,
+        source: resolveSourceRef(qolCached.provider, {
+          datasetVintage: qolCached.sourceVersion ?? undefined,
+          fetchedAt: qolCached.fetchedAt,
+        }),
       });
     }
   }
@@ -75,7 +86,10 @@ export async function getTeaserEnrichmentHighlights(offer: {
         category: "healthcare_access",
         label: "Healthcare access",
         value: `${healthCached.payload.healthcareAccessScore}/100`,
-        source: healthCached.provider,
+        source: resolveSourceRef(healthCached.provider, {
+          datasetVintage: healthCached.sourceVersion ?? undefined,
+          fetchedAt: healthCached.fetchedAt,
+        }),
       });
     }
   }
@@ -87,7 +101,10 @@ export async function getTeaserEnrichmentHighlights(offer: {
       category: "company_health",
       label: "Employee sentiment",
       value: String(healthCached.payload.sentiment),
-      source: healthCached.provider,
+      source: resolveSourceRef(healthCached.provider, {
+        datasetVintage: healthCached.sourceVersion ?? undefined,
+        fetchedAt: healthCached.fetchedAt,
+      }),
     });
   }
 
