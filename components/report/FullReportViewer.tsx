@@ -1,6 +1,8 @@
 import Link from "next/link";
-import type { ArchivedReportOffer } from "@/lib/reports/build-snapshot";
-import type { PerOfferSnapshot } from "@/lib/reports/build-snapshot";
+import type { ArchivedReportOffer, PerOfferSnapshot } from "@/lib/reports/build-snapshot";
+import type { SourcedClaim } from "@/lib/sources/types";
+import { SourcedBreakdownTable } from "@/components/report/SourcedBreakdownTable";
+import { SourcesAppendix } from "@/components/report/SourcesAppendix";
 
 function formatCurrency(value: number | null | undefined) {
   if (value == null) return "—";
@@ -52,6 +54,14 @@ export function FullReportViewer({
     | undefined;
 
   const narrative = typeof snapshot.narrative === "string" ? snapshot.narrative : null;
+
+  const sourcesAppendix = Array.isArray(snapshot.sourcesAppendix)
+    ? (snapshot.sourcesAppendix as Array<{ label: string; url?: string; categories: string[] }>)
+    : undefined;
+
+  const methodology = snapshot.methodology as
+    | { adjustedValueFormula?: string; disclaimer?: string }
+    | undefined;
 
   return (
     <div className="space-y-8">
@@ -119,6 +129,16 @@ export function FullReportViewer({
             <p className="mt-2 text-sm text-brand-gold">
               {formatCurrency(offer.adjustedValue)} adjusted value
             </p>
+            {detail?.sourcedClaims?.length ? (
+              <div className="mt-4">
+                <p className="text-xs font-semibold uppercase text-brand-muted">
+                  Sourced breakdown
+                </p>
+                <SourcedBreakdownTable
+                  claims={detail.sourcedClaims as SourcedClaim[]}
+                />
+              </div>
+            ) : null}
             {detail?.signals?.length ? (
               <ul className="mt-4 space-y-1 text-sm text-brand-muted">
                 {detail.signals.map((s) => (
@@ -170,6 +190,16 @@ export function FullReportViewer({
           <div className="mt-4 whitespace-pre-wrap text-sm leading-relaxed text-brand-muted">
             {narrative}
           </div>
+        </section>
+      ) : null}
+
+      {sourcesAppendix ? (
+        <SourcesAppendix appendix={sourcesAppendix} methodology={methodology} />
+      ) : methodology?.disclaimer ? (
+        <section className="surface rounded-2xl p-5">
+          <p className="text-xs leading-relaxed text-brand-muted/60">
+            {methodology.disclaimer}
+          </p>
         </section>
       ) : null}
 
