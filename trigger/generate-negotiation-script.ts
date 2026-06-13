@@ -1,6 +1,7 @@
 import { task } from "@trigger.dev/sdk";
 import { GEMINI_MODEL_FLASH } from "@/lib/ai/provider";
 import { generateNegotiationScript } from "@/lib/ai/negotiation-script";
+import { logger } from "@/lib/logging/logger";
 
 export const generateNegotiationScriptTask = task({
   id: "generate-negotiation-script",
@@ -18,22 +19,32 @@ export const generateNegotiationScriptTask = task({
     tone: "professional" | "assertive" | "warm";
     audience: "recruiter" | "hiring_manager" | "hr";
     context?: string;
-  }) => {
-    const script = await generateNegotiationScript({
-      workspaceId: payload.workspaceId,
-      targetOfferId: payload.targetOfferId,
-      tone: payload.tone,
-      audience: payload.audience,
-      context: payload.context,
-    });
+  }, { ctx }) => {
+    const triggerRunId = ctx?.run?.id;
+    const log = logger.child({ triggerRunId, taskId: "generate-negotiation-script", userId: payload.userId, workspaceId: payload.workspaceId });
+    log.info("negotiation_task_started");
+    try {
+      const script = await generateNegotiationScript({
+        workspaceId: payload.workspaceId,
+        targetOfferId: payload.targetOfferId,
+        tone: payload.tone,
+        audience: payload.audience,
+        context: payload.context,
+      });
 
-    return {
-      targetOfferId: payload.targetOfferId,
-      script,
-      providerMetadata: {
-        provider: "google",
-        model: GEMINI_MODEL_FLASH,
-      },
-    };
+      log.info("negotiation_task_completed");
+
+      return {
+        targetOfferId: payload.targetOfferId,
+        script,
+        providerMetadata: {
+          provider: "google",
+          model: GEMINI_MODEL_FLASH,
+        },
+      };
+    } catch (error) {
+      log.error("negotiation_task_failed", { error });
+      throw error;
+    }
   },
 });
