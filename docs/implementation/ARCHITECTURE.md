@@ -6,12 +6,12 @@ This repository is the **full What's My Offer application** — marketing site a
 
 | Phase | Scope | Status |
 |-------|-------|--------|
-| Marketing | Homepage, demo personas, SEO guides/compare pages, legal | **Shipped** |
-| Core product | Supabase Auth, workspaces, offers, ephemeral parse, teaser reports | **Shipped** |
-| Monetization & reports | Decision Pass (Stripe), full reports (Trigger.dev), enrichment pipeline | **Shipped** (5 enrichment categories on seed data) |
+| Marketing | Homepage, demo personas, SEO guides/compare pages, legal | **Shipped** — evolves with product ([`VISION.md`](../VISION.md)) |
+| Core product | Supabase Auth, workspaces, offers, ephemeral parse, teaser reports | **Shipped** — single-workspace model **not yet enforced** |
+| Monetization & reports | Decision Pass (Stripe), full reports (Trigger.dev), enrichment pipeline | **Shipped** — enrichment depth **gap** vs vision |
 | Post-offer tools | Negotiation scripts, AI export, account deletion, stale report warnings | **Shipped** |
-| Workspace UX v2 | Map-first dashboard, 8-category priority sliders, weighted adjusted value | **In progress** — components + math exist; dashboard integration incomplete ([`STATUS.md`](../STATUS.md)) |
-| Enrichment v2 | BLS, Walk Score, Census, CMS, NCES live providers | **Planned** (audit Phase 4) |
+| Workspace UX v2 | Map-first dashboard, 8-category priority sliders, weighted adjusted value | **Partial** — map exists; not map-first or 10× landing ([`STATUS.md`](../STATUS.md)) |
+| Enrichment v3 | 15–20+ sources, cron ingest, no Walk Score, no seed TS files | **Planned** — see enrichment rebuild spec |
 
 ## Runtime Stack
 
@@ -66,18 +66,17 @@ Public marketing pages remain mostly Server Components. Workspace pages use Serv
 
 Marketing routes (`/`, `/privacy`, `/terms`) and API routes remain outside the matcher. API routes validate auth per-handler (Server Actions inherit session from cookies).
 
-## Frozen marketing surface
+## Marketing and product surfaces
 
-The existing homepage and persona demo map are a **permanent** public showcase. They do not evolve with the authenticated product.
+Landing and authenticated product live in one repo and **co-evolve** per [`VISION.md`](../VISION.md). The landing map is a **tease**; the workspace map is the **primary product surface** at 10× depth.
 
-| Frozen (do not change for product work) | Product (build new) |
-|----------------------------------------|---------------------|
-| `app/(marketing)/` homepage, legal pages | `app/(app)/` workspace, report, negotiate |
-| `components/` demo sections, `UsOfferMap` | New workspace components |
-| `lib/data.ts`, `lib/map-data.ts` demo personas | `lib/` product modules (offers, billing, enrichment) |
-| Waitlist API (keep working) | Stripe, parse, reports, delete APIs |
+| Landing (tease) | Product (real) |
+|-----------------|----------------|
+| Persona demo map, marketing sections | `app/(app)/` map-first workspace, report, negotiate |
+| `InteractivePersonaMap`, `UsOfferMap` patterns | `WorkspaceOfferMap` + expanded drill-down |
+| Demo personas in `lib/data.ts` | User offers from Supabase |
 
-Users may land on the unchanged demo, then sign in to the separate authenticated app.
+Users may land on the demo, sign in, and enter a single workspace for their decision journey.
 
 ## Data Access Boundary
 
@@ -111,8 +110,7 @@ The storage model is hybrid:
 
 Key domain groups:
 
-- `users` extends Supabase Auth users.
-- `workspaces` owns an offer decision cycle.
+- `users` extends Supabase Auth users — **one workspace per user in v1**.
 - `offers` stores core offer identity and normalized report fields.
 - `offer_field_values` or versioned JSONB stores field state, value, source, confidence, and review state.
 - `decision_passes` records paid access windows.

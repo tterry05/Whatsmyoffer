@@ -54,6 +54,8 @@ export async function generateReportNarrative(
                 "This is educational decision support — not tax, legal, or financial advice.",
                 "Explain adjusted value drivers, risk flags, and negotiation targets across all offers.",
                 "Do not invent fields absent from the structured inputs.",
+                "When enrichment.degraded is true or payload.status is unknown, say data is limited — do not guess numbers.",
+                "Never cite exact adjusted values; describe relative tradeoffs only.",
                 "",
                 `Workspace: ${input.workspaceId}`,
                 `Offers (${input.offers.length}): ${JSON.stringify(offerSummaries)}`,

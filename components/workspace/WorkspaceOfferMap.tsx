@@ -24,6 +24,7 @@ interface WorkspaceOfferMapProps {
   offers: OfferPin[];
   onPinClick?: (offerId: string) => void;
   selectedOfferId?: string | null;
+  showExactValue?: boolean;
 }
 
 const MapInner = dynamic(

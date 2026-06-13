@@ -1,10 +1,5 @@
 /**
- * Curated state-level reference data approximating public rankings:
- * - Healthcare access: Commonwealth Fund State Scorecard (2024 overall performance, scaled 0–100)
- * - Crime index: FBI UCR violent + property crime per capita vs US average (100 = national avg)
- * - School quality: NAES/NCES state education outcomes proxy (0–100)
- *
- * City-level enrichment uses state proxies when metro-specific data is unavailable.
+ * INGEST-ONLY — tier1 cron writes this into enrichment_cache. Runtime providers must not import.
  */
 
 export interface StateReferenceData {
@@ -14,7 +9,6 @@ export interface StateReferenceData {
   schoolQualityIndex: number;
 }
 
-/** Approximate Commonwealth Fund / FBI / NCES-derived values for all 50 US states. */
 export const STATE_REFERENCE_DATA: Record<string, StateReferenceData> = {
   AL: { state: "AL", healthcareAccessScore: 58, crimeIndex: 118, schoolQualityIndex: 65 },
   AK: { state: "AK", healthcareAccessScore: 62, crimeIndex: 140, schoolQualityIndex: 68 },
@@ -77,10 +71,7 @@ export function getStateReference(state: string): StateReferenceData | null {
 
 export function buildHealthcareAccessPayload(state: string): Record<string, unknown> | null {
   const ref = getStateReference(state);
-  if (!ref) {
-    return null;
-  }
-
+  if (!ref) return null;
   return {
     state: ref.state,
     healthcareAccessScore: ref.healthcareAccessScore,
@@ -94,13 +85,10 @@ export function buildQualityOfLifeComposite(
   options?: { city?: string }
 ): Record<string, unknown> | null {
   const ref = getStateReference(state);
-  if (!ref) {
-    return null;
-  }
+  if (!ref) return null;
 
   const safetyScore = Math.max(0, Math.min(100, 200 - ref.crimeIndex));
   const components = [safetyScore, ref.healthcareAccessScore, ref.schoolQualityIndex];
-
   const compositeScore = Math.round(
     components.reduce((sum, value) => sum + value, 0) / components.length
   );
@@ -113,7 +101,7 @@ export function buildQualityOfLifeComposite(
     healthcareAccessScore: ref.healthcareAccessScore,
     schoolQualityIndex: ref.schoolQualityIndex,
     crimeIndex: ref.crimeIndex,
-    source: "state-reference-seed",
+    source: "tier1-ingest-reference",
   };
 }
 
@@ -122,16 +110,14 @@ export function buildSchoolsFamilyPayload(
   state: string
 ): Record<string, unknown> | null {
   const ref = getStateReference(state);
-  if (!ref) {
-    return null;
-  }
+  if (!ref) return null;
 
   return {
     city,
     state: ref.state,
     schoolQualityIndex: ref.schoolQualityIndex,
     coverage: "state-proxy",
-    note: "State-level NCES proxy; metro-specific district data unavailable in v1 seed.",
+    note: "State-level NCES proxy from tier1 ingest.",
     source: "nces-state-proxy",
     dataYear: 2024,
   };

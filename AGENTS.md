@@ -23,7 +23,7 @@ Until the first external user signs up, these rules apply to ALL work:
 To work effectively here, you must understand the key logic that makes the product work:
 
 *   **Adjusted Value Model:**
-    Every offer is compared using: `gross + tax + COL + benefits + flex` adjustments. This produces a single, comparable yearly figure. The core math rules and field schemas are documented in [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
+    Every offer is compared using: `gross + tax + COL + benefits + flex` adjustments. This produces a single, comparable yearly figure. **Tax and COL for all 50 states** come from enrichment cache (API Ninjas) via `totalEffectiveTaxRate` and `colIndex` — not legacy CA/NY/IL-only brackets. See `lib/math/adjusted-value.ts` and `lib/enrichment/resolve-offer-math-context.ts`. Core math rules: [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
 *   **Ephemeral Parsing Policy:**
     We do **not** persist uploaded offer letter files (PDFs) or raw extracted text in our application database. We ephemerally parse the data via Gemini / Trigger.dev, and only save structured fields once reviewed and validated by the user.
 *   **Report Generation Lifecycle:**
@@ -50,12 +50,16 @@ To work effectively here, you must understand the key logic that makes the produ
 
 When working on a task, refer to these guides:
 
-*   **App Status:** Refer to [STATUS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/STATUS.md) for current deployment state and active routes.
+*   **Product Vision:** Refer to [VISION.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/VISION.md) — **source of truth** for product direction.
+*   **App Status:** Refer to [STATUS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/STATUS.md) for deployment state and known gaps.
+*   **Operator setup (keys, deploy):** [SETUP_GUIDE.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/SETUP_GUIDE.md) — **§5** has step-by-step signup for every enrichment API key.
+*   **Launch checklist:** [LAUNCH_CHECKLIST.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/LAUNCH_CHECKLIST.md) — E2E smoke before first real user.
 *   **Developer Guide:** Start with [README.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/README.md) for the active task workflow.
 *   **Coding & Math Conventions:** See [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
 *   **Architecture & Data Flow:** Detailed diagrams are in [ARCHITECTURE.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ARCHITECTURE.md) and [TECHNICAL_DESIGN.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TECHNICAL_DESIGN.md).
 *   **Database Schema & setup:** See [schema/supabase-schema-migration.sql](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/schema/supabase-schema-migration.sql) and [DATABASE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/DATABASE_SETUP.md).
-*   **Enrichment Data & Cache Strategy:** See [ENRICHMENT_DATA.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENRICHMENT_DATA.md).
+*   **Enrichment Data & Cache Strategy:** See [ENRICHMENT_DATA.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENRICHMENT_DATA.md). Registry: `lib/enrichment/source-registry.ts` (**20 sources**). Runtime: `lib/enrichment/production-provider.ts`. Tier-1 cron: `lib/enrichment/tier1-refresh.ts`.
+*   **Environment variables:** [ENV_VARS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENV_VARS.md) — **all enrichment keys are required** at launch (`lib/env.ts` throws if missing).
 *   **Trigger.dev Blueprints:** Refer to [TRIGGER_TASKS.ts](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TRIGGER_TASKS.ts).
 *   **Stripe Products:** See [STRIPE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/STRIPE_SETUP.md).
 
@@ -101,3 +105,39 @@ npm run build                    # Build production bundle (required before depl
 npm run lint                     # Run linter
 npx vitest run                   # Run automated tests
 ```
+
+---
+
+## 6. Enrichment (agent code map)
+
+**Policy:** Cache-first reads; live APIs on paid-report cache miss. Teaser = cache only (no Tier 3 live calls). Walk Score is **permanently excluded**.
+
+| Concern | Path |
+|---------|------|
+| Source registry (20 ids) | `lib/enrichment/source-registry.ts` |
+| Paid-report provider | `lib/enrichment/production-provider.ts` |
+| Teaser (cache-only) | `lib/enrichment/teaser-enrichment.ts` |
+| Cache read/write | `lib/enrichment/cache.ts`, `lib/enrichment/cache-keys.ts` |
+| Tier-1 monthly ingest | `lib/enrichment/tier1-refresh.ts` → Trigger `refresh-enrichment-cache` |
+| Tax/COL for rankings | `lib/enrichment/resolve-offer-math-context.ts` → workspace page + `offer-rankings.ts` |
+| Report snapshot math | `lib/reports/build-snapshot.ts` (`resolveAdjustedValue` uses enrichment tax + COL) |
+| Commute auto-fill | `lib/enrichment/providers/google-maps.ts` → `app/(app)/workspace/actions.ts` |
+| Salary fallback chain | Apify Levels → BLS OEWS → Census ACS proxy (`bls-oews.ts`, `census-acs.ts`) |
+| Company health extras | Apify + `lib/enrichment/providers/sec-edgar.ts` |
+
+**Required env vars (also on Trigger.dev):** `API_NINJAS_KEY`, `APIFY_TOKEN`, `BLS_API_KEY`, `FBI_CRIME_API_KEY`, `EPA_AIRNOW_API_KEY`, `FINNHUB_API_KEY`, `GOOGLE_MAPS_API_KEY`. Signup: [SETUP_GUIDE.md §5](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/SETUP_GUIDE.md#5-enrichment-api-keys).
+
+**Deferred v1 (do not claim as live without implementing):** ZORI, Redfin, CareerOneStop, standalone WARN ingest — see [SETUP_GUIDE.md § enrichment sources not wired](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/SETUP_GUIDE.md#enrichment-sources-not-wired-and-why). Reason is engineering priority / overlap, not monthly SaaS cost.
+
+**Before first paid report in a new environment:** run Trigger task `refresh-enrichment-cache` once to prime `enrichment_cache`.
+
+---
+
+## 7. Verification gate (required before claiming done)
+
+```bash
+npm test
+npm run build
+```
+
+Manual smoke: [LAUNCH_CHECKLIST.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/LAUNCH_CHECKLIST.md) §6.

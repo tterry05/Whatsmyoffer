@@ -7,6 +7,7 @@ import {
   type PriorityWeights,
 } from "@/lib/math/priority-weights";
 import { CITY_COORDINATES, getPinCoordinates } from "@/lib/city-coordinates";
+import type { OfferMathContext } from "@/lib/enrichment/resolve-offer-math-context";
 
 export interface OfferRankingInput {
   id: string;
@@ -22,6 +23,7 @@ export interface OfferRankingInput {
   isCurrentJob: boolean;
   offerOrder: number;
   fieldValues: unknown;
+  mathContext?: OfferMathContext;
 }
 
 export interface RankedOffer extends OfferRankingInput {
@@ -93,7 +95,8 @@ export function computeOfferWeightedValue(
   offer: OfferRankingInput,
   weights: PriorityWeights = createDefaultWeights()
 ): number {
-  const colIndex = readFieldNumber(offer.fieldValues, "colIndex");
+  const colIndex =
+    offer.mathContext?.colIndex ?? readFieldNumber(offer.fieldValues, "colIndex");
   const breakdown = calculateAdjustedValue({
     compensation: {
       baseSalary: offer.baseSalary,
@@ -105,6 +108,7 @@ export function computeOfferWeightedValue(
       city: offer.city,
       state: offer.state,
       colIndex,
+      totalEffectiveTaxRate: offer.mathContext?.totalEffectiveTaxRate,
     },
     benefits: {
       employer401kValue: readFieldNumber(offer.fieldValues, "employer401kValue"),

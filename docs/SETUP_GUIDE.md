@@ -10,9 +10,9 @@ Use this checklist in order. Each section ends with the exact `.env` variables t
 
 ## API keys inventory (what you need today)
 
-The audit-resolution work (June 2026) **did not add new live enrichment providers**. The Trigger.dev pipeline still uses the same external services as before. Source every key below before running paid full reports locally or in production.
+**Last updated:** 2026-06-13. All enrichment keys below are **required** for paid full reports — the app fails fast at startup if any are missing (`lib/env.ts`). Copy the same server keys into **Vercel** and **Trigger.dev** (workers do not inherit Vercel env).
 
-### Required in `.env.local` / Vercel
+### Required in `.env.local` / Vercel / Trigger.dev
 
 | Variable | Service | Sign up | Used by |
 |----------|---------|---------|---------|
@@ -20,22 +20,24 @@ The audit-resolution work (June 2026) **did not add new live enrichment provider
 | `NEXT_PUBLIC_SUPABASE_URL` | [Supabase](https://supabase.com) | Project → Settings → API | Auth, database, RLS |
 | `SUPABASE_URL` | Same as above | Same value as public URL | Server Supabase client |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Supabase | Project → Settings → API | Browser + SSR auth |
-| `SUPABASE_SERVICE_ROLE_KEY` | Supabase | Project → Settings → API (secret) | Webhooks, Trigger tasks, enrichment cache, admin paths |
-| `GOOGLE_GENERATIVE_AI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Create API key | Offer parsing, report narratives, negotiation, AI export |
-| `API_NINJAS_KEY` | [API Ninjas](https://api-ninjas.com/) | Dashboard → API Key | Live **tax** + **cost of living** on paid reports |
-| `APIFY_TOKEN` | [Apify](https://console.apify.com/) | Settings → Integrations → API tokens | Company scrapers (see [Apify actors](#apify-actors-used-by-triggerdev)) |
+| `SUPABASE_SERVICE_ROLE_KEY` | Supabase | Project → Settings → API (secret) | Webhooks, Trigger tasks, enrichment cache |
+| `GOOGLE_GENERATIVE_AI_API_KEY` | [Google AI Studio](https://aistudio.google.com/apikey) | Create API key | Offer parsing, report narratives, negotiation |
+| `API_NINJAS_KEY` | [API Ninjas](https://api-ninjas.com/) | Dashboard → API Key | Live **tax** + **cost of living** (all states) |
+| `APIFY_TOKEN` | [Apify](https://console.apify.com/) | Settings → Integrations → API tokens | Glassdoor, Blind, Levels.fyi, Layoffs.fyi |
+| `BLS_API_KEY` | [BLS Public Data API](https://www.bls.gov/developers/) | [Free registration](https://data.bls.gov/registrationEngine/) | OEWS wages, unemployment, benefits incidence |
+| `FBI_CRIME_API_KEY` | [api.data.gov](https://api.data.gov/) | [Free signup](https://api.data.gov/signup/) | State crime summaries (QoL) |
+| `EPA_AIRNOW_API_KEY` | [AirNow](https://docs.airnowapi.org/) | [Request key](https://docs.airnowapi.org/account/request/) | City air quality (QoL) |
+| `FINNHUB_API_KEY` | [Finnhub](https://finnhub.io/) | [Register](https://finnhub.io/register) → Dashboard | Company news (`news_macro`) |
+| `GOOGLE_MAPS_API_KEY` | [Google Cloud](https://console.cloud.google.com/) | Enable APIs + create key ([§5.7](#57-google-maps-commute)) | Commute distance matrix when home/office addresses set |
 | `STRIPE_SECRET_KEY` | [Stripe](https://dashboard.stripe.com) | Developers → API keys | Decision Pass Checkout |
 | `STRIPE_WEBHOOK_SECRET` | Stripe | Webhook endpoint signing secret | `POST /api/stripe/webhook` |
 | `STRIPE_DECISION_PASS_PRICE_ID` | Stripe | Product catalog → Price ID | $15 one-time pass |
-| `TRIGGER_SECRET_KEY` | [Trigger.dev](https://cloud.trigger.dev) | Project → API Keys (dev vs prod) | Dispatching background tasks from Next.js |
+| `TRIGGER_SECRET_KEY` | [Trigger.dev](https://cloud.trigger.dev) | Project → API Keys (dev vs prod) | Background tasks from Next.js |
 | `TRIGGER_PROJECT_REF` | Trigger.dev | Project settings (`proj_...`) | `trigger.config.ts` |
 
-### Optional in `.env`
+**No API key needed:** US Census ACS, CMS Provider Data, SEC EDGAR, OpenStreetMap Nominatim geocoding, KFF/Commonwealth/NCES reference ingest (bulk data in tier-1 cron).
 
-| Variable | Service | When to add |
-|----------|---------|-------------|
-| `FINNHUB_API_KEY` | [Finnhub](https://finnhub.io/) | Company news sentiment (`news_macro`); omit to degrade gracefully |
-| `GOOGLE_MAPS_API_KEY` | Google Cloud | **Not wired in app yet** — planned commute/geocoding |
+**Permanently excluded:** Walk Score.
 
 ### Dashboard-only (not in `.env`)
 
@@ -43,15 +45,6 @@ The audit-resolution work (June 2026) **did not add new live enrichment provider
 |------|-------|
 | Google OAuth client ID + secret | Google Cloud Console → Supabase → Providers → Google |
 | Resend SMTP password | Resend API key pasted into Supabase → Authentication → SMTP Settings |
-
-### Optional enrichment APIs (Phase 4 — degrade to seeds if omitted)
-
-| Variable | Service | Sign up | Used for |
-|----------|---------|---------|----------|
-| `BLS_API_KEY` | [BLS Public Data API](https://www.bls.gov/developers/) | Free registration | Benefits incidence + state unemployment (`local_economy`, `benefits_benchmark`) |
-| `WALK_SCORE_API_KEY` | [Walk Score API](https://www.walkscore.com/professional/api.php) | Professional API key | Walk/transit/bike scores (`quality_of_life`) |
-
-Census ACS and CMS Provider Data are called without keys. Add both optional keys to **Trigger.dev cloud env** as well as `.env.local`.
 
 ### Apify actors used by Trigger.dev
 
@@ -75,9 +68,11 @@ Copy the **same server keys** into Trigger.dev → Project → **Environment Var
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Yes (full report narratives) |
 | `API_NINJAS_KEY` | Yes |
 | `APIFY_TOKEN` | Yes |
-| `FINNHUB_API_KEY` | Optional |
-| `BLS_API_KEY` | Optional |
-| `WALK_SCORE_API_KEY` | Optional |
+| `BLS_API_KEY` | Yes |
+| `FBI_CRIME_API_KEY` | Yes |
+| `EPA_AIRNOW_API_KEY` | Yes |
+| `FINNHUB_API_KEY` | Yes |
+| `GOOGLE_MAPS_API_KEY` | Yes |
 
 After `npm run trigger:deploy`, confirm these tasks exist:
 
@@ -103,13 +98,13 @@ After `npm run trigger:deploy`, confirm these tasks exist:
 | 2 | [Local `.env`](#2-local-environment-file) | Unblocks `npm run dev` |
 | 3 | [Google OAuth](#3-google-oauth-sign-in) | Login (optional but expected in prod) |
 | 4 | [Google Gemini](#4-google-gemini-ai) | Offer parsing and report narratives |
-| 5 | [API Ninjas + Apify](#5-enrichment-api-keys) | Live enrichment for paid reports |
+| 5 | [Enrichment API keys](#5-enrichment-api-keys) | Tax, COL, labor, QoL, commute, company scrapers |
 | 6 | [Stripe](#6-stripe-payments) | Decision Pass checkout |
 | 7 | [Trigger.dev](#7-triggerdev-background-jobs) | Full report generation + cron |
 | 8 | [Vercel](#8-vercel-deployment) | Production hosting |
 | 9 | [Smoke test](#9-end-to-end-verification) | Confirm it all works |
 
-Optional later: [Finnhub](#optional-finnhub).
+Optional later: none — all enrichment keys are required before launch.
 
 ---
 
@@ -408,38 +403,121 @@ Sign in → workspace → paste offer text into parse flow (or call `POST /api/p
 
 ## 5. Enrichment API keys
 
-Paid full reports need live tax/COL data and company scrapers.
+Paid full reports call **20 registered sources** (see [`implementation/ENRICHMENT_DATA.md`](implementation/ENRICHMENT_DATA.md)). Every key in this section is required — missing keys throw `ConfigurationError` at runtime.
+
+**Also copy all keys below into Trigger.dev** → Project → Environment Variables (Production + Dev).
 
 ### 5.1 API Ninjas (tax + cost of living)
 
 1. [api-ninjas.com](https://api-ninjas.com/) → sign up.
-2. Dashboard → **API Key**.
-3. `.env`:
+2. Dashboard → **API Key** → copy.
+3. Add to `.env.local`:
 
 ```env
 API_NINJAS_KEY=...
 ```
 
-Free tier has rate limits; paid reports cache results in `enrichment_cache`.
+**Cost:** Freemium / pay-per-use. Results are cached in `enrichment_cache` (30-day TTL for COL, 365-day for tax). This is the source of truth for **state tax rate on all 50 states** in Adjusted Value math.
 
 ### 5.2 Apify (company intelligence)
 
 1. [console.apify.com](https://console.apify.com/) → sign up.
 2. **Settings** → **Integrations** → **API tokens** → Create token.
-3. `.env`:
+3. Add to `.env.local`:
 
 ```env
 APIFY_TOKEN=apify_api_...
 ```
 
-Used for Glassdoor, Blind, Levels.fyi, and Layoffs.fyi scrapers on cache miss.
+**Cost:** Pay-per-event (~$0.02–0.08 per company scrape). Apify Free tier includes $5/mo platform credit for dev smoke tests. See [Apify actors](#apify-actors-used-by-triggerdev).
 
-### 5.3 Prime the enrichment cache (first full report)
+### 5.3 BLS (wages, unemployment, benefits)
 
-Tier-1 location data is populated by the Trigger task `refresh-enrichment-cache` (monthly cron). Before your first full report in a new environment, either:
+1. Go to [BLS Public Data API registration](https://data.bls.gov/registrationEngine/).
+2. Complete the form (name, email, organization). BLS emails you a **registration key** within a few minutes.
+3. Add to `.env.local`:
 
-- Run **refresh-enrichment-cache** once from the Trigger.dev dashboard (after [§7](#7-triggerdev-background-jobs)), or  
-- Rely on on-demand API Ninjas fetches (slower first run).
+```env
+BLS_API_KEY=your_bls_registration_key
+```
+
+**Used for:** State unemployment (`local_economy`), employee benefits incidence (`benefits_benchmark`), national OEWS mean wage fallback when Levels.fyi has no samples (`salary_benchmark`).
+
+**Cost:** Free. Rate limits apply — tier-1 cron batches requests.
+
+### 5.4 FBI Crime Data (api.data.gov)
+
+1. [api.data.gov/signup](https://api.data.gov/signup/) → create account.
+2. After email verification, sign in → **Account** → copy your **API key**.
+3. Add to `.env.local`:
+
+```env
+FBI_CRIME_API_KEY=...
+```
+
+**Used for:** State violent crime rate in `quality_of_life` enrichment.
+
+**Cost:** Free (api.data.gov shared key works for FBI Crime Data Explorer endpoints).
+
+### 5.5 EPA AirNow (air quality)
+
+1. Read [AirNow API overview](https://docs.airnowapi.org/).
+2. [Request an API key](https://docs.airnowapi.org/account/request/) — fill out the form with your email and use case (“job offer comparison app, city air quality signals”).
+3. EPA emails you the key (usually within 1–2 business days).
+4. Add to `.env.local`:
+
+```env
+EPA_AIRNOW_API_KEY=...
+```
+
+**Used for:** City AQI and category in `quality_of_life`.
+
+**Cost:** Free.
+
+### 5.6 Finnhub (company news)
+
+1. [finnhub.io/register](https://finnhub.io/register) → create account.
+2. Dashboard → copy **API Key**.
+3. Add to `.env.local`:
+
+```env
+FINNHUB_API_KEY=...
+```
+
+**Used for:** `news_macro` — recent company headlines and sentiment flags in paid reports.
+
+**Cost:** Free tier (60 calls/min). Sufficient for pre-launch volume.
+
+### 5.7 Google Maps (commute)
+
+Commute auto-fill runs when a user enters **home address** and **office address** on an offer (Distance Matrix API).
+
+1. [Google Cloud Console](https://console.cloud.google.com/) → select or create a project.
+2. **APIs & Services** → **Library** → enable:
+   - **Distance Matrix API**
+   - **Geocoding API** (recommended if you expand address normalization later)
+3. **APIs & Services** → **Credentials** → **Create credentials** → **API key**.
+4. **Restrict key** (recommended):
+   - Application restrictions: **IP addresses** (Vercel egress / your server) or none for local dev only
+   - API restrictions: Distance Matrix API + Geocoding API only
+5. **Billing:** Google Maps Platform requires a billing account. New accounts get **$200/month free credit** — commute calls are cheap at low volume (~$5 per 1,000 Distance Matrix elements after free tier).
+6. Add to `.env.local`:
+
+```env
+GOOGLE_MAPS_API_KEY=AIza...
+```
+
+**Cost:** Pay-per-use after free credit. Typical pre-launch spend: **$0–25/mo** unless you have heavy address volume.
+
+### 5.8 Prime the enrichment cache (first full report)
+
+Tier-1 location data is populated by the Trigger task `refresh-enrichment-cache` (monthly cron). Before your first full report in a new environment:
+
+1. Complete [§7 Trigger.dev](#7-triggerdev-background-jobs) with all enrichment keys set on Trigger.dev.
+2. Run **`refresh-enrichment-cache` once** from the Trigger.dev dashboard (Tasks → `refresh-enrichment-cache` → Test run), **or**
+3. Rely on on-demand API Ninjas fetches on first paid report (slower, more API spend).
+
+Recommended: always run manual tier-1 refresh once after deploy.
 
 ---
 
@@ -615,6 +693,11 @@ TRIGGER_PROJECT_REF=proj_...
 GOOGLE_GENERATIVE_AI_API_KEY=...
 APIFY_TOKEN=...
 API_NINJAS_KEY=...
+BLS_API_KEY=...
+FBI_CRIME_API_KEY=...
+EPA_AIRNOW_API_KEY=...
+FINNHUB_API_KEY=...
+GOOGLE_MAPS_API_KEY=...
 ```
 
 Redeploy after changing env vars.
@@ -637,13 +720,19 @@ Confirm Stripe production webhook deliveries succeed (Developers → Webhooks �
 
 ---
 
-## Optional providers
+## Enrichment sources not wired (and why)
 
-### Optional: Finnhub
+Some sources appear in the research catalog ([`ENRICHMENT_DATA.md`](implementation/ENRICHMENT_DATA.md)) but are **not** separate live modules in v1. This is **not** primarily a monthly SaaS cost decision — most are free. The reasons are engineering priority and overlap with what you already have:
 
-1. [finnhub.io](https://finnhub.io/) → free tier API key.
-2. `.env.local`: `FINNHUB_API_KEY=...`  
-   Company news sentiment (`news_macro`); degrades gracefully if omitted.
+| Source | Status | Why not a separate live module |
+|--------|--------|--------------------------------|
+| **Zillow ZORI** / **Redfin** | Not wired | Free bulk CSV downloads, but need a monthly download + parse + ingest pipeline. **API Ninjas COL** + tier-1 reference composites cover housing pressure for v1. |
+| **CareerOneStop** (DOL) | Not wired | Separate DOL API credentials (user ID + token) beyond `BLS_API_KEY`. **BLS OEWS national mean** + **Census ACS** median income are the salary fallback when Levels.fyi has no samples. |
+| **WARN layoff filings** | Not wired as standalone | **Apify Layoffs.fyi** already supplies layoff events in `company_health`. A WARN ingest would duplicate signal for extra engineering. |
+| **Walk Score** | Permanently excluded | Product decision in [`VISION.md`](VISION.md) — not used. |
+| **NCES / Commonwealth / CMS** (per-metro live) | Reference ingest only | Tier-1 cron writes state-level proxy payloads from bulk reference data, not live per-district API calls. Good enough for v1 family/healthcare signals. |
+
+**When to add them:** After launch, if users report weak COL/schools signals in specific metros, ZORI ingest and NCES live lookups are the highest ROI — still $0 data cost, mostly build time.
 
 ---
 
@@ -684,14 +773,18 @@ Copy this table and check off each variable:
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | [§1](#1-supabase-database--auth) |
 | `SUPABASE_SERVICE_ROLE_KEY` | [§1](#1-supabase-database--auth) |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | [§4](#4-google-gemini-ai) |
-| `API_NINJAS_KEY` | [§5](#5-enrichment-api-keys) |
-| `APIFY_TOKEN` | [§5](#5-enrichment-api-keys) |
+| `API_NINJAS_KEY` | [§5.1](#51-api-ninjas-tax--cost-of-living) |
+| `APIFY_TOKEN` | [§5.2](#52-apify-company-intelligence) |
+| `BLS_API_KEY` | [§5.3](#53-bls-wages-unemployment-benefits) |
+| `FBI_CRIME_API_KEY` | [§5.4](#54-fbi-crime-data-apidatagov) |
+| `EPA_AIRNOW_API_KEY` | [§5.5](#55-epa-airnow-air-quality) |
+| `FINNHUB_API_KEY` | [§5.6](#56-finnhub-company-news) |
+| `GOOGLE_MAPS_API_KEY` | [§5.7](#57-google-maps-commute) |
 | `STRIPE_SECRET_KEY` | [§6](#6-stripe-payments) |
 | `STRIPE_WEBHOOK_SECRET` | [§6](#6-stripe-payments) |
 | `STRIPE_DECISION_PASS_PRICE_ID` | [§6](#6-stripe-payments) |
 | `TRIGGER_SECRET_KEY` | [§7](#7-triggerdev-background-jobs) |
 | `TRIGGER_PROJECT_REF` | [§7](#7-triggerdev-background-jobs) |
-| `FINNHUB_API_KEY` | Optional |
 
 **Local file:** use `.env.local` ([§2](#2-local-environment-file)). **Not in env files:** Google OAuth → Supabase dashboard ([§3](#3-google-oauth-sign-in)); Resend → Supabase SMTP password ([§1.6](#16-resend-auth-email-via-supabase-smtp)).
 
@@ -711,7 +804,7 @@ Copy this table and check off each variable:
 | Checkout works, no Decision Pass | Webhook not received | Check Stripe webhook logs; verify URL and events |
 | Full report stuck `queued` | Trigger worker offline | Run `npm run trigger:dev` or deploy Trigger |
 | Full report fails immediately | Quota RPC missing | `supabase db push` (migration `20260607000000_report_quota_rpc`) |
-| Enrichment hard fail | Empty cache + missing API keys | Set `API_NINJAS_KEY` / `APIFY_TOKEN`; run `refresh-enrichment-cache` |
+| Enrichment hard fail | Missing any enrichment key or empty cache | Set all keys in [§5](#5-enrichment-api-keys); run `refresh-enrichment-cache` on Trigger.dev |
 | Trigger task env error | Vars not on Trigger.dev | Set service role + API keys in Trigger project env |
 
 ---

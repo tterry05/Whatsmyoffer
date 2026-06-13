@@ -5,12 +5,16 @@ import { createClient } from "@/lib/supabase/server";
 import { isDecisionPassActive } from "@/lib/billing/entitlements";
 import { calculateAdjustedValue } from "@/lib/math/adjusted-value";
 import { normalizeOfferField, OfferField } from "@/lib/offers/field-values";
-import { OfferFieldValuesSchema } from "@/lib/offers/field-schema";
 import { getTeaserEnrichmentHighlights } from "@/lib/enrichment/teaser-enrichment";
+import { offerColumnsFromInput } from "@/lib/offers/offer-row-mapper";
+import { buildPublicTeaserSnapshot } from "@/lib/teaser/teaser-payload";
+import { getOrCreateUserWorkspaceId } from "@/lib/workspace/single-workspace";
 import { nextInputVersion } from "@/lib/reports/report-state";
 import { logger } from "@/lib/logging/logger";
 import { CITY_COORDINATES } from "@/lib/city-coordinates";
 import { geocodeCityState } from "@/lib/geocoding/nominatim";
+import { fetchDrivingCommute } from "@/lib/enrichment/providers/google-maps";
+import { resolveSingleOfferMathContext } from "@/lib/enrichment/resolve-offer-math-context";
 import type { PriorityWeights } from "@/lib/math/priority-weights";
 import {
   serializeWorkspacePriorityWeights,
@@ -136,6 +140,58 @@ function buildOfferFields(input: CreateOfferInput): Record<string, OfferField> {
   return fields;
 }
 
+function mapInputToOfferColumns(input: CreateOfferInput) {
+  return offerColumnsFromInput({
+    companyName: input.companyName,
+    title: input.title,
+    city: input.city,
+    state: input.state,
+    baseSalary: input.baseSalary,
+    targetBonusPct: input.targetBonusPct,
+    targetBonusValue: input.targetBonusValue,
+    signingBonus: input.signingBonus,
+    equityAnnualizedValue: input.equityAnnualizedValue,
+    isCurrentJob: input.isCurrentJob,
+    status: input.status,
+    remotePolicy: input.workStructure?.remotePolicy,
+    weeklyHours: input.workStructure?.weeklyHours,
+    ptoDays: input.workStructure?.ptoDays ?? input.benefits?.ptoDays,
+    healthPremiumAnnual: input.benefits?.healthcarePremiumDeltaAnnual,
+    employer401kMatchPct: input.benefits?.employer401kMatchPct,
+    employer401kMaxMatchAnnual: input.benefits?.employer401kMaxMatchVal,
+    commuteMinutesRoundTrip: input.commute?.commuteMinutes
+      ? input.commute.commuteMinutes * 2
+      : undefined,
+    commuteAnnualCost: input.commute?.annualCost,
+    commuteAnnualTimeValue: input.commute?.annualTimeValue,
+    plannedHomeCity: input.location?.plannedHomeCity,
+    plannedHomeState: input.location?.plannedHomeState,
+    homeAddress: input.location?.homeAddress,
+    officeAddress: input.location?.officeAddress,
+    carCostAnnual: input.location?.carCostAnnual,
+    housingIntent: input.location?.housingIntent,
+    vestingSchedule: input.compensation?.vestingSchedule,
+    equityStage: input.compensation?.equityStage,
+    commissionStructure: input.compensation?.commissionStructure,
+    annualRaiseExpectationPct: input.compensation?.annualRaiseExpectationPct,
+    raiseCadence: input.compensation?.raiseCadence,
+    officeDaysPerWeek: input.workStructure?.officeDaysPerWeek,
+    expectedHoursPerWeek: input.workStructure?.expectedHoursPerWeek,
+    parentalLeaveWeeks: input.workStructure?.parentalLeaveWeeks,
+    ptoSickDays: input.workStructure?.ptoSickDays,
+    ptoHolidayDays: input.workStructure?.ptoHolidayDays,
+    onCallExpectation: input.workStructure?.onCallExpectation,
+    deductibleAnnual: input.benefits?.deductibleAnnual,
+    oopMaxAnnual: input.benefits?.oopMaxAnnual,
+    hsaEmployerContribAnnual: input.benefits?.hsaEmployerContribAnnual,
+    commuterBenefitAnnual: input.benefits?.commuterBenefitAnnual,
+    dentalVisionNotes: input.benefits?.dentalVisionNotes,
+    lifeDisabilityIncluded: input.benefits?.lifeDisabilityIncluded,
+    tuitionReimbursementAnnual: input.benefits?.tuitionReimbursementAnnual,
+    childcareBenefitAnnual: input.benefits?.childcareBenefitAnnual,
+  });
+}
+
 async function attachGeocodeFields(
   fields: Record<string, OfferField>,
   city?: string,
@@ -156,6 +212,45 @@ async function attachGeocodeFields(
 
   fields.geoLat = normalizeOfferField({ value: geo.lat, source: "enriched" });
   fields.geoLng = normalizeOfferField({ value: geo.lng, source: "enriched" });
+}
+
+async function attachCommuteFields(
+  fields: Record<string, OfferField>,
+  input: Pick<CreateOfferInput, "location" | "commute">
+) {
+  const home = input.location?.homeAddress?.trim();
+  const office = input.location?.officeAddress?.trim();
+  if (!home || !office) return;
+
+  if (input.commute?.annualCost != null && input.commute.annualCost > 0) {
+    return;
+  }
+
+  const estimate = await fetchDrivingCommute(home, office);
+  if (!estimate) return;
+
+  fields.annualCost = normalizeOfferField({
+    value: estimate.annualCostEstimate,
+    source: "enriched",
+  });
+  fields.commuteMinutes = normalizeOfferField({
+    value: estimate.roundTripMinutes,
+    source: "enriched",
+  });
+}
+
+async function buildLocationMathInput(
+  city?: string | null,
+  state?: string | null,
+  colIndexOverride?: number | null
+) {
+  const cached = await resolveSingleOfferMathContext(city, state);
+  return {
+    city: city ?? undefined,
+    state: state ?? undefined,
+    colIndex: colIndexOverride ?? cached.colIndex,
+    totalEffectiveTaxRate: cached.totalEffectiveTaxRate,
+  };
 }
 
 function validateOfferInput(
@@ -219,6 +314,33 @@ export interface CreateOfferInput {
   equityAnnualizedValue?: number;
   isCurrentJob?: boolean;
   status?: "draft" | "needs_review" | "confirmed" | "negotiating" | "accepted" | "declined" | "expired";
+  location?: {
+    colIndex?: number;
+    plannedHomeCity?: string;
+    plannedHomeState?: string;
+    homeAddress?: string;
+    officeAddress?: string;
+    carCostAnnual?: number;
+    housingIntent?: "rent" | "buy" | "undecided";
+  };
+  compensation?: {
+    vestingSchedule?: string;
+    equityStage?: string;
+    commissionStructure?: string;
+    annualRaiseExpectationPct?: number;
+    raiseCadence?: string;
+  };
+  workStructure?: {
+    remotePolicy?: "remote" | "hybrid" | "in_person";
+    ptoDays?: number;
+    ptoSickDays?: number;
+    ptoHolidayDays?: number;
+    weeklyHours?: number;
+    officeDaysPerWeek?: number;
+    expectedHoursPerWeek?: number;
+    parentalLeaveWeeks?: number;
+    onCallExpectation?: string;
+  };
   benefits?: {
     employer401kValue?: number;
     employer401kMatchPct?: number;
@@ -226,47 +348,36 @@ export interface CreateOfferInput {
     healthcarePremiumDeltaAnnual?: number;
     ptoValue?: number;
     ptoDays?: number;
+    deductibleAnnual?: number;
+    oopMaxAnnual?: number;
+    hsaEmployerContribAnnual?: number;
+    commuterBenefitAnnual?: number;
+    dentalVisionNotes?: string;
+    lifeDisabilityIncluded?: boolean;
+    tuitionReimbursementAnnual?: number;
+    childcareBenefitAnnual?: number;
   };
   commute?: {
     annualCost?: number;
     annualTimeValue?: number;
     commuteMinutes?: number;
   };
-  location?: {
-    colIndex?: number;
-  };
-  workStructure?: {
-    remotePolicy?: "remote" | "hybrid" | "in_person";
-    ptoDays?: number;
-    weeklyHours?: number;
-  };
 }
 
 /**
- * Creates a workspace for the authenticated user.
+ * Returns or creates the user's single workspace (v1).
  */
 export async function createWorkspaceAction(input: CreateWorkspaceInput) {
   try {
-    const supabase = createClient();
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser();
-
-    if (authError || !user) {
-      throw new Error("Unauthorized");
-    }
-
-    if (!input.name || typeof input.name !== "string" || input.name.trim() === "") {
-      throw new Error("Workspace name is required");
-    }
+    const { supabase, user } = await requireUser();
+    const name = input.name?.trim() || "My offer decision";
+    const workspaceId = await getOrCreateUserWorkspaceId(supabase, user.id, name);
 
     const { data, error } = await supabase
       .from("workspaces")
-      .insert({
-        name: input.name.trim(),
-        user_id: user.id,
-      })
+      .update({ name })
+      .eq("id", workspaceId)
+      .eq("user_id", user.id)
       .select()
       .single();
 
@@ -337,6 +448,12 @@ export async function createOfferAction(input: CreateOfferInput) {
     }
 
     // 4. Calculate adjusted value
+    const locationMath = await buildLocationMathInput(
+      input.city,
+      input.state,
+      input.location?.colIndex
+    );
+
     const mathInput = {
       compensation: {
         baseSalary: input.baseSalary,
@@ -344,11 +461,7 @@ export async function createOfferAction(input: CreateOfferInput) {
         signingBonusAnnualized: input.signingBonus,
         equityAnnualizedValue: input.equityAnnualizedValue,
       },
-      location: {
-        city: input.city,
-        state: input.state,
-        colIndex: input.location?.colIndex,
-      },
+      location: locationMath,
       benefits: input.benefits,
       commute: input.commute,
     };
@@ -358,36 +471,24 @@ export async function createOfferAction(input: CreateOfferInput) {
 
     const fields = buildOfferFields(input);
     await attachGeocodeFields(fields, input.city, input.state);
+    await attachCommuteFields(fields, input);
 
-    const fieldValues = {
-      schemaVersion: 1,
-      fields,
-    };
+    const fieldMeta = { fields };
+    const columnRow = mapInputToOfferColumns(input);
 
-    // Validate field_values against Zod schema
-    const parsedFieldValues = OfferFieldValuesSchema.parse(fieldValues);
-
-    // 6. Insert offer into the database
     const { data: newOffer, error: insertError } = await supabase
       .from("offers")
       .insert({
         workspace_id: input.workspaceId,
         user_id: user.id,
         offer_order: offerOrder,
-        company_name: input.companyName,
-        title: input.title || null,
-        city: input.city || null,
-        state: input.state || null,
-        base_salary: input.baseSalary !== undefined ? input.baseSalary : null,
-        target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : null,
-        target_bonus_value: input.targetBonusValue !== undefined ? input.targetBonusValue : null,
-        signing_bonus: input.signingBonus !== undefined ? input.signingBonus : null,
-        equity_annualized_value: input.equityAnnualizedValue !== undefined ? input.equityAnnualizedValue : null,
-        is_current_job: input.isCurrentJob ?? false,
-        status: input.status || "draft",
         adjusted_value: adjustedValue,
         adjusted_value_breakdown: breakdown,
-        field_values: parsedFieldValues,
+        field_meta: fieldMeta,
+        field_values: { schemaVersion: 1, fields: {} },
+        geo_lat: typeof columnRow.geo_lat === "number" ? columnRow.geo_lat : fields.geoLat?.value,
+        geo_lng: typeof columnRow.geo_lng === "number" ? columnRow.geo_lng : fields.geoLng?.value,
+        ...columnRow,
       })
       .select()
       .single();
@@ -432,6 +533,15 @@ export async function updateOfferAction(input: UpdateOfferInput) {
       throw new Error("Offer not found");
     }
 
+    const city = input.city ?? existingOffer.city;
+    const state = input.state ?? existingOffer.state;
+
+    const locationMath = await buildLocationMathInput(
+      city,
+      state,
+      input.location?.colIndex
+    );
+
     const mathInput = {
       compensation: {
         baseSalary: input.baseSalary ?? existingOffer.base_salary,
@@ -439,11 +549,7 @@ export async function updateOfferAction(input: UpdateOfferInput) {
         signingBonusAnnualized: input.signingBonus ?? existingOffer.signing_bonus,
         equityAnnualizedValue: input.equityAnnualizedValue ?? existingOffer.equity_annualized_value,
       },
-      location: {
-        city: input.city ?? existingOffer.city,
-        state: input.state ?? existingOffer.state,
-        colIndex: input.location?.colIndex,
-      },
+      location: locationMath,
       benefits: input.benefits,
       commute: input.commute,
     };
@@ -452,36 +558,31 @@ export async function updateOfferAction(input: UpdateOfferInput) {
     const fields = buildOfferFields(input);
     const existingFieldValues = (existingOffer.field_values as { fields?: Record<string, OfferField> })?.fields ?? {};
     const mergedFields = { ...existingFieldValues, ...fields };
-    const city = input.city ?? existingOffer.city;
-    const state = input.state ?? existingOffer.state;
     await attachGeocodeFields(mergedFields, city ?? undefined, state ?? undefined);
+    await attachCommuteFields(mergedFields, input);
 
-    const fieldValues = OfferFieldValuesSchema.parse({
-      schemaVersion: 1,
-      fields: mergedFields,
+    const fieldMeta = { fields: mergedFields };
+    const columnRow = mapInputToOfferColumns({
+      ...input,
+      companyName: input.companyName ?? existingOffer.company_name,
     });
 
     const { data: updatedOffer, error: updateError } = await supabase
       .from("offers")
       .update({
-        company_name: input.companyName ?? existingOffer.company_name,
-        title: input.title !== undefined ? input.title : existingOffer.title,
-        city: input.city !== undefined ? input.city : existingOffer.city,
-        state: input.state !== undefined ? input.state : existingOffer.state,
-        base_salary: input.baseSalary !== undefined ? input.baseSalary : existingOffer.base_salary,
-        target_bonus_pct: input.targetBonusPct !== undefined ? input.targetBonusPct : existingOffer.target_bonus_pct,
-        target_bonus_value:
-          input.targetBonusValue !== undefined ? input.targetBonusValue : existingOffer.target_bonus_value,
-        signing_bonus: input.signingBonus !== undefined ? input.signingBonus : existingOffer.signing_bonus,
-        equity_annualized_value:
-          input.equityAnnualizedValue !== undefined
-            ? input.equityAnnualizedValue
-            : existingOffer.equity_annualized_value,
-        is_current_job: input.isCurrentJob ?? existingOffer.is_current_job,
-        status: input.status ?? existingOffer.status,
+        ...columnRow,
         adjusted_value: breakdown.adjustedValue,
         adjusted_value_breakdown: breakdown,
-        field_values: fieldValues,
+        field_meta: fieldMeta,
+        field_values: { schemaVersion: 1, fields: {} },
+        geo_lat:
+          typeof columnRow.geo_lat === "number"
+            ? columnRow.geo_lat
+            : mergedFields.geoLat?.value ?? existingOffer.geo_lat,
+        geo_lng:
+          typeof columnRow.geo_lng === "number"
+            ? columnRow.geo_lng
+            : mergedFields.geoLng?.value ?? existingOffer.geo_lng,
       })
       .eq("id", input.offerId)
       .select()
@@ -879,6 +980,8 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
       )
     );
 
+    const publicSnapshot = buildPublicTeaserSnapshot({ rankings, enrichmentByOffer });
+
     const { data: reportRun, error: insertError } = await supabase
       .from("report_runs")
       .insert({
@@ -890,7 +993,11 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
         input_version: workspace.input_version,
         consumed_quota: false,
         completed_at: new Date().toISOString(),
-        report_snapshot: { rankings, enrichmentByOffer },
+        report_snapshot: {
+          schemaVersion: 2,
+          public: publicSnapshot,
+          internal: { rankings, enrichmentByOffer },
+        },
         provider_metadata: { source: "workspace/generateTeaserReportAction", mode: "cache-only" },
       })
       .select()
@@ -902,8 +1009,7 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
 
     return {
       reportRunId: reportRun.id,
-      rankings,
-      enrichmentByOffer,
+      publicSnapshot,
       inputVersion: workspace.input_version,
     };
   } catch (error) {
@@ -969,6 +1075,8 @@ export async function reorderOfferAction(
   });
 
   if (swapErr) throw swapErr;
+
+  await bumpWorkspaceInputVersion(supabase, workspaceId, workspace.input_version ?? 1);
 
   const { revalidatePath } = await import("next/cache");
   revalidatePath(`/workspace/${workspaceId}`);

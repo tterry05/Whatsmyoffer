@@ -15,8 +15,12 @@ import {
   buildHealthcareAccessPayload,
   buildQualityOfLifeComposite,
   buildSchoolsFamilyPayload,
-} from "@/lib/enrichment/seeds/state-reference-data";
-import { KFF_2024_BENEFITS_BENCHMARK } from "@/lib/enrichment/seeds/benefits-benchmark";
+} from "@/lib/enrichment/ingest/bulk-reference-data";
+import { KFF_2024_BENEFITS_BENCHMARK } from "@/lib/enrichment/ingest/kff-benefits-benchmark";
+import { fetchCityAirQuality } from "@/lib/enrichment/sources/epa-airnow";
+import { fetchStateCrimeSummary } from "@/lib/enrichment/sources/fbi-crime";
+import { fetchStateOewsWageProxy } from "@/lib/enrichment/providers/bls-oews";
+import { fetchStateMedianIncome } from "@/lib/enrichment/providers/census-acs";
 import { createAdminClient } from "@/lib/supabase/admin";
 
 const DEFAULT_SALARY_FOR_TAX = 120_000;
@@ -135,32 +139,38 @@ export async function refreshTier1EnrichmentCache(): Promise<{
         ? "US"
         : `${location.city}, ${location.state}`;
 
-    const salaries = (offers ?? [])
-      .filter(
-        (offer) =>
-          offer.base_salary &&
-          offer.city === location.city &&
-          offer.state === location.state
-      )
-      .map((offer) => Number(offer.base_salary))
-      .filter((value) => Number.isFinite(value));
+    const [oews, census] = await Promise.all([
+      location.state !== "US"
+        ? fetchStateOewsWageProxy(location.state)
+        : Promise.resolve(null),
+      location.state !== "US"
+        ? fetchStateMedianIncome(location.state)
+        : Promise.resolve(null),
+    ]);
 
     const medianBase =
-      salaries.length > 0
-        ? salaries.toSorted((a, b) => a - b)[Math.floor(salaries.length / 2)]
-        : DEFAULT_SALARY_FOR_TAX;
+      oews?.meanAnnualWage ??
+      census?.medianHouseholdIncome ??
+      DEFAULT_SALARY_FOR_TAX;
+    const provider = oews
+      ? "bls-oews"
+      : census
+        ? "census-acs-proxy"
+        : "national-default";
 
     await writeEnrichmentCache({
       cacheKey: salaryBenchmarkCacheKey(DEFAULT_ROLE, locationLabel),
-      provider: "workspace-offers-median",
+      provider,
       category: "salary_benchmark",
       sourceVersion: String(enrichmentDataYear()),
-      confidence: salaries.length > 0 ? 0.7 : 0.55,
+      confidence: oews ? 0.72 : census ? 0.6 : 0.45,
       payload: {
         role: DEFAULT_ROLE,
         location: locationLabel,
         medianBase,
-        sampleSize: salaries.length,
+        medianTotalComp: medianBase,
+        sampleSize: 0,
+        benchmarkType: provider,
         currency: "USD",
       },
       expiresAt: ttlDays(30),
@@ -200,17 +210,28 @@ export async function refreshTier1EnrichmentCache(): Promise<{
   let qualityOfLifeRows = 0;
   let schoolsFamilyRows = 0;
   for (const location of locations.values()) {
-    const qolPayload = buildQualityOfLifeComposite(location.state, {
-      city: location.city,
-    });
-    if (qolPayload) {
+    const [qolBase, crime, air] = await Promise.all([
+      Promise.resolve(
+        buildQualityOfLifeComposite(location.state, { city: location.city })
+      ),
+      fetchStateCrimeSummary(location.state),
+      fetchCityAirQuality(location.city, location.state),
+    ]);
+    if (qolBase || crime || air) {
+      const payload = {
+        ...(qolBase ?? {}),
+        ...(crime
+          ? { violentCrimeRate: crime.violentCrimeRate, crimeSource: crime.source }
+          : {}),
+        ...(air ? { aqi: air.aqi, airCategory: air.category, airSource: air.source } : {}),
+      };
       await writeEnrichmentCache({
         cacheKey: qualityOfLifeCacheKey(location.city, location.state),
-        provider: "state-seed",
+        provider: crime || air ? "tier1-fbi-epa-composite" : "tier1-ingest-reference",
         category: "quality_of_life",
         sourceVersion: String(enrichmentDataYear()),
-        confidence: 0.65,
-        payload: qolPayload,
+        confidence: crime || air ? 0.78 : 0.65,
+        payload,
         expiresAt: ttlDays(90),
       });
       qualityOfLifeRows += 1;

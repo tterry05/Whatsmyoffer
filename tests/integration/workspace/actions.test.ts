@@ -111,6 +111,13 @@ describe("Workspace and Offer Server Actions", () => {
             }
             return { data: filtered[0], error: null };
           }),
+          maybeSingle: vi.fn().mockImplementation(async () => {
+            const filtered = (dataStore as Record<string, unknown>[]).filter(currentFilter);
+            if (filtered.length === 0) {
+              return { data: null, error: null };
+            }
+            return { data: filtered[0], error: null };
+          }),
           order: vi.fn().mockImplementation(() => {
             return chain;
           }),

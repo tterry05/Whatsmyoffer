@@ -21,6 +21,7 @@ interface WorkspaceOfferMapInnerProps {
   offers: OfferPin[];
   onPinClick?: (offerId: string) => void;
   selectedOfferId?: string | null;
+  showExactValue?: boolean;
 }
 
 interface PinWithCoords extends OfferPin {
@@ -31,10 +32,12 @@ function MapPins({
   pins,
   onPinClick,
   selectedOfferId,
+  showExactValue,
 }: {
   pins: PinWithCoords[];
   onPinClick?: (id: string) => void;
   selectedOfferId?: string | null;
+  showExactValue?: boolean;
 }) {
   const { projection } = useMapContext();
   const [tooltipId, setTooltipId] = useState<string | null>(null);
@@ -96,7 +99,9 @@ function MapPins({
                   {pin.company}
                 </text>
                 <text textAnchor="middle" dy="10" fill="#d9af4d" fontSize="13" fontWeight="700">
-                  ${pin.adjustedValue.toLocaleString()}
+                  {showExactValue
+                    ? `$${pin.adjustedValue.toLocaleString()}`
+                    : "Locked"}
                 </text>
               </g>
             )}
@@ -111,6 +116,7 @@ export default function WorkspaceOfferMapInner({
   offers,
   onPinClick,
   selectedOfferId,
+  showExactValue,
 }: WorkspaceOfferMapInnerProps) {
   // Build pin list with geocoded coordinates
   let remoteIndex = 0;
@@ -151,7 +157,7 @@ export default function WorkspaceOfferMapInner({
             ))
           }
         </Geographies>
-        <MapPins pins={pins} onPinClick={onPinClick} selectedOfferId={selectedOfferId} />
+        <MapPins pins={pins} onPinClick={onPinClick} selectedOfferId={selectedOfferId} showExactValue={showExactValue} />
       </ZoomableGroup>
     </ComposableMap>
   );

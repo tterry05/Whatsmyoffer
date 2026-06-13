@@ -24,7 +24,14 @@ import { formatUsdFromCents } from "@/lib/billing/pricing";
 import { DECISION_PASS_PRICE_CENTS } from "@/lib/billing/pricing";
 import { OfferForm, type OfferFormData } from "@/components/workspace/OfferForm";
 import { OfferSidebar } from "@/components/workspace/OfferSidebar";
-import { WorkspaceOfferMap } from "@/components/workspace/WorkspaceOfferMap";
+import { ParseConfirmPanel, type ParseConfirmField } from "@/components/workspace/ParseConfirmPanel";
+import { WorkspaceMapPinDetail } from "@/components/workspace/WorkspaceMapPinDetail";
+import { mapDbOfferToClientRow, offerColumnsToFieldValues } from "@/lib/offers/offer-db-select";
+import {
+  offerFormDataToCreateInput,
+  offerRowToFormData,
+} from "@/lib/offers/offer-form-mapper";
+import { WorkspaceMapFirstLayout } from "@/components/workspace/WorkspaceMapFirstLayout";
 import { PrioritySliders } from "@/components/workspace/PrioritySliders";
 import type { PriorityWeights } from "@/lib/math/priority-weights";
 import {
@@ -32,25 +39,11 @@ import {
   rankOffersByWeightedValue,
   type OfferRankingInput,
 } from "@/lib/workspace/offer-rankings";
-import type { OfferFieldState } from "@/lib/offers/field-values";
+import type { OfferFieldState, OfferField } from "@/lib/offers/field-values";
+import type { OfferMathContext } from "@/lib/enrichment/resolve-offer-math-context";
+import type { TeaserSnapshotPublic } from "@/lib/teaser/teaser-payload";
 
-interface OfferRow {
-  id: string;
-  companyName: string;
-  title: string | null;
-  city: string | null;
-  state: string | null;
-  baseSalary: number | null;
-  targetBonusPct: number | null;
-  targetBonusValue: number | null;
-  signingBonus: number | null;
-  equityAnnualizedValue: number | null;
-  isCurrentJob: boolean;
-  status: string;
-  adjustedValue: number | null;
-  offerOrder: number;
-  fieldValues: unknown;
-}
+type OfferRow = ReturnType<typeof mapDbOfferToClientRow>;
 
 interface ReportRunRow {
   id: string;
@@ -72,6 +65,7 @@ interface WorkspaceDashboardProps {
     completedAt: string | null;
   };
   offers: OfferRow[];
+  offerMathById: Record<string, OfferMathContext>;
   reportRuns: ReportRunRow[];
   entitlement: EntitlementInfo;
   latestFullReportId: string | null;
@@ -104,6 +98,7 @@ function Section({ title, children }: { title: string; children: React.ReactNode
 export function WorkspaceDashboard({
   workspace,
   offers,
+  offerMathById,
   entitlement,
   latestFullReportId,
   activeFullReport,
@@ -131,30 +126,12 @@ export function WorkspaceDashboard({
   const [parseLoading, setParseLoading] = useState(false);
   const [parsedFields, setParsedFields] = useState<Record<string, { state: OfferFieldState }>>({});
 
-  const [teaserRankings, setTeaserRankings] = useState<Array<{
-    offerId: string;
-    companyName: string;
-    adjustedValue: number | null;
-  }> | null>(() => {
-    const snap = latestTeaserSnapshot as {
-      rankings?: Array<{ offerId: string; companyName: string; adjustedValue: number | null }>;
-    } | null;
-    return snap?.rankings ?? null;
-  });
+  const [parseConfirmFields, setParseConfirmFields] = useState<ParseConfirmField[]>([]);
 
-  const [teaserEnrichment, setTeaserEnrichment] = useState<
-    Array<{
-      offerId: string;
-      highlights: Array<{ category: string; label: string; value: string; source: string }>;
-    }> | null
-  >(() => {
-    const snap = latestTeaserSnapshot as {
-      enrichmentByOffer?: Array<{
-        offerId: string;
-        highlights: Array<{ category: string; label: string; value: string; source: string }>;
-      }>;
-    } | null;
-    return snap?.enrichmentByOffer ?? null;
+  const [teaserPublic, setTeaserPublic] = useState<TeaserSnapshotPublic | null>(() => {
+    const snap = latestTeaserSnapshot as { public?: TeaserSnapshotPublic; rankings?: unknown[] } | null;
+    if (snap?.public) return snap.public;
+    return null;
   });
 
   const [tone, setTone] = useState<"professional" | "assertive" | "warm">("professional");
@@ -194,9 +171,10 @@ export function WorkspaceDashboard({
         equityAnnualizedValue: o.equityAnnualizedValue,
         isCurrentJob: o.isCurrentJob,
         offerOrder: o.offerOrder,
-        fieldValues: o.fieldValues,
+        fieldValues: offerColumnsToFieldValues(o),
+        mathContext: offerMathById[o.id],
       })),
-    [offers]
+    [offers, offerMathById]
   );
 
   const rankedOffers = useMemo(
@@ -204,11 +182,14 @@ export function WorkspaceDashboard({
     [rankingInputs, priorityWeights]
   );
 
+  const offerById = useMemo(() => new Map(offers.map((o) => [o.id, o])), [offers]);
+
   const mapOffers = useMemo(() => {
     let remoteIndex = 0;
     return rankedOffers.map((o) => {
       const isRemote = o.city?.toLowerCase() === "remote";
       const remoteSlot = isRemote ? remoteIndex++ : 0;
+      const row = offerById.get(o.id);
       return {
         id: o.id,
         city: o.city ?? "",
@@ -218,10 +199,15 @@ export function WorkspaceDashboard({
         adjustedValue: o.weightedAdjustedValue,
         rank: o.rank,
         coordinates:
-          getOfferCoordinates(o.city, o.state, o.fieldValues, remoteSlot) ?? undefined,
+          row && getOfferCoordinates(
+            o.city,
+            o.state,
+            offerColumnsToFieldValues(row),
+            remoteSlot
+          ) || undefined,
       };
     });
-  }, [rankedOffers]);
+  }, [rankedOffers, offerById]);
 
   const sidebarOffers = useMemo(
     () =>
@@ -254,46 +240,6 @@ export function WorkspaceDashboard({
     setEditingOfferId(null);
   }
 
-  function offerRowToFormData(offer: OfferRow): Partial<OfferFormData> {
-    const fields = (offer.fieldValues as { fields?: Record<string, { value?: unknown }> })?.fields;
-    const num = (key: string) => {
-      const v = fields?.[key]?.value;
-      return typeof v === "number" ? v : undefined;
-    };
-    const str = (key: string) => {
-      const v = fields?.[key]?.value;
-      return typeof v === "string" ? v : undefined;
-    };
-
-    return {
-      companyName: offer.companyName,
-      title: offer.title ?? undefined,
-      city: offer.city ?? undefined,
-      state: offer.state ?? undefined,
-      baseSalary: offer.baseSalary ?? undefined,
-      signingBonus: offer.signingBonus ?? undefined,
-      equityAnnualizedValue: offer.equityAnnualizedValue ?? undefined,
-      isCurrentJob: offer.isCurrentJob,
-      benefits: {
-        healthcarePremiumDeltaAnnual: num("healthcarePremiumDeltaAnnual"),
-        employer401kMatchPct: num("employer401kMatchPct"),
-      },
-      workStructure: {
-        remotePolicy: (() => {
-          const v = str("remotePolicy");
-          if (v === "remote" || v === "hybrid" || v === "in_person") return v;
-          return undefined;
-        })(),
-        ptoDays: num("ptoDays"),
-        weeklyHours: num("weeklyHours"),
-      },
-      commute: {
-        commuteMinutes: num("commuteMinutes"),
-        annualCost: num("annualCost"),
-      },
-    };
-  }
-
   async function handleParseOffer() {
     setParseLoading(true);
     setError(null);
@@ -322,6 +268,13 @@ export function WorkspaceDashboard({
         if (f.state) fieldStates[key] = { state: f.state };
       }
       setParsedFields(fieldStates);
+      setParseConfirmFields(
+        Object.entries(fields).map(([key, val]) => ({
+          key,
+          label: key.replace(/([A-Z])/g, " $1").trim(),
+          field: val as OfferField,
+        }))
+      );
       setMessage("Parsed offer applied to form — review fields marked needs review.");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Parse failed");
@@ -331,28 +284,21 @@ export function WorkspaceDashboard({
   }
 
   function handleOfferFormSave(data: OfferFormData) {
+    const needsReview = parseConfirmFields.some((f) => f.field.state === "needs_review");
+    if (needsReview) {
+      setError("Confirm all parsed fields marked needs review before saving.");
+      return;
+    }
+
     setError(null);
     startTransition(async () => {
       try {
-        const payload = {
-          workspaceId: workspace.id,
-          companyName: data.companyName,
-          title: data.title,
-          city: data.city,
-          state: data.state,
-          baseSalary: data.baseSalary,
-          signingBonus: data.signingBonus,
-          equityAnnualizedValue: data.equityAnnualizedValue,
-          isCurrentJob: data.isCurrentJob,
-          benefits: data.benefits,
-          workStructure: data.workStructure,
-          commute: data.commute,
-        };
+        const base = offerFormDataToCreateInput(workspace.id, data);
         if (editingOfferId) {
-          await updateOfferAction({ ...payload, offerId: editingOfferId });
+          await updateOfferAction({ ...base, offerId: editingOfferId });
           setMessage("Offer updated.");
         } else {
-          await createOfferAction(payload);
+          await createOfferAction(base);
           setMessage("Offer added.");
         }
         resetForm();
@@ -409,9 +355,8 @@ export function WorkspaceDashboard({
     startTransition(async () => {
       try {
         const result = await generateTeaserReportAction({ workspaceId: workspace.id });
-        setTeaserRankings(result.rankings);
-        setTeaserEnrichment(result.enrichmentByOffer);
-        setMessage("Teaser report generated.");
+        setTeaserPublic(result.publicSnapshot);
+        setMessage("Preview ready — unlock full dollar breakdown with a Decision Pass.");
         router.refresh();
       } catch (err) {
         setError(err instanceof Error ? err.message : "Teaser generation failed");
@@ -576,12 +521,9 @@ export function WorkspaceDashboard({
 
   return (
     <div className="mx-auto max-w-7xl px-6 py-10">
-      <div className="mb-8 flex flex-wrap items-start justify-between gap-4">
+        <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
         <div>
-          <Link href="/workspace" className="text-xs text-brand-muted hover:text-brand-gold">
-            ← All workspaces
-          </Link>
-          <h1 className="mt-2 font-display text-3xl text-brand-text">{workspace.name}</h1>
+          <h1 className="font-display text-3xl text-brand-text">{workspace.name}</h1>
           <p className="mt-1 text-sm text-brand-muted">
             Input v{workspace.inputVersion}
             {isCompleted ? " · Completed" : " · Active"}
@@ -607,8 +549,12 @@ export function WorkspaceDashboard({
       ) : null}
 
       <div className="space-y-6">
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="lg:col-span-4 h-[520px] rounded-[20px] border border-white/[0.06] bg-[#0a0c10]/60 p-4">
+        <WorkspaceMapFirstLayout
+          offers={mapOffers}
+          selectedOfferId={selectedOfferId}
+          onPinClick={setSelectedOfferId}
+          showExactValue={entitlement.active}
+          sidebar={
             <OfferSidebar
               offers={sidebarOffers}
               selectedOfferId={selectedOfferId}
@@ -629,15 +575,58 @@ export function WorkspaceDashboard({
                 setShowAddForm(true);
               }}
             />
-          </div>
-          <div className="lg:col-span-8 h-[520px] overflow-hidden rounded-[20px] border border-white/[0.06] bg-[#071017]">
-            <WorkspaceOfferMap
-              offers={mapOffers}
-              selectedOfferId={selectedOfferId}
-              onPinClick={setSelectedOfferId}
-            />
-          </div>
-        </div>
+          }
+          overlayPanel={(() => {
+            const selected = selectedOfferId
+              ? mapOffers.find((o) => o.id === selectedOfferId)
+              : null;
+            const rankMeta = teaserPublic?.rankings?.find(
+              (r) => r.offerId === selectedOfferId
+            );
+
+            if (selected) {
+              return (
+                <WorkspaceMapPinDetail
+                  company={selected.company}
+                  title={selected.title}
+                  city={selected.city}
+                  state={selected.state}
+                  rank={selected.rank}
+                  rankLabel={rankMeta?.rankLabel}
+                  showExactValue={entitlement.active}
+                  adjustedValue={selected.adjustedValue}
+                  onClose={() => setSelectedOfferId(null)}
+                  onEdit={
+                    !isCompleted
+                      ? () => {
+                          const row = offers.find((o) => o.id === selected.id);
+                          if (!row) return;
+                          setEditingOfferId(selected.id);
+                          setShowAddForm(true);
+                          setFormDefaults(offerRowToFormData(row));
+                        }
+                      : undefined
+                  }
+                />
+              );
+            }
+
+            if (teaserPublic) {
+              return (
+                <div className="rounded-xl border border-brand-gold/30 bg-[#0a0c10]/95 p-4 backdrop-blur-md">
+                  <p className="text-xs font-semibold uppercase tracking-wide text-brand-gold">
+                    Decision preview
+                  </p>
+                  <p className="mt-1 text-sm text-brand-muted">
+                    {teaserPublic.factorCount} factors analyzed · exact $ locked
+                  </p>
+                </div>
+              );
+            }
+
+            return null;
+          })()}
+        />
 
         {showAddForm && canAddOffer && !isCompleted ? (
           <div className="space-y-4">
@@ -655,6 +644,23 @@ export function WorkspaceDashboard({
               {parsedFieldBadges.length > 0 ? (
                 <div className="mt-2 flex flex-wrap gap-2">{parsedFieldBadges}</div>
               ) : null}
+              <ParseConfirmPanel
+                fields={parseConfirmFields}
+                onChange={(key, field) => {
+                  setParseConfirmFields((prev) =>
+                    prev.map((f) => (f.key === key ? { ...f, field } : f))
+                  );
+                }}
+                onConfirmAll={() => {
+                  setParseConfirmFields((prev) =>
+                    prev.map((f) =>
+                      f.field.state === "needs_review"
+                        ? { ...f, field: { ...f.field, state: "known" as const, source: "manual" as const } }
+                        : f
+                    )
+                  );
+                }}
+              />
               <button
                 type="button"
                 onClick={handleParseOffer}
@@ -690,10 +696,10 @@ export function WorkspaceDashboard({
           </button>
         </div>
 
-        <Section title="Teaser report">
+        <Section title="Decision preview (free)">
           <p className="mb-3 text-sm text-brand-muted">
-            Free stack ranking plus cached location and company signals — no live enrichment or
-            Decision Pass quota.
+            See relative ranking and signal categories — exact adjusted values unlock with a
+            Decision Pass.
           </p>
           <button
             type="button"
@@ -701,56 +707,44 @@ export function WorkspaceDashboard({
             disabled={pending || teaserGenerating || offers.length === 0}
             className="rounded-full border border-brand-teal/30 bg-brand-teal/10 px-4 py-2 text-sm font-semibold text-brand-teal disabled:opacity-50"
           >
-            {teaserGenerating ? "Generating..." : "Generate teaser"}
+            {teaserGenerating ? "Generating..." : "Generate preview"}
           </button>
-          {teaserRankings && teaserRankings.length > 0 ? (
-            <table className="mt-4 w-full text-sm">
-              <thead>
-                <tr className="text-left text-xs text-brand-muted">
-                  <th className="pb-2">Rank</th>
-                  <th className="pb-2">Company</th>
-                  <th className="pb-2 text-right">Adjusted value</th>
-                </tr>
-              </thead>
-              <tbody>
-                {teaserRankings.map((row, i) => (
-                  <tr key={row.offerId} className="border-t border-white/8">
-                    <td className="py-2 text-brand-gold">{i + 1}</td>
-                    <td className="py-2 text-brand-text">{row.companyName}</td>
-                    <td className="py-2 text-right text-brand-text">
-                      {formatCurrency(row.adjustedValue)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          ) : null}
-          {teaserEnrichment && teaserEnrichment.length > 0 ? (
-            <div className="mt-6 space-y-4">
-              {teaserEnrichment.map((row) => {
-                const company =
-                  teaserRankings?.find((r) => r.offerId === row.offerId)?.companyName ??
-                  offers.find((o) => o.id === row.offerId)?.companyName ??
-                  "Offer";
-                if (row.highlights.length === 0) return null;
-                return (
-                  <div
+          {teaserPublic && teaserPublic.rankings.length > 0 ? (
+            <div className="mt-4 space-y-4">
+              <p className="text-sm text-brand-muted">
+                <span className="font-mono text-brand-gold">{teaserPublic.factorCount}</span>{" "}
+                factors analyzed across your offers.
+              </p>
+              <ul className="space-y-2">
+                {teaserPublic.rankings.map((row) => (
+                  <li
                     key={row.offerId}
-                    className="rounded-xl border border-white/8 bg-brand-surface-2/50 p-4"
+                    className="flex items-center justify-between rounded-xl border border-white/8 px-4 py-3"
                   >
-                    <p className="mb-2 text-xs font-semibold uppercase tracking-wide text-brand-muted">
-                      {company} — cached signals
-                    </p>
-                    <ul className="grid gap-2 sm:grid-cols-2">
-                      {row.highlights.map((h) => (
-                        <li key={`${row.offerId}-${h.category}`} className="text-sm text-brand-text">
-                          <span className="text-brand-muted">{h.label}:</span> {h.value}
-                        </li>
-                      ))}
-                    </ul>
+                    <div>
+                      <span className="text-brand-gold">#{row.rank}</span>{" "}
+                      <span className="text-brand-text">{row.companyName}</span>
+                    </div>
+                    <span className="text-xs text-brand-muted">{row.rankLabel}</span>
+                  </li>
+                ))}
+              </ul>
+              {teaserPublic.offers.map((offer) => (
+                <div key={offer.offerId} className="rounded-xl border border-white/8 p-3">
+                  <p className="text-xs font-semibold text-brand-muted">{offer.companyName}</p>
+                  <div className="mt-2 flex flex-wrap gap-2">
+                    {offer.signalChips.map((chip) => (
+                      <span
+                        key={chip.category}
+                        className="rounded-full border border-brand-teal/20 bg-brand-teal/10 px-2 py-0.5 text-xs text-brand-teal"
+                      >
+                        {chip.label}: {chip.status === "ready" ? "✓" : "…"}
+                      </span>
+                    ))}
                   </div>
-                );
-              })}
+                </div>
+              ))}
+              <p className="text-sm text-brand-gold/90">{teaserPublic.paywallMessage}</p>
             </div>
           ) : null}
         </Section>

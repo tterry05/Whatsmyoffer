@@ -86,17 +86,20 @@ export const env = {
   get STRIPE_DECISION_PASS_PRICE_ID(): string | undefined {
     return optionalValue(process.env.STRIPE_DECISION_PASS_PRICE_ID);
   },
-  get GOOGLE_MAPS_API_KEY(): string | undefined {
-    return optionalValue(process.env.GOOGLE_MAPS_API_KEY);
+  get BLS_API_KEY(): string {
+    return requireValue("BLS_API_KEY", process.env.BLS_API_KEY);
   },
-  get FINNHUB_API_KEY(): string | undefined {
-    return optionalValue(process.env.FINNHUB_API_KEY);
+  get FBI_CRIME_API_KEY(): string {
+    return requireValue("FBI_CRIME_API_KEY", process.env.FBI_CRIME_API_KEY);
   },
-  get BLS_API_KEY(): string | undefined {
-    return optionalValue(process.env.BLS_API_KEY);
+  get EPA_AIRNOW_API_KEY(): string {
+    return requireValue("EPA_AIRNOW_API_KEY", process.env.EPA_AIRNOW_API_KEY);
   },
-  get WALK_SCORE_API_KEY(): string | undefined {
-    return optionalValue(process.env.WALK_SCORE_API_KEY);
+  get FINNHUB_API_KEY(): string {
+    return requireValue("FINNHUB_API_KEY", process.env.FINNHUB_API_KEY);
+  },
+  get GOOGLE_MAPS_API_KEY(): string {
+    return requireValue("GOOGLE_MAPS_API_KEY", process.env.GOOGLE_MAPS_API_KEY);
   },
 };
 

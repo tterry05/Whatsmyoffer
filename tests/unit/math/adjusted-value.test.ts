@@ -146,6 +146,12 @@ describe("calculateAdjustedValue", () => {
     });
     expect(txResult.tax).toBe(0);
 
+    const enrichedTax = calculateAdjustedValue({
+      compensation: { baseSalary: 150000 },
+      location: { state: "TX", totalEffectiveTaxRate: 0.05 },
+    });
+    expect(enrichedTax.tax).toBe(-7500);
+
     // IL should have flat 4.95% tax drag (negative)
     const ilResult = calculateAdjustedValue({
       compensation: { baseSalary: 150000 },

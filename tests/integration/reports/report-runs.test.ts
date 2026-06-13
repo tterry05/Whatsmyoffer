@@ -232,7 +232,8 @@ describe("report run lifecycle", () => {
     const result = await generateTeaserReportAction({ workspaceId: "ws-1" });
 
     expect(result.reportRunId).toBeTruthy();
-    expect(result.rankings[0].companyName).toBe("Beta");
+    expect(result.publicSnapshot.rankings[0]?.companyName).toBe("Beta");
+    expect(result.publicSnapshot.rankings[0]?.adjustedValueHidden).toBe(true);
     expect(mock.reportRuns).toHaveLength(1);
     expect(mock.reportRuns[0]).toMatchObject({
       run_kind: "teaser",

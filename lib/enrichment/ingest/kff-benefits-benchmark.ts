@@ -1,4 +1,4 @@
-/** KFF Employer Health Benefits Survey benchmarks (2024). */
+/** INGEST-ONLY — KFF Employer Health Benefits Survey benchmarks (2024). */
 export const KFF_2024_BENEFITS_BENCHMARK = {
   employer401kMatchPct: 6,
   healthcarePremiumDeltaAnnual: 2400,

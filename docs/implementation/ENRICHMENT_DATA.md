@@ -2,20 +2,34 @@
 
 **Status:** **v1 provider registry locked** (§11). Architecture and access model locked: `enrichment_cache` is **backend-only** — users never read it; Trigger.dev and privileged server paths use the service role.
 
-**Runtime reality (2026-06-09):** `lib/enrichment/production-provider.ts` calls these at report time:
+**Runtime reality (2026-06-13):** `lib/enrichment/production-provider.ts` + tier-1 cron. Registry: `lib/enrichment/source-registry.ts` (**20 sources**).
 
-| Category | Live provider | Env var |
-|----------|---------------|---------|
-| `tax` | API Ninjas income tax | `API_NINJAS_KEY` |
-| `cost_of_living` | API Ninjas COL | `API_NINJAS_KEY` |
-| `salary_benchmark` | Apify Levels.fyi (+ cache) | `APIFY_TOKEN` |
-| `company_health` | Apify Glassdoor, Blind, Layoffs | `APIFY_TOKEN` |
-| `news_macro` | Finnhub (optional) | `FINNHUB_API_KEY` |
-| `benefits_benchmark` | BLS EBS (optional) + KFF seed fallback | `BLS_API_KEY` |
-| `local_economy` | API Ninjas COL + BLS LAUS + Census ACS | `BLS_API_KEY` (optional) |
-| `quality_of_life` | Walk Score (optional) + state seed composite | `WALK_SCORE_API_KEY` |
-| `healthcare_access` | CMS hospital count + Commonwealth Fund seed | — |
-| `schools_family` | NCES state proxy **seed** | — |
+| Category | Live provider(s) | Env var | Notes |
+|----------|------------------|---------|-------|
+| `tax` | API Ninjas income tax | `API_NINJAS_KEY` | Cached; feeds Adjusted Value for all states |
+| `cost_of_living` | API Ninjas COL | `API_NINJAS_KEY` | Cached |
+| `salary_benchmark` | Apify Levels.fyi → BLS OEWS → Census ACS proxy | `APIFY_TOKEN`, `BLS_API_KEY` | Levels preferred; honest fallback labels |
+| `company_health` | Apify Glassdoor, Blind, Layoffs + SEC EDGAR | `APIFY_TOKEN` | EDGAR is free, no key |
+| `news_macro` | Finnhub | `FINNHUB_API_KEY` | Required |
+| `benefits_benchmark` | BLS EBS + KFF (tier-1 ingest) | `BLS_API_KEY` | Hard-fail if BLS + cache miss |
+| `local_economy` | API Ninjas COL + BLS LAUS + Census ACS | `API_NINJAS_KEY`, `BLS_API_KEY` | Census/CMS: no key |
+| `quality_of_life` | FBI Crime + EPA AirNow + tier-1 composite | `FBI_CRIME_API_KEY`, `EPA_AIRNOW_API_KEY` | Walk Score excluded |
+| `healthcare_access` | CMS hospital count + Commonwealth (tier-1 ingest) | — | State proxy from bulk reference |
+| `schools_family` | NCES state proxy (tier-1 ingest) | — | Not live per-district API |
+| `commute` (offer fields) | Google Distance Matrix | `GOOGLE_MAPS_API_KEY` | When home + office addresses set |
+| `geocoding` | Nominatim (city/state) | — | Free; rate-limited |
+
+### Deferred sources (not separate modules in v1)
+
+| Source | Why deferred | Cost factor? |
+|--------|--------------|--------------|
+| **Zillow ZORI** / **Redfin** | Bulk CSV ingest pipeline not built; API Ninjas COL covers housing pressure | **No** — data is free; engineering time |
+| **CareerOneStop** | Separate DOL credentials; BLS OEWS + Census used as salary fallback | **No** — free API |
+| **WARN filings** | Layoffs.fyi via Apify already in `company_health` | **No** — duplicate signal |
+| **Walk Score** | Permanently excluded per vision | N/A |
+| **NCES/Commonwealth live** | Tier-1 writes state-level reference proxies | **No** — bulk ingest vs live API |
+
+**Pay-per-use costs at launch:** Apify (~$15–40/mo), API Ninjas (usage), Google Maps ($0–25/mo after free credit). Government keys (BLS, FBI, EPA) are free.
 
 **Related docs:**
 
@@ -198,13 +212,11 @@ Company sentiment is **scrape-first** via Apify; Gemini consumes the **normalize
 
 | Data need | When called | Source | Cost model |
 |-----------|-------------|--------|------------|
-| Commute time / distance | User provided home + office addresses | Google Distance Matrix | 10k free elements/mo, then ~$5/1k |
-| Walk / Transit / Bike scores | City or address per offer | Walk Score API | 5k calls/day free tier |
-| Geocoding | Normalize city/ZIP → lat/lng | Google Geocoding | Free tier + cache forever |
-| Per-user take-home tax estimate | Salary + filing status + state + locality | **API Ninjas** Income Tax Calculator | Freemium |
-| Offer letter parsing | Upload / paste (not enrichment category; ephemeral) | Gemini via AI SDK | Per-token; not stored raw |
-| Live company news | Paid report, ticker/company name | Finnhub (free tier) or similar | Rate-limited API |
-| Granular rent estimate | Cache miss for ZIP | RentCast API | 50 free/mo then usage |
+| Commute time / distance | User provided home + office addresses | Google Distance Matrix | `GOOGLE_MAPS_API_KEY`; ~$5/1k after free credit |
+| Geocoding (city) | City + state on offer | Nominatim | Free; rate-limited |
+| Per-user take-home tax estimate | All states | API Ninjas Income Tax | `API_NINJAS_KEY` |
+| Offer letter parsing | Upload / paste (ephemeral) | Gemini | Per-token |
+| Live company news | Paid report | Finnhub | `FINNHUB_API_KEY`; free tier |
 
 **Teaser path intentionally avoids Tier 3** except what is already in cache from Tier 1/2 for the offer’s metro/company keys.
 
@@ -321,7 +333,7 @@ adjusted = grossPackage + tax + COL + benefits + flexCommute
 | **Tax drag (modeled)** | Tier 1 state rates + Tier 3 take-home API or modeled engine; filing status from user profile |
 | **COL delta** | Tier 1 CPI/ZORI/Redfin indices vs user’s current metro baseline |
 | **Benefits value** | Tier 1 KFF/MEPS/BLS benchmarks vs user-entered premiums, match, PTO |
-| **Flex / commute** | Tier 3 Distance Matrix + Walk Score; hybrid/remote flags from offer fields |
+| **Flex / commute** | Google Distance Matrix (when addresses provided); user-entered annual cost otherwise |
 
 Enrichment **does not replace** user-entered compensation numbers — it contextualizes and adjusts them. Unknown enrichment → field state `unknown` or `needs_review`, not silent zeros (except explicit `0` values).
 
@@ -413,8 +425,7 @@ Teaser: state rate from cache only. Paid: full take-home estimate.
 |--------|------|---------|----------|
 | FBI crime API | 1 | Monthly cache | Safety signal |
 | EPA AirNow | 1/3 | 24h | Air quality |
-| Walk Score | 3 | On-demand + cache | Walk/transit/bike |
-| FEMA NRI | 1 | Annual | Disaster risk |
+| FEMA NRI | 1 | Annual | Disaster risk (tier-1 reference) |
 
 ### `healthcare_access`
 
@@ -442,7 +453,7 @@ At low volume (&lt;500 users/mo), with locked providers:
 | Apify (pay-per-event, company-scoped) | **$15–40** |
 | Google Maps commute | $0–25 |
 | Gemini (parse + narrative only) | $5–50 |
-| API Ninjas / Finnhub / Walk Score freemium | $0 |
+| API Ninjas / Finnhub / BLS / FBI / EPA | $0 (usage limits apply) |
 | **Total enrichment-adjacent** | **~$25–115/mo** |
 
 Primary scaling drivers: distinct companies per month (Apify), paid report Tier 3 calls, Gemini token volume.
@@ -474,7 +485,7 @@ Decisions finalized 2026-06-06. Implement exactly this unless the user reopens a
 | `commute` (inputs) | **Google Geocoding** + **Distance Matrix** | 3 | Geocode home/office when addresses provided; matrix for commute minutes. |
 | `news_macro` | **Finnhub** company news (free tier) | 3 | 24h cache; not Gemini search. |
 | `local_economy` | **BLS LAUS** + **Census ACS** | 1 | |
-| `quality_of_life` | **FBI crime** + **EPA AirNow** + **Walk Score** (if address) | 1 + 3 | Walk Score only when user supplied address. |
+| `quality_of_life` | **FBI crime** + **EPA AirNow** + tier-1 composite | 1 + 3 | Walk Score permanently excluded |
 | `healthcare_access` | **CMS Provider Data** + **Commonwealth Fund** state scorecard | 1 | |
 | `schools_family` | **NCES** only | 1 | **Conditional:** required only when workspace priorities include family/schools; otherwise skip category (not a failure). No GreatSchools API at launch. |
 
@@ -504,7 +515,7 @@ Decisions finalized 2026-06-06. Implement exactly this unless the user reopens a
 | Apify company scrapes | 7 days |
 | API Ninjas tax (per salary/state/filing key) | 365 days |
 | Finnhub news | 24 hours |
-| Walk Score / Distance Matrix | 30 days |
+| Google Distance Matrix | 30 days (offer field cache) |
 | SEC EDGAR filing | 24 hours |
 
 ### Company name resolution

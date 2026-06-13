@@ -11,6 +11,8 @@ export interface LocationInput {
   city?: string | null;
   state?: string | null;
   colIndex?: number | null;
+  /** API Ninjas / enrichment cache effective rate (0–1). Preferred over legacy state brackets. */
+  totalEffectiveTaxRate?: number | null;
 }
 
 export interface BenefitsInput {
@@ -139,13 +141,30 @@ export function calculateAdjustedValue(input: AdjustedValueInput): AdjustedValue
     costOfLiving = - grossPackage * (loc.colIndex - 100) / 100 || 0;
   }
 
-  // Tax drag modeling relative to 0% baseline (representing state + local tax burden)
+  const taxableIncome = Math.max(0, grossPackage);
+
+  if (
+    loc?.totalEffectiveTaxRate != null &&
+    Number.isFinite(loc.totalEffectiveTaxRate) &&
+    loc.totalEffectiveTaxRate >= 0
+  ) {
+    const tax = -(taxableIncome * loc.totalEffectiveTaxRate);
+    const adjustedValue = grossPackage + tax + costOfLiving + benefits + flexCommute || 0;
+    return {
+      grossPackage,
+      tax,
+      costOfLiving,
+      benefits,
+      flexCommute,
+      adjustedValue,
+    };
+  }
+
+  // Legacy fallback when enrichment tax rate unavailable (tests, offline)
   let stateTax = 0;
   let localTax = 0;
   const state = loc?.state?.toUpperCase();
   const city = loc?.city?.toLowerCase();
-
-  const taxableIncome = Math.max(0, grossPackage);
 
   if (state === "IL") {
     stateTax = taxableIncome * 0.0495;

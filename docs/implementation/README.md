@@ -2,16 +2,23 @@
 
 All technical design and execution artifacts for building the full What's My Offer application live here.
 
-**Operators:** [`../SETUP_GUIDE.md`](../SETUP_GUIDE.md) (all API keys + Trigger.dev env) · [`../STATUS.md`](../STATUS.md) (what's shipped vs in progress)
+**Vision:** [`docs/VISION.md`](../VISION.md) — read first.
 
-**New agent?** Read [`PRD.md`](PRD.md), then [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md), then [`CONVENTIONS.md`](CONVENTIONS.md).
+**Operators (you):** [`../SETUP_GUIDE.md`](../SETUP_GUIDE.md) (API key signup §5) · [`../LAUNCH_CHECKLIST.md`](../LAUNCH_CHECKLIST.md) · [`../STATUS.md`](../STATUS.md)
 
-**Latest product work:** Audit resolution spec [`../superpowers/specs/2026-06-09-audit-resolution-workspace-redesign.md`](../superpowers/specs/2026-06-09-audit-resolution-workspace-redesign.md) — see [`../STATUS.md`](../STATUS.md#audit-resolution-2026-06-09) for completion status.
+**New agent?** Read in order:
 
-**Execute:** [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md)
+1. [`../../AGENTS.md`](../../AGENTS.md) — router, enrichment map, verification gate
+2. [`PRD.md`](PRD.md) + [`CONVENTIONS.md`](CONVENTIONS.md)
+3. [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) — runtime providers + deferred sources
+4. [`SKILLS.md`](SKILLS.md) — invoke matching skills before coding
 
-**Enrichment (data sources & runtime):** [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md)
+**Latest product state (2026-06-13):** Vision rebuild — single workspace, teaser paywall, unified tax/COL math, 20-source enrichment registry, Google Maps commute. See [`../STATUS.md`](../STATUS.md).
+
+**Execute (historical plan):** [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md)
+
+**Enrichment:** [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) · `lib/enrichment/source-registry.ts`
 
 **Agent skills:** [`SKILLS.md`](SKILLS.md)
 
-**Environment variables:** [`ENV_VARS.md`](ENV_VARS.md)
+**Environment variables:** [`ENV_VARS.md`](ENV_VARS.md) — all enrichment keys required

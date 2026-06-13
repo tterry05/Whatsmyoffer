@@ -4,7 +4,7 @@ import {
   buildHealthcareAccessPayload,
   buildQualityOfLifeComposite,
   getStateReference,
-} from "@/lib/enrichment/seeds/state-reference-data";
+} from "@/lib/enrichment/ingest/bulk-reference-data";
 
 describe("state reference seed data", () => {
   it("includes all 50 US states", () => {

@@ -28,13 +28,19 @@ describe("getTeaserEnrichmentHighlights", () => {
     vi.mocked(readEnrichmentCache).mockReset();
   });
 
-  it("returns cache hits and state seeds without live API calls", async () => {
+  it("returns cache hits only without live API calls", async () => {
     vi.mocked(readEnrichmentCache).mockImplementation(async (key) => {
       if (key.includes("tax:CA")) {
-        return mockCacheRow("state-seed", { totalEffectiveRate: 0.089 });
+        return mockCacheRow("api-ninjas", { totalEffectiveRate: 0.089 });
       }
       if (key.includes("col:")) {
         return mockCacheRow("api-ninjas", { colIndex: 142 });
+      }
+      if (key.includes("quality_of_life")) {
+        return mockCacheRow("tier1-ingest", { compositeScore: 72 });
+      }
+      if (key.includes("healthcare")) {
+        return mockCacheRow("tier1-ingest", { healthcareAccessScore: 72 });
       }
       return null;
     });

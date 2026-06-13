@@ -7,10 +7,6 @@ import {
   taxCacheKey,
 } from "@/lib/enrichment/cache-keys";
 import { resolveAliasSlug } from "@/lib/enrichment/company-slug";
-import {
-  buildHealthcareAccessPayload,
-  buildQualityOfLifeComposite,
-} from "@/lib/enrichment/seeds/state-reference-data";
 
 export interface TeaserEnrichmentHighlight {
   category: string;
@@ -66,16 +62,6 @@ export async function getTeaserEnrichmentHighlights(offer: {
         value: String(qolCached.payload.compositeScore),
         source: qolCached.provider,
       });
-    } else {
-      const seed = buildQualityOfLifeComposite(offer.state, { city: offer.city });
-      if (seed?.compositeScore != null) {
-        highlights.push({
-          category: "quality_of_life",
-          label: "Quality of life score",
-          value: String(seed.compositeScore),
-          source: "state-seed",
-        });
-      }
     }
   }
 
@@ -84,14 +70,12 @@ export async function getTeaserEnrichmentHighlights(offer: {
       healthcareAccessCacheKey(offer.state),
       "healthcare_access"
     );
-    const healthScore =
-      healthCached?.payload.healthcareAccessScore ?? buildHealthcareAccessPayload(offer.state)?.healthcareAccessScore;
-    if (healthScore != null) {
+    if (healthCached?.payload.healthcareAccessScore != null) {
       highlights.push({
         category: "healthcare_access",
         label: "Healthcare access",
-        value: `${healthScore}/100`,
-        source: healthCached?.provider ?? "commonwealth-fund-seed",
+        value: `${healthCached.payload.healthcareAccessScore}/100`,
+        source: healthCached.provider,
       });
     }
   }

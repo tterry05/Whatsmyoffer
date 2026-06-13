@@ -256,6 +256,7 @@ function resolveAdjustedValue(
   }
 
   const col = enrichment.get("cost_of_living")?.payload;
+  const tax = enrichment.get("tax")?.payload;
   const benefits = enrichment.get("benefits_benchmark")?.payload;
 
   const breakdown = calculateAdjustedValue({
@@ -269,6 +270,7 @@ function resolveAdjustedValue(
       city: offer.city,
       state: offer.state,
       colIndex: payloadNumber(col ?? {}, "colIndex"),
+      totalEffectiveTaxRate: payloadNumber(tax ?? {}, "totalEffectiveRate"),
     },
     benefits: {
       employer401kMatchPct: payloadNumber(benefits ?? {}, "employer401kMatchPct"),

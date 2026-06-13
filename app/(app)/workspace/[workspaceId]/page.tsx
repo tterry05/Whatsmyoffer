@@ -3,7 +3,12 @@ import { createClient } from "@/lib/supabase/server";
 import { getWorkspaceEntitlementAction } from "@/app/(app)/workspace/actions";
 import { WorkspaceDashboard } from "@/components/workspace/WorkspaceDashboard";
 import { shouldShowStaleBanner } from "@/lib/reports/report-state";
+import {
+  mapDbOfferToClientRow,
+  OFFER_DETAIL_SELECT,
+} from "@/lib/offers/offer-db-select";
 import { parseWorkspacePriorityWeights } from "@/lib/workspace/priority-storage";
+import { resolveOfferMathContexts } from "@/lib/enrichment/resolve-offer-math-context";
 
 export const dynamic = "force-dynamic";
 
@@ -36,9 +41,7 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
   const [{ data: offers }, { data: reportRuns }, entitlement] = await Promise.all([
     supabase
       .from("offers")
-      .select(
-        "id, company_name, title, city, state, base_salary, target_bonus_pct, target_bonus_value, signing_bonus, equity_annualized_value, is_current_job, status, adjusted_value, offer_order, field_values"
-      )
+      .select(OFFER_DETAIL_SELECT)
       .eq("workspace_id", workspaceId)
       .order("offer_order", { ascending: true }),
     supabase
@@ -77,23 +80,11 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
 
   const priorityWeights = parseWorkspacePriorityWeights(workspace.priorities);
 
-  const offerRows = (offers ?? []).map((o) => ({
-    id: o.id,
-    companyName: o.company_name ?? "",
-    title: o.title,
-    city: o.city,
-    state: o.state,
-    baseSalary: o.base_salary,
-    targetBonusPct: o.target_bonus_pct,
-    targetBonusValue: o.target_bonus_value,
-    signingBonus: o.signing_bonus,
-    equityAnnualizedValue: o.equity_annualized_value,
-    isCurrentJob: o.is_current_job,
-    status: o.status,
-    adjustedValue: o.adjusted_value,
-    offerOrder: o.offer_order,
-    fieldValues: o.field_values,
-  }));
+  const offerRows = (offers ?? []).map((o) => mapDbOfferToClientRow(o));
+
+  const offerMathById = await resolveOfferMathContexts(
+    offerRows.map((o) => ({ id: o.id, city: o.city, state: o.state }))
+  );
 
   const reportRunRows = (reportRuns ?? []).map((r) => ({
     id: r.id,
@@ -116,6 +107,7 @@ export default async function WorkspaceDetailPage({ params }: PageProps) {
         completedAt: workspace.completed_at,
       }}
       offers={offerRows}
+      offerMathById={offerMathById}
       reportRuns={reportRunRows}
       entitlement={entitlement}
       latestFullReportId={latestFullReport?.id ?? null}

@@ -119,7 +119,9 @@ Already covered by installed skills (do not duplicate): `vercel-react-best-pract
 | Task 10 Trigger wrappers | **All 6 trigger skills**, `gemini-api-dev`, `trigger-agents` |
 | Task 11 Hard delete | `supabase` |
 | Task 12 verification gate | `verification-before-completion` (vitest + build only) |
-| Enrichment providers | [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md), `trigger-tasks`, `trigger-agents` |
+| Enrichment providers | [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md), `trigger-tasks`, `trigger-agents`, `gemini-api-dev` |
+| Enrichment env / keys | [`ENV_VARS.md`](ENV_VARS.md), [`../SETUP_GUIDE.md`](../SETUP_GUIDE.md#5-enrichment-api-keys) — **never treat enrichment keys as optional** |
+| Tax/COL math changes | [`CONVENTIONS.md`](CONVENTIONS.md) § Adjusted Value, `lib/math/adjusted-value.ts`, `lib/enrichment/resolve-offer-math-context.ts` |
 | Marketing/demo edits | `nextjs-seo`, `vercel-react-best-practices` |
 | Full build session | `subagent-driven-development`, `using-superpowers` |
 
@@ -134,7 +136,7 @@ Already covered by installed skills (do not duplicate): `vercel-react-best-pract
 | Orchestrator-workers | `run-full-enrichment` → `batch.triggerByTaskAndWait` × 10 categories |
 | Prompt chaining + gates | `parse-offer-ephemeral` → validate → user review before persist |
 | Routing | Flash Lite parse/teaser vs Flash paid narrative (see `gemini-api-dev`) |
-| `schedules.task` cron | `refresh-enrichment-cache` (monthly; Tier 1/2 only) |
+| `schedules.task` cron | `refresh-enrichment-cache` (monthly; Tier 1) + `refresh-company-scrapes` (weekly) |
 | `metadata.set` progress | `generate-full-report` steps for realtime UI |
 | `tags` (`user_{id}`, `report_{id}`) | Trigger options on report tasks for `trigger-realtime` |
 | `idempotencyKeys` | `generate-full-report` keyed by `reportRunId` |
@@ -144,9 +146,22 @@ Already covered by installed skills (do not duplicate): `vercel-react-best-pract
 | Human-in-the-loop | Future: negotiation edit approval (`wait.forToken`) — not v1 required |
 | Cost audit | `trigger-cost-savings` before scaling; enrichment queue concurrency = 5 |
 
-Production copies blueprint → `trigger/offer-tasks.ts` + `trigger.config.ts` per Task 10.
+Production task implementations: `trigger/offer-tasks.ts` + `trigger.config.ts`.
 
 ---
+
+## Enrichment work — agent checklist
+
+When touching enrichment, read [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) runtime table first.
+
+1. **Registry:** Add new sources to `lib/enrichment/source-registry.ts` only when wired in `production-provider.ts` or `tier1-refresh.ts`.
+2. **Keys:** New required keys → `lib/env.ts`, `.env.example`, `ENV_VARS.md`, `SETUP_GUIDE.md` §5.
+3. **Math:** Tax/COL changes must flow through `calculateAdjustedValue`, `resolve-offer-math-context.ts`, `build-snapshot.ts`, and `offer-rankings.ts`.
+4. **Teaser:** Must stay cache-only (`teaser-enrichment.ts`) — no live Tier 3 calls.
+5. **Tests:** Mock providers; no live API in CI. Run `npm test` + `npm run build`.
+6. **Deferred sources:** ZORI, Redfin, CareerOneStop, standalone WARN — document in ENRICHMENT_DATA + SETUP_GUIDE if status changes; do not mark "live" without code.
+
+**Do not reintroduce:** `lib/enrichment/seeds/`, Walk Score, workspace-median salary benchmarks.
 
 ## Cursor / plugin skills (user-level)
 
