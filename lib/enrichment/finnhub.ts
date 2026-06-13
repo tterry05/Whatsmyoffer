@@ -1,6 +1,7 @@
 import { env } from "@/lib/env";
 import companyAliases from "@/lib/enrichment/company-aliases.json";
 import { resolveAliasSlug } from "@/lib/enrichment/company-slug";
+import { logger } from "@/lib/logging/logger";
 
 export interface FinnhubNewsItem {
   headline: string;
@@ -56,6 +57,7 @@ export async function fetchCompanyNews(input: {
   );
 
   if (!response.ok) {
+    logger.warn("finnhub_http_error", { status: response.status });
     return null;
   }
 

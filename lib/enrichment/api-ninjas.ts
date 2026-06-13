@@ -1,4 +1,5 @@
 import { env } from "@/lib/env";
+import { logger } from "@/lib/logging/logger";
 
 const API_BASE = "https://api.api-ninjas.com/v1";
 
@@ -13,6 +14,7 @@ async function apiNinjasGet<T>(path: string, params: Record<string, string>): Pr
   });
 
   if (!response.ok) {
+    logger.warn("api_ninjas_http_error", { path, status: response.status });
     throw new Error(`API Ninjas request failed (${response.status}) for ${path}`);
   }
 
