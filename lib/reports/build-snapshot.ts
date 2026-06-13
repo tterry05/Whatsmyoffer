@@ -1,5 +1,7 @@
 import { calculateAdjustedValue } from "@/lib/math/adjusted-value";
 import type { EnrichmentResult } from "@/lib/enrichment/providers";
+import type { SourcedClaim } from "@/lib/sources/types";
+import { buildAllSourcedClaims, buildSourcesAppendix } from "@/lib/reports/build-sourced-claims";
 
 export interface ReportOfferInput {
   id: string;
@@ -24,6 +26,7 @@ export interface PerOfferSnapshot {
   riskFlags: string[];
   nextSteps: string[];
   hiddenValue: string[];
+  sourcedClaims?: SourcedClaim[];
 }
 
 export interface ArchivedReportOffer {
@@ -42,7 +45,7 @@ export interface ArchivedReportOffer {
 }
 
 export interface FullReportSnapshot {
-  schemaVersion: 1;
+  schemaVersion: 2;
   workspaceId: string;
   inputVersion: number;
   offers: ArchivedReportOffer[];
@@ -82,6 +85,15 @@ export interface FullReportSnapshot {
       provider: string;
       degraded: boolean;
     }>;
+  };
+  sourcesAppendix?: Array<{
+    label: string;
+    url?: string;
+    categories: string[];
+  }>;
+  methodology?: {
+    adjustedValueFormula: string;
+    disclaimer: string;
   };
 }
 
@@ -296,9 +308,18 @@ export function buildFullReportSnapshot(input: {
     adjustedValue: number;
   }> = [];
 
+  const allClaimsByOfferId: Record<string, SourcedClaim[]> = {};
+
   for (const offer of input.offers) {
     const enrichment = enrichmentMap(input.enrichmentByOfferId[offer.id] ?? []);
     const { adjustedValue, breakdown } = resolveAdjustedValue(offer, enrichment);
+
+    const sourcedClaims = buildAllSourcedClaims(
+      { baseSalary: offer.baseSalary, state: offer.state, city: offer.city },
+      breakdown,
+      enrichment
+    );
+    allClaimsByOfferId[offer.id] = sourcedClaims;
 
     perOffer[offer.id] = {
       adjustedValue,
@@ -307,6 +328,7 @@ export function buildFullReportSnapshot(input: {
       riskFlags: buildRiskFlags(offer, enrichment),
       nextSteps: buildNextSteps(offer, enrichment),
       hiddenValue: buildHiddenValue(offer, enrichment, breakdown),
+      sourcedClaims,
     };
 
     ranked.push({
@@ -358,7 +380,7 @@ export function buildFullReportSnapshot(input: {
   }
 
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     workspaceId: input.workspaceId,
     inputVersion: input.inputVersion,
     offers: input.offers.map((offer) => ({
@@ -391,6 +413,13 @@ export function buildFullReportSnapshot(input: {
     enrichment: {
       byOfferId: enrichmentByOfferId,
       summary: [...summaryCategories.values()],
+    },
+    sourcesAppendix: buildSourcesAppendix(allClaimsByOfferId),
+    methodology: {
+      adjustedValueFormula:
+        "Adjusted Value = Gross Package + Tax Drag + Cost-of-Living Adjustment + Benefits Value + Commute/Flex Friction",
+      disclaimer:
+        "What's My Offer provides educational decision support, not tax, legal, or financial advice. Figures are modeled estimates.",
     },
   };
 }

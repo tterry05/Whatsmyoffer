@@ -4,8 +4,14 @@ import type { EnrichmentResult } from "@/lib/enrichment/providers";
 
 const baseEnrichment: EnrichmentResult[] = [
   {
+    category: "tax",
+    provider: "api-ninjas-tax",
+    degraded: false,
+    payload: { totalEffectiveRate: 0.089 },
+  },
+  {
     category: "cost_of_living",
-    provider: "test",
+    provider: "api-ninjas-col",
     degraded: false,
     payload: { colIndex: 110 },
   },
@@ -65,7 +71,7 @@ describe("buildFullReportSnapshot", () => {
       narrative: "Comparison narrative.",
     });
 
-    expect(snapshot.schemaVersion).toBe(1);
+    expect(snapshot.schemaVersion).toBe(2);
     expect(snapshot.inputVersion).toBe(3);
     expect(snapshot.rankings[0].companyName).toBe("Beta");
     expect(snapshot.rankings[0].rank).toBe(1);
@@ -73,6 +79,7 @@ describe("buildFullReportSnapshot", () => {
     expect(snapshot.perOffer["offer-b"].riskFlags).toBeInstanceOf(Array);
     expect(snapshot.perOffer["offer-b"].nextSteps.length).toBeGreaterThan(0);
     expect(snapshot.perOffer["offer-b"].hiddenValue.length).toBeGreaterThan(0);
+    expect(snapshot.perOffer["offer-b"].sourcedClaims?.length).toBeGreaterThan(0);
     expect(snapshot.crossOffer.recommendedFit?.offerId).toBe("offer-b");
     expect(snapshot.crossOffer.leavingOnTable).toHaveLength(1);
     expect(snapshot.narrative).toBe("Comparison narrative.");
@@ -80,5 +87,7 @@ describe("buildFullReportSnapshot", () => {
     expect(snapshot.enrichment.summary.length).toBeGreaterThan(0);
     expect(snapshot.offers).toHaveLength(2);
     expect(snapshot.offers[0].companyName).toBeTruthy();
+    expect(snapshot.sourcesAppendix?.length).toBeGreaterThan(0);
+    expect(snapshot.methodology?.disclaimer).toMatch(/not tax/i);
   });
 });
