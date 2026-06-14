@@ -29,6 +29,12 @@ export default function AppLayout({ children }: { children: ReactNode }) {
             >
               Settings
             </Link>
+            <Link
+              href="/privacy"
+              className="rounded-full px-3 py-1.5 text-xs font-medium text-brand-muted transition-colors hover:bg-white/5 hover:text-brand-text"
+            >
+              Privacy
+            </Link>
             <AppSignOutButton />
           </nav>
         </div>
