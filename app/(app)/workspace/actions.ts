@@ -1003,7 +1003,7 @@ export async function generateTeaserReportAction(input: { workspaceId: string })
         consumed_quota: false,
         completed_at: new Date().toISOString(),
         report_snapshot: {
-          schemaVersion: 2,
+          schemaVersion: 3,
           public: publicSnapshot,
           internal: { rankings, enrichmentByOffer },
         },

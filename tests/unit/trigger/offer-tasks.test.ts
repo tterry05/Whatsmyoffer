@@ -107,7 +107,7 @@ describe("trigger offer task wrappers", () => {
     const narrative = result.reportRun.reportSnapshot.narrative as string;
     expect(narrative).toContain("Structured comparison narrative for the workspace.");
     expect(narrative).toContain("## Data sources");
-    expect(narrative).toContain("Test stub provider");
+    expect(narrative).toContain("test-stub");
     expect(result.reportRun.consumedQuota).toBe(false);
     expect(result.decisionPass?.reportRunsUsed).toBe(2);
   });

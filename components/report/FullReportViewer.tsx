@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ArchivedReportOffer, PerOfferSnapshot } from "@/lib/reports/build-snapshot";
 import type { SourcedClaim } from "@/lib/sources/types";
 import { SourcedBreakdownTable } from "@/components/report/SourcedBreakdownTable";
+import { SourcedClaimList } from "@/components/report/SourcedClaimList";
 import { SourcesAppendix } from "@/components/report/SourcesAppendix";
 
 function formatCurrency(value: number | null | undefined) {
@@ -116,6 +117,11 @@ export function FullReportViewer({
 
       {archivedOffers.map((offer) => {
         const detail = perOffer[offer.offerId];
+        const claims = (detail?.sourcedClaims ?? []) as SourcedClaim[];
+        const signalClaims = claims.filter((c) => c.section === "signal");
+        const riskClaims = claims.filter((c) => c.section === "risk");
+        const hiddenClaims = claims.filter((c) => c.section === "hidden_value");
+
         return (
           <section key={offer.offerId} className="surface rounded-2xl p-5">
             <h2 className="font-display text-lg text-brand-text">
@@ -134,19 +140,31 @@ export function FullReportViewer({
                 <p className="text-xs font-semibold uppercase text-brand-muted">
                   Sourced breakdown
                 </p>
-                <SourcedBreakdownTable
-                  claims={detail.sourcedClaims as SourcedClaim[]}
-                />
+                <SourcedBreakdownTable claims={claims} />
               </div>
             ) : null}
-            {detail?.signals?.length ? (
+            {signalClaims.length > 0 ? (
+              <div className="mt-4">
+                <p className="text-xs font-semibold uppercase text-brand-muted">Signals</p>
+                <div className="mt-2">
+                  <SourcedClaimList claims={signalClaims} />
+                </div>
+              </div>
+            ) : detail?.signals?.length ? (
               <ul className="mt-4 space-y-1 text-sm text-brand-muted">
                 {detail.signals.map((s) => (
                   <li key={s}>• {s}</li>
                 ))}
               </ul>
             ) : null}
-            {detail?.riskFlags?.length ? (
+            {riskClaims.length > 0 ? (
+              <div className="mt-4">
+                <p className="text-xs font-semibold uppercase text-brand-rose">Risk flags</p>
+                <div className="mt-2">
+                  <SourcedClaimList claims={riskClaims} variant="risk" />
+                </div>
+              </div>
+            ) : detail?.riskFlags?.length ? (
               <div className="mt-4">
                 <p className="text-xs font-semibold uppercase text-brand-rose">Risk flags</p>
                 <ul className="mt-1 space-y-1 text-sm text-brand-rose/90">
@@ -156,7 +174,14 @@ export function FullReportViewer({
                 </ul>
               </div>
             ) : null}
-            {detail?.hiddenValue?.length ? (
+            {hiddenClaims.length > 0 ? (
+              <div className="mt-4">
+                <p className="text-xs font-semibold uppercase text-brand-teal">Hidden value</p>
+                <div className="mt-2">
+                  <SourcedClaimList claims={hiddenClaims} variant="highlight" />
+                </div>
+              </div>
+            ) : detail?.hiddenValue?.length ? (
               <div className="mt-4">
                 <p className="text-xs font-semibold uppercase text-brand-teal">Hidden value</p>
                 <ul className="mt-1 space-y-1 text-sm text-brand-muted">

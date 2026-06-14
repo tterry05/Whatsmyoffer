@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildAdjustedValueClaims, toTeaserPublicClaims } from "@/lib/reports/build-sourced-claims";
+import { buildAdjustedValueClaims, buildAllSourcedClaims, toTeaserPublicClaims } from "@/lib/reports/build-sourced-claims";
 import type { EnrichmentResult } from "@/lib/enrichment/providers";
 import { calculateAdjustedValue } from "@/lib/math/adjusted-value";
 
@@ -61,5 +61,37 @@ describe("build-sourced-claims", () => {
     expect(teaser.every((c) => c.numericValue === undefined)).toBe(true);
     expect(teaser.every((c) => c.displayValue === undefined)).toBe(true);
     expect(JSON.stringify(teaser)).not.toMatch(/\$[\d,]+/);
+  });
+
+  it("cites Google Maps when home and office addresses are present", () => {
+    const breakdown = calculateAdjustedValue({
+      compensation: { baseSalary: 150_000 },
+      commute: { annualCost: 3_000, annualTimeValue: 5_000 },
+    });
+    const claims = buildAdjustedValueClaims(
+      {
+        baseSalary: 150_000,
+        homeAddress: "123 Main St, Austin, TX",
+        officeAddress: "500 Congress Ave, Austin, TX",
+      },
+      breakdown,
+      enrichment
+    );
+    expect(claims.find((c) => c.id === "breakdown.commute")?.source.id).toBe("google-maps-commute");
+  });
+
+  it("builds hidden value claims with sources", () => {
+    const breakdown = calculateAdjustedValue({
+      compensation: { baseSalary: 150_000, signingBonusAnnualized: 10_000 },
+      location: { state: "CA", totalEffectiveTaxRate: 0.05 },
+    });
+    const claims = buildAllSourcedClaims(
+      { baseSalary: 150_000, state: "CA", signingBonus: 10_000 },
+      breakdown,
+      enrichment
+    );
+    const hidden = claims.filter((c) => c.section === "hidden_value");
+    expect(hidden.length).toBeGreaterThan(0);
+    expect(hidden.every((c) => c.source.label.length > 0)).toBe(true);
   });
 });

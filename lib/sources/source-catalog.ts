@@ -162,6 +162,12 @@ const CATALOG: Record<string, Omit<DataSourceRef, "confidence"> & { defaultConfi
     label: "Derived cost-of-living index (fallback)",
     defaultConfidence: "degraded",
   },
+  "google-distance-matrix": {
+    id: "google-maps-commute",
+    label: "Google Maps Distance Matrix",
+    url: "https://developers.google.com/maps/documentation/distance-matrix",
+    defaultConfidence: "verified",
+  },
   "bls-census-live": {
     id: "bls-census-live",
     label: "BLS & Census live data",
@@ -174,23 +180,18 @@ const CATALOG: Record<string, Omit<DataSourceRef, "confidence"> & { defaultConfi
     url: "https://www.census.gov/programs-surveys/acs/",
     defaultConfidence: "degraded",
   },
-  "test": {
-    id: "test",
-    label: "Test provider",
-    defaultConfidence: "verified",
-  },
-  "test-stub": {
-    id: "test-stub",
-    label: "Test stub provider",
-    defaultConfidence: "verified",
-  },
+};
+
+const PROVIDER_ALIASES: Record<string, string> = {
+  "google-distance-matrix": "google-distance-matrix",
 };
 
 export function resolveSourceRef(
   providerId: string,
   overrides?: Partial<Pick<DataSourceRef, "datasetVintage" | "fetchedAt" | "confidence">>
 ): DataSourceRef {
-  const base = CATALOG[providerId];
+  const catalogId = PROVIDER_ALIASES[providerId] ?? providerId;
+  const base = CATALOG[catalogId];
   if (base) {
     return {
       id: base.id,

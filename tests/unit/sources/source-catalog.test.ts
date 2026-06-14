@@ -23,4 +23,10 @@ describe("source-catalog", () => {
     expect(ref.label).toBe("unknown-provider-xyz");
     expect(ref.confidence).toBe("degraded");
   });
+
+  it("resolves google-distance-matrix alias to Maps commute", () => {
+    const ref = resolveSourceRef("google-distance-matrix");
+    expect(ref.id).toBe("google-maps-commute");
+    expect(ref.url).toContain("google.com");
+  });
 });

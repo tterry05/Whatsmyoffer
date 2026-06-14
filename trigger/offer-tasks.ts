@@ -267,7 +267,7 @@ export async function executeFullReportJob(input: {
     const { data: offerRows, error: offerError } = await supabase
       .from("offers")
       .select(
-        "id, company_name, title, city, state, base_salary, target_bonus_value, signing_bonus, equity_annualized_value, adjusted_value, adjusted_value_breakdown, offer_order, is_current_job"
+        "id, company_name, title, city, state, base_salary, target_bonus_value, signing_bonus, equity_annualized_value, adjusted_value, adjusted_value_breakdown, offer_order, is_current_job, home_address, office_address"
       )
       .eq("workspace_id", input.workspaceId)
       .order("offer_order", { ascending: true });
@@ -294,6 +294,8 @@ export async function executeFullReportJob(input: {
           (row.adjusted_value_breakdown as Record<string, unknown> | null) ?? null,
         offerOrder: row.offer_order,
         isCurrentJob: row.is_current_job ?? false,
+        homeAddress: row.home_address,
+        officeAddress: row.office_address,
       }));
 
     if (offers.length === 0) {

@@ -14,6 +14,12 @@ export function SourceBadge({ source, compact }: SourceBadgeProps) {
   const isUserProvided = source.confidence === "user-provided";
 
   if (compact) {
+    const content = (
+      <>
+        {source.label}
+        {!isVerified ? " ⚠" : null}
+      </>
+    );
     return (
       <span
         className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs ${
@@ -23,8 +29,18 @@ export function SourceBadge({ source, compact }: SourceBadgeProps) {
         }`}
         title={source.label}
       >
-        {source.label}
-        {!isVerified ? " ⚠" : null}
+        {source.url ? (
+          <a
+            href={source.url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="underline decoration-dotted underline-offset-2 hover:decoration-solid"
+          >
+            {content}
+          </a>
+        ) : (
+          content
+        )}
       </span>
     );
   }

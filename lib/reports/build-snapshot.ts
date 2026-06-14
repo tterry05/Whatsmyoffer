@@ -17,6 +17,8 @@ export interface ReportOfferInput {
   adjustedValueBreakdown?: Record<string, unknown> | null;
   offerOrder?: number;
   isCurrentJob?: boolean;
+  homeAddress?: string | null;
+  officeAddress?: string | null;
 }
 
 export interface PerOfferSnapshot {
@@ -315,7 +317,15 @@ export function buildFullReportSnapshot(input: {
     const { adjustedValue, breakdown } = resolveAdjustedValue(offer, enrichment);
 
     const sourcedClaims = buildAllSourcedClaims(
-      { baseSalary: offer.baseSalary, state: offer.state, city: offer.city },
+      {
+        baseSalary: offer.baseSalary,
+        state: offer.state,
+        city: offer.city,
+        equityAnnualizedValue: offer.equityAnnualizedValue,
+        signingBonus: offer.signingBonus,
+        homeAddress: offer.homeAddress,
+        officeAddress: offer.officeAddress,
+      },
       breakdown,
       enrichment
     );

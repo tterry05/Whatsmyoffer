@@ -23,7 +23,8 @@ export interface SourcedClaim {
     | "commute"
     | "signal"
     | "risk"
-    | "benchmark";
+    | "benchmark"
+    | "hidden_value";
   source: DataSourceRef;
   methodologyNote?: string;
   degraded?: boolean;
