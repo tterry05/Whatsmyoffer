@@ -108,7 +108,7 @@ Full reports are user-initiated snapshots.
 - Target **15–20+ external sources** per [`VISION.md`](../VISION.md). **20 registered** in `lib/enrichment/source-registry.ts`. **Walk Score is permanently excluded.**
 - **All enrichment API keys are required** at launch — see [`ENV_VARS.md`](ENV_VARS.md) and [`SETUP_GUIDE.md`](../SETUP_GUIDE.md#5-enrichment-api-keys).
 - API cost: free/open data + pay-per-use/on-demand only — no fixed monthly enrichment SaaS.
-- **Tax drag:** Prefer `location.totalEffectiveTaxRate` from API Ninjas cache for all states. Legacy CA/NY/IL brackets in `calculateAdjustedValue` are fallback only when enrichment rate is absent (tests/offline).
+- **Tax drag:** `location.totalEffectiveTaxRate` from API Ninjas cache/enrichment is **required** for non-zero tax drag. No legacy state brackets. Workspace rankings read cache via `resolve-offer-math-context.ts`; run `refresh-enrichment-cache` before first use.
 - **COL:** Prefer `location.colIndex` from API Ninjas cache (workspace rankings merge via `resolve-offer-math-context.ts`).
 - `enrichment_cache` is **backend-only** (service role). Users never read raw cache rows.
 - Teaser uses cheap cached/basic enrichment via server-side service-role reads.
