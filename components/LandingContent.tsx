@@ -13,6 +13,7 @@ import { HowItWorksSection } from "@/components/HowItWorksSection";
 import { ReportUnlockSection } from "@/components/ReportUnlockSection";
 import { CTASection } from "@/components/CTASection";
 import { Footer } from "@/components/Footer";
+import { GuidesResourcesSection } from "@/components/GuidesResourcesSection";
 
 const InteractivePersonaMap = dynamic(
   () => import("@/components/InteractivePersonaMap").then((mod) => mod.InteractivePersonaMap),
@@ -57,6 +58,7 @@ export function LandingContent({
       <AIExportSection />
       <ReportUnlockSection entryHref={entryHref} entryLabel={entryLabel} />
       <FAQSection />
+      <GuidesResourcesSection />
       <CTASection entryHref={entryHref} entryLabel={entryLabel} goLive={entryHref.startsWith("/login")} />
       <Footer entryHref={entryHref} entryShortLabel={entryShortLabel} />
     </main>

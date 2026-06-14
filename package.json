@@ -9,11 +9,11 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint",
+    "typecheck": "tsc --noEmit -p tsconfig.typecheck.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "trigger:dev": "npx trigger dev",
-    "trigger:deploy": "npx trigger deploy",
-    "security:check": "bash scripts/check-security-env.sh"
+    "trigger:deploy": "npx trigger deploy"
   },
   "dependencies": {
     "@google/genai": "^1.52.0",

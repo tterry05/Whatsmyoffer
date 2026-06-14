@@ -1,0 +1,38 @@
+name: CI
+
+on:
+  pull_request:
+
+jobs:
+  quality:
+    runs-on: ubuntu-latest
+    env:
+      CI: true
+      NEXT_PUBLIC_SITE_URL: https://ci.whatsmyoffer.local
+      NEXT_PUBLIC_SUPABASE_URL: https://ci-placeholder.supabase.co
+      NEXT_PUBLIC_SUPABASE_ANON_KEY: ci-anon-key-not-real
+      SUPABASE_URL: https://ci-placeholder.supabase.co
+      SUPABASE_SERVICE_ROLE_KEY: ci-service-role-not-real
+      STRIPE_SECRET_KEY: sk_test_ci_placeholder
+      STRIPE_WEBHOOK_SECRET: whsec_ci_placeholder
+      STRIPE_DECISION_PASS_PRICE_ID: price_ci_placeholder
+      TRIGGER_SECRET_KEY: tr_dev_ci_placeholder
+      TRIGGER_PROJECT_REF: proj_ci_placeholder
+      GOOGLE_GENERATIVE_AI_API_KEY: ci-gemini-placeholder
+      APIFY_TOKEN: ci-apify-placeholder
+      API_NINJAS_KEY: ci-ninjas-placeholder
+      BLS_API_KEY: ci-bls-placeholder
+      FBI_CRIME_API_KEY: ci-fbi-placeholder
+      EPA_AIRNOW_API_KEY: ci-epa-placeholder
+      FINNHUB_API_KEY: ci-finnhub-placeholder
+      GOOGLE_MAPS_API_KEY: ci-maps-placeholder
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+          cache: npm
+      - run: npm ci --legacy-peer-deps
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm run build
