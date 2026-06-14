@@ -131,67 +131,28 @@ describe("calculateAdjustedValue", () => {
     expect(result.benefits).toBe((100000 / 250) * 10); // 400 * 10 = 4000
   });
 
-  it("calculates tax drag relative to 0% baseline correctly", () => {
-    // WA should have 0 tax drag
-    const waResult = calculateAdjustedValue({
-      compensation: { baseSalary: 150000 },
-      location: { state: "WA" },
-    });
-    expect(waResult.tax).toBe(0);
-
-    // TX should have 0 tax drag
-    const txResult = calculateAdjustedValue({
-      compensation: { baseSalary: 150000 },
-      location: { state: "TX" },
-    });
-    expect(txResult.tax).toBe(0);
-
-    const enrichedTax = calculateAdjustedValue({
-      compensation: { baseSalary: 150000 },
+  it("uses enrichment effective rate when provided", () => {
+    const result = calculateAdjustedValue({
+      compensation: { baseSalary: 150_000 },
       location: { state: "TX", totalEffectiveTaxRate: 0.05 },
     });
-    expect(enrichedTax.tax).toBe(-7500);
+    expect(result.tax).toBe(-7500);
+  });
 
-    // IL should have flat 4.95% tax drag (negative)
-    const ilResult = calculateAdjustedValue({
-      compensation: { baseSalary: 150000 },
-      location: { state: "IL" },
-    });
-    expect(ilResult.tax).toBe(- (150000 * 0.0495));
+  it("returns zero tax drag when enrichment rate is absent", () => {
+    for (const state of ["WA", "TX", "CA", "NY", "IL"]) {
+      const result = calculateAdjustedValue({
+        compensation: { baseSalary: 150_000 },
+        location: { state },
+      });
+      expect(result.tax).toBe(0);
+    }
 
-    // CA should have progressive tax drag (negative)
-    const caResult = calculateAdjustedValue({
-      compensation: { baseSalary: 150000 },
-      location: { state: "CA" },
-    });
-    // Expected CA progressive tax computation for 150000:
-    // Brackets:
-    // 10412 * 0.01 = 104.12
-    // (24684 - 10412) * 0.02 = 14272 * 0.02 = 285.44
-    // (38959 - 24684) * 0.04 = 14275 * 0.04 = 571
-    // (54081 - 38959) * 0.06 = 15122 * 0.06 = 907.32
-    // (68350 - 54081) * 0.08 = 14269 * 0.08 = 1141.52
-    // (150000 - 68350) * 0.093 = 81650 * 0.093 = 7593.45
-    // Total = 104.12 + 285.44 + 571 + 907.32 + 1141.52 + 7593.45 = 10602.85
-    expect(caResult.tax).toBeCloseTo(-10602.85, 2);
-
-    // NY with NYC local tax of 3.877% should have progressive state tax + local flat tax (negative)
-    const nycResult = calculateAdjustedValue({
-      compensation: { baseSalary: 150000 },
+    const nyc = calculateAdjustedValue({
+      compensation: { baseSalary: 150_000 },
       location: { city: "New York", state: "NY" },
     });
-    // Expected NY progressive tax computation for 150000:
-    // Brackets:
-    // 8500 * 0.04 = 340
-    // (11700 - 8500) * 0.045 = 3200 * 0.045 = 144
-    // (13900 - 11700) * 0.0525 = 2200 * 0.0525 = 115.5
-    // (21400 - 13900) * 0.059 = 7500 * 0.059 = 442.5
-    // (80650 - 21400) * 0.0585 = 59250 * 0.0585 = 3466.125
-    // (150000 - 80650) * 0.0625 = 69350 * 0.0625 = 4334.375
-    // Total state = 340 + 144 + 115.5 + 442.5 + 3466.125 + 4334.375 = 8842.5
-    // Local NYC tax = 150000 * 0.03877 = 5815.5
-    // Total drag = 8842.5 + 5815.5 = 14658
-    expect(nycResult.tax).toBeCloseTo(-14658, 2);
+    expect(nyc.tax).toBe(0);
   });
 
   it("calculates cost of living drag/premium correctly", () => {

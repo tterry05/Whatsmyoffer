@@ -11,7 +11,7 @@ export interface LocationInput {
   city?: string | null;
   state?: string | null;
   colIndex?: number | null;
-  /** API Ninjas / enrichment cache effective rate (0–1). Preferred over legacy state brackets. */
+  /** API Ninjas / enrichment cache effective rate (0–1). Required for non-zero tax drag. */
   totalEffectiveTaxRate?: number | null;
 }
 
@@ -43,51 +43,6 @@ export interface AdjustedValueOutput {
   benefits: number;
   flexCommute: number;
   adjustedValue: number;
-}
-
-// CA Single Filer Tax Brackets for 2026
-const CA_BRACKETS = [
-  { limit: 10412, rate: 0.01 },
-  { limit: 24684, rate: 0.02 },
-  { limit: 38959, rate: 0.04 },
-  { limit: 54081, rate: 0.06 },
-  { limit: 68350, rate: 0.08 },
-  { limit: 349137, rate: 0.093 },
-  { limit: 418961, rate: 0.103 },
-  { limit: 698271, rate: 0.113 },
-  { limit: Infinity, rate: 0.123 },
-];
-
-// NY Single Filer Tax Brackets for 2026
-const NY_BRACKETS = [
-  { limit: 8500, rate: 0.04 },
-  { limit: 11700, rate: 0.045 },
-  { limit: 13900, rate: 0.0525 },
-  { limit: 21400, rate: 0.059 },
-  { limit: 80650, rate: 0.0585 },
-  { limit: 215400, rate: 0.0625 },
-  { limit: 1077550, rate: 0.0685 },
-  { limit: 5000000, rate: 0.0965 },
-  { limit: Infinity, rate: 0.103 },
-];
-
-/**
- * Helper to calculate progressive tax drag based on brackets.
- */
-function calculateProgressiveTax(income: number, brackets: { limit: number; rate: number }[]): number {
-  if (income <= 0) return 0;
-  let tax = 0;
-  let previousLimit = 0;
-  for (const bracket of brackets) {
-    if (income > bracket.limit) {
-      tax += (bracket.limit - previousLimit) * bracket.rate;
-      previousLimit = bracket.limit;
-    } else {
-      tax += (income - previousLimit) * bracket.rate;
-      return tax;
-    }
-  }
-  return tax;
 }
 
 /**
@@ -160,25 +115,7 @@ export function calculateAdjustedValue(input: AdjustedValueInput): AdjustedValue
     };
   }
 
-  // Legacy fallback when enrichment tax rate unavailable (tests, offline)
-  let stateTax = 0;
-  let localTax = 0;
-  const state = loc?.state?.toUpperCase();
-  const city = loc?.city?.toLowerCase();
-
-  if (state === "IL") {
-    stateTax = taxableIncome * 0.0495;
-  } else if (state === "CA") {
-    stateTax = calculateProgressiveTax(taxableIncome, CA_BRACKETS);
-  } else if (state === "NY") {
-    stateTax = calculateProgressiveTax(taxableIncome, NY_BRACKETS);
-    if (city === "nyc" || city === "new york" || city === "new york city") {
-      localTax = taxableIncome * 0.03877;
-    }
-  }
-
-  const tax = - (stateTax + localTax) || 0;
-
+  const tax = 0;
   const adjustedValue = grossPackage + tax + costOfLiving + benefits + flexCommute || 0;
 
   return {
