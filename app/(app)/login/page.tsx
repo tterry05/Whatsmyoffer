@@ -14,6 +14,7 @@ import {
   sanitizeRedirectPath,
 } from "@/lib/auth/safe-redirect";
 import { HcaptchaWidget } from "@/components/auth/HcaptchaWidget";
+import { PrivacyTrustStrip } from "@/components/privacy/PrivacyTrustStrip";
 
 function LoginForm() {
   const supabaseConfig = useMemo(() => getBrowserSupabaseConfig(), []);
@@ -139,8 +140,8 @@ function LoginForm() {
     <AuthPageShell
       title="Sign in to your workspace"
       subtitle="Compare offers, run reports, and negotiate from strength."
-
     >
+      <PrivacyTrustStrip />
       <button
         type="button"
         onClick={handleGoogleSignIn}
@@ -254,6 +255,10 @@ function LoginForm() {
           </button>
         </div>
       </form>
+
+      <div className="mt-4">
+        <PrivacyTrustStrip />
+      </div>
     </AuthPageShell>
   );
 }
