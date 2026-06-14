@@ -18,6 +18,13 @@ import {
 import type { EntitlementInfo } from "@/lib/workspace/types";
 import { DecisionPassStatus } from "@/components/workspace/DecisionPassStatus";
 import { FieldStateBadge } from "@/components/workspace/FieldStateBadge";
+import { PrivacyNotice } from "@/components/privacy/PrivacyNotice";
+import {
+  PARSE_PRIVACY_NOTICE,
+  ENRICHMENT_DATA_NOTICE,
+  NEGOTIATION_PRIVACY_NOTICE,
+  COMPLETION_DATA_NOTICE,
+} from "@/lib/copy/privacy";
 import { ReportGenerationPoller } from "@/components/workspace/ReportGenerationPoller";
 import { StaleBanner } from "@/components/workspace/StaleBanner";
 import { formatUsdFromCents } from "@/lib/billing/pricing";
@@ -634,6 +641,13 @@ export function WorkspaceDashboard({
               <summary className="text-sm font-medium text-brand-teal">
                 Parse from offer letter (paste text)
               </summary>
+              <PrivacyNotice
+                className="mt-3"
+                title={PARSE_PRIVACY_NOTICE.title}
+                body={PARSE_PRIVACY_NOTICE.body}
+                policyHref={PARSE_PRIVACY_NOTICE.policyHref}
+                policyLabel={PARSE_PRIVACY_NOTICE.policyLabel}
+              />
               <textarea
                 value={parseText}
                 onChange={(e) => setParseText(e.target.value)}
@@ -750,6 +764,26 @@ export function WorkspaceDashboard({
                   {teaserPublic.sourceCount} verified data sources consulted.
                 </p>
               ) : null}
+              {teaserPublic.sourcesSummary?.length ? (
+                <ul className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-brand-muted">
+                  {teaserPublic.sourcesSummary.map((source) => (
+                    <li key={source.id}>
+                      {source.url ? (
+                        <a
+                          href={source.url}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="text-brand-gold underline decoration-dotted underline-offset-2 hover:decoration-solid"
+                        >
+                          {source.label}
+                        </a>
+                      ) : (
+                        <span>{source.label}</span>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
               {teaserPublic.methodologyDisclaimer ? (
                 <p className="text-xs text-brand-muted/80">{teaserPublic.methodologyDisclaimer}</p>
               ) : null}
@@ -775,6 +809,7 @@ export function WorkspaceDashboard({
           <p className="mb-3 text-sm text-brand-muted">
             Paid full report with live enrichment and narrative. Consumes one report from your pass.
           </p>
+          <p className="mb-3 text-xs leading-6 text-brand-muted/90">{ENRICHMENT_DATA_NOTICE}</p>
           <div className="flex flex-wrap gap-3">
             <button
               type="button"
@@ -804,6 +839,7 @@ export function WorkspaceDashboard({
         {entitlement.active ? (
           <>
             <Section title="Negotiation">
+              <p className="mb-3 text-xs leading-6 text-brand-muted">{NEGOTIATION_PRIVACY_NOTICE}</p>
               <div className="grid gap-3 sm:grid-cols-3">
                 <select
                   className={selectClass}
@@ -948,9 +984,10 @@ export function WorkspaceDashboard({
               .
             </p>
           )}
+          <p className="mt-4 text-sm text-brand-muted">{COMPLETION_DATA_NOTICE}</p>
           <Link
             href="/settings"
-            className="mt-4 inline-block text-sm text-brand-rose hover:underline"
+            className="mt-2 inline-flex items-center gap-1 text-sm font-medium text-brand-rose hover:underline"
           >
             Delete all my data →
           </Link>
