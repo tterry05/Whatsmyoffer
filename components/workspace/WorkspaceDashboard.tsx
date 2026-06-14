@@ -33,7 +33,7 @@ import { OfferForm, type OfferFormData } from "@/components/workspace/OfferForm"
 import { OfferSidebar } from "@/components/workspace/OfferSidebar";
 import { ParseConfirmPanel, type ParseConfirmField } from "@/components/workspace/ParseConfirmPanel";
 import { WorkspaceMapPinDetail } from "@/components/workspace/WorkspaceMapPinDetail";
-import { mapDbOfferToClientRow, offerColumnsToFieldValues } from "@/lib/offers/offer-db-select";
+import { mapDbOfferToClientRow } from "@/lib/offers/offer-db-select";
 import {
   offerFormDataToCreateInput,
   offerRowToFormData,
@@ -178,7 +178,14 @@ export function WorkspaceDashboard({
         equityAnnualizedValue: o.equityAnnualizedValue,
         isCurrentJob: o.isCurrentJob,
         offerOrder: o.offerOrder,
-        fieldValues: offerColumnsToFieldValues(o),
+        employer401kMatchPct: o.employer401kMatchPct,
+        employer401kMaxMatchAnnual: o.employer401kMaxMatchAnnual,
+        healthPremiumAnnual: o.healthPremiumAnnual,
+        ptoDays: o.ptoDays,
+        commuteAnnualCost: o.commuteAnnualCost,
+        commuteAnnualTimeValue: o.commuteAnnualTimeValue,
+        geoLat: o.geoLat,
+        geoLng: o.geoLng,
         mathContext: offerMathById[o.id],
       })),
     [offers, offerMathById]
@@ -209,7 +216,8 @@ export function WorkspaceDashboard({
           row && getOfferCoordinates(
             o.city,
             o.state,
-            offerColumnsToFieldValues(row),
+            row.geoLat,
+            row.geoLng,
             remoteSlot
           ) || undefined,
       };

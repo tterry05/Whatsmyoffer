@@ -22,7 +22,14 @@ export interface OfferRankingInput {
   equityAnnualizedValue: number | null;
   isCurrentJob: boolean;
   offerOrder: number;
-  fieldValues: unknown;
+  employer401kMatchPct?: number | null;
+  employer401kMaxMatchAnnual?: number | null;
+  healthPremiumAnnual?: number | null;
+  ptoDays?: number | null;
+  commuteAnnualCost?: number | null;
+  commuteAnnualTimeValue?: number | null;
+  geoLat?: number | null;
+  geoLng?: number | null;
   mathContext?: OfferMathContext;
 }
 
@@ -32,24 +39,16 @@ export interface RankedOffer extends OfferRankingInput {
   rank: number;
 }
 
-function readFieldNumber(fieldValues: unknown, key: string): number | undefined {
-  if (!fieldValues || typeof fieldValues !== "object") return undefined;
-  const fields = (fieldValues as { fields?: Record<string, { value?: unknown }> }).fields;
-  const raw = fields?.[key]?.value;
-  return typeof raw === "number" ? raw : undefined;
-}
-
 export function getGeocodingStatus(
   city: string | null | undefined,
   state: string | null | undefined,
-  fieldValues: unknown
+  geoLat?: number | null,
+  geoLng?: number | null
 ): "found" | "unknown" {
   if (!city?.trim()) return "unknown";
   if (city.toLowerCase() === "remote") return "found";
 
-  const lat = readFieldNumber(fieldValues, "geoLat");
-  const lng = readFieldNumber(fieldValues, "geoLng");
-  if (lat != null && lng != null) return "found";
+  if (geoLat != null && geoLng != null) return "found";
 
   const cityKey = city.trim();
   if (CITY_COORDINATES[cityKey]) return "found";
@@ -63,15 +62,14 @@ export function getGeocodingStatus(
 export function getOfferCoordinates(
   city: string | null | undefined,
   state: string | null | undefined,
-  fieldValues: unknown,
+  geoLat?: number | null,
+  geoLng?: number | null,
   remoteIndex = 0
 ): [number, number] | null {
   if (!city?.trim()) return null;
 
-  const lat = readFieldNumber(fieldValues, "geoLat");
-  const lng = readFieldNumber(fieldValues, "geoLng");
-  if (lat != null && lng != null) {
-    return [lng, lat];
+  if (geoLat != null && geoLng != null) {
+    return [geoLng, geoLat];
   }
 
   if (city.toLowerCase() === "remote") {
@@ -95,8 +93,7 @@ export function computeOfferWeightedValue(
   offer: OfferRankingInput,
   weights: PriorityWeights = createDefaultWeights()
 ): number {
-  const colIndex =
-    offer.mathContext?.colIndex ?? readFieldNumber(offer.fieldValues, "colIndex");
+  const colIndex = offer.mathContext?.colIndex;
   const breakdown = calculateAdjustedValue({
     compensation: {
       baseSalary: offer.baseSalary,
@@ -111,19 +108,14 @@ export function computeOfferWeightedValue(
       totalEffectiveTaxRate: offer.mathContext?.totalEffectiveTaxRate,
     },
     benefits: {
-      employer401kValue: readFieldNumber(offer.fieldValues, "employer401kValue"),
-      employer401kMatchPct: readFieldNumber(offer.fieldValues, "employer401kMatchPct"),
-      employer401kMaxMatchVal: readFieldNumber(offer.fieldValues, "employer401kMaxMatchVal"),
-      healthcarePremiumDeltaAnnual: readFieldNumber(
-        offer.fieldValues,
-        "healthcarePremiumDeltaAnnual"
-      ),
-      ptoValue: readFieldNumber(offer.fieldValues, "ptoValue"),
-      ptoDays: readFieldNumber(offer.fieldValues, "ptoDays"),
+      employer401kMatchPct: offer.employer401kMatchPct,
+      employer401kMaxMatchVal: offer.employer401kMaxMatchAnnual,
+      healthcarePremiumDeltaAnnual: offer.healthPremiumAnnual,
+      ptoDays: offer.ptoDays,
     },
     commute: {
-      annualCost: readFieldNumber(offer.fieldValues, "annualCost"),
-      annualTimeValue: readFieldNumber(offer.fieldValues, "annualTimeValue"),
+      annualCost: offer.commuteAnnualCost,
+      annualTimeValue: offer.commuteAnnualTimeValue,
     },
   });
 
@@ -149,7 +141,9 @@ export function rankOffersByWeightedValue(
   const withValues = offers.map((offer) => ({
     ...offer,
     weightedAdjustedValue: computeOfferWeightedValue(offer, weights),
-    geocodingStatus: getGeocodingStatus(offer.city, offer.state, offer.fieldValues),
+    geocodingStatus: getGeocodingStatus(
+      offer.city, offer.state, offer.geoLat, offer.geoLng
+    ),
     rank: 0,
   }));
 
