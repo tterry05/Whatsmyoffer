@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { getWorkspaceEntitlementAction } from "@/app/(app)/workspace/actions";
 import { FullReportViewer } from "@/components/report/FullReportViewer";
+import { REPORT_PRIVACY_NOTICE } from "@/lib/copy/privacy";
 import { shouldShowStaleBanner } from "@/lib/reports/report-state";
 import { getOrCreateUserWorkspaceId } from "@/lib/workspace/single-workspace";
 import { logger } from "@/lib/logging/logger";
@@ -80,8 +81,7 @@ export default async function ReportViewerPage({ params }: PageProps) {
         {reportRun.completed_at
           ? ` · ${new Date(reportRun.completed_at).toLocaleDateString("en-US")}`
           : ""}
-      </p>
-
+      </p>      <p className="mt-3 text-xs leading-6 text-brand-muted">{REPORT_PRIVACY_NOTICE}</p>
       {reportRun.status === "completed" ? (
         <div className="mt-8">
           <FullReportViewer
