@@ -6,7 +6,7 @@ import {
   getStateReference,
 } from "@/lib/enrichment/ingest/bulk-reference-data";
 
-describe("state reference seed data", () => {
+describe("state reference bulk data", () => {
   it("includes all 50 US states", () => {
     expect(US_STATE_CODES).toHaveLength(50);
     expect(US_STATE_CODES).toContain("CA");

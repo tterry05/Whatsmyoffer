@@ -119,6 +119,12 @@ const CATALOG: Record<string, Omit<DataSourceRef, "confidence"> & { defaultConfi
     url: "https://www.commonwealthfund.org/",
     defaultConfidence: "verified",
   },
+  "commonwealth-fund-reference": {
+    id: "commonwealth-fund-reference",
+    label: "Commonwealth Fund reference data",
+    url: "https://www.commonwealthfund.org/",
+    defaultConfidence: "verified",
+  },
   "nominatim-geocode": {
     id: "nominatim-geocode",
     label: "OpenStreetMap Nominatim Geocoding",

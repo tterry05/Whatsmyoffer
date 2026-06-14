@@ -201,7 +201,7 @@ export async function refreshTier1EnrichmentCache(): Promise<{
 
     await writeEnrichmentCache({
       cacheKey: healthcareAccessCacheKey(state),
-      provider: "commonwealth-fund-seed",
+      provider: "commonwealth-fund-reference",
       category: "healthcare_access",
       sourceVersion: String(enrichmentDataYear()),
       confidence: 0.7,
