@@ -333,24 +333,3 @@ export async function scrapeCompanyIntelligence(
     sources,
   };
 }
-
-/** @deprecated Use scrapeCompanyIntelligence — kept for callers migrating incrementally. */
-export async function scrapeCompanyHealth(
-  companyName: string
-): Promise<{
-  companyName: string;
-  glassdoorRating: number | null;
-  reviewCount: number;
-  sentiment: Sentiment;
-  source: string;
-}> {
-  const intelligence = await scrapeCompanyIntelligence(companyName);
-  return {
-    companyName,
-    glassdoorRating: intelligence.glassdoor?.rating ?? null,
-    reviewCount:
-      (intelligence.glassdoor?.reviewCount ?? 0) + (intelligence.blind?.reviewCount ?? 0),
-    sentiment: intelligence.sentiment,
-    source: intelligence.sources.join("+") || "apify",
-  };
-}

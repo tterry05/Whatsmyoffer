@@ -2,7 +2,7 @@ import { describe, it, expect, beforeEach, vi } from "vitest";
 import {
   generateFullReportSnapshot,
   buildNegotiationPrompt,
-  runFullEnrichment,
+  runFullEnrichmentForOffers,
   executeFullReportJob,
 } from "@/trigger/offer-tasks";
 import { StubEnrichmentProvider } from "@/tests/helpers/stub-enrichment-provider";
@@ -21,14 +21,18 @@ const mockNarrative = async () => "Structured comparison narrative for the works
 
 describe("trigger offer task wrappers", () => {
   it("continues with degraded enrichment categories", async () => {
-    const result = await runFullEnrichment({
-      companyName: "Acme Corp",
-      city: "Austin",
-      state: "TX",
+    const result = await runFullEnrichmentForOffers({
+      offers: [
+        {
+          id: "single-offer",
+          companyName: "Acme Corp",
+          city: "Austin",
+          state: "TX",
+        },
+      ],
       enrichmentProvider: new StubEnrichmentProvider(),
     });
-
-    expect(result.categories.length).toBeGreaterThan(0);
+    expect(result.enrichmentByOfferId["single-offer"].length).toBeGreaterThan(0);
     expect(result.degraded).toBe(true);
   });
 

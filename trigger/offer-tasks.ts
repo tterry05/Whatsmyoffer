@@ -81,35 +81,6 @@ export async function runFullEnrichmentForOffers(
   return { enrichmentByOfferId, degraded };
 }
 
-/** @deprecated Use runFullEnrichmentForOffers for multi-offer workspaces. */
-export async function runFullEnrichment(
-  input: Pick<
-    FullReportTaskInput,
-    "familyPriority" | "enrichmentProvider"
-  > & {
-    companyName: string;
-    city?: string;
-    state?: string;
-  }
-): Promise<{ categories: EnrichmentCategory[]; results: EnrichmentResult[]; degraded: boolean }> {
-  const offer: ReportOfferInput = {
-    id: "single-offer",
-    companyName: input.companyName,
-    city: input.city,
-    state: input.state,
-  };
-
-  const { enrichmentByOfferId, degraded } = await runFullEnrichmentForOffers({
-    offers: [offer],
-    familyPriority: input.familyPriority,
-    enrichmentProvider: input.enrichmentProvider,
-  });
-
-  const results = enrichmentByOfferId[offer.id] ?? [];
-
-  return { categories: [...ALL_ENRICHMENT_CATEGORIES], results, degraded };
-}
-
 export async function generateFullReportSnapshot(
   input: FullReportTaskInput
 ): Promise<{
