@@ -2,6 +2,7 @@
 
 import { validatePassword } from "@/lib/auth/password-policy";
 import { sanitizeRedirectUrl } from "@/lib/auth/safe-redirect";
+import { assertGoLiveEnabled } from "@/lib/feature-flags/guard";
 import { createClient } from "@/lib/supabase/server";
 
 export type AuthActionResult =
@@ -14,6 +15,12 @@ export async function signUpWithPasswordAction(
   emailRedirectTo: string,
   captchaToken?: string
 ): Promise<AuthActionResult> {
+  try {
+    await assertGoLiveEnabled();
+  } catch {
+    return { ok: false, error: "Workspace sign-up is not available yet. Join the waitlist instead." };
+  }
+
   const validation = validatePassword(password);
   if (!validation.ok) {
     return { ok: false, error: validation.message };

@@ -4,6 +4,8 @@ import {
   redirectWithSessionCookies,
   updateSession,
 } from "@/lib/supabase/proxy";
+import { EARLY_ACCESS_HREF } from "@/lib/feature-flags/constants";
+import { isGoLiveEnabledEdge } from "@/lib/feature-flags/read";
 import { logger } from "@/lib/logging/logger";
 import { sanitizeRedirectPath } from "@/lib/auth/safe-redirect";
 import { checkRateLimit, getClientIp } from "@/lib/security/rate-limit";
@@ -30,6 +32,32 @@ export async function proxy(request: NextRequest) {
 
   const isResetPasswordRoute = pathname === "/login/reset-password";
 
+  const goLive = await isGoLiveEnabledEdge();
+
+  if (!goLive) {
+    const isGatedApiRoute =
+      pathname.startsWith("/api/reports") ||
+      pathname.startsWith("/api/parse-offer") ||
+      pathname.startsWith("/api/stripe/checkout") ||
+      pathname.startsWith("/api/negotiation") ||
+      pathname.startsWith("/api/exports") ||
+      pathname.startsWith("/api/account");
+
+    if (isGatedApiRoute) {
+      return NextResponse.json(
+        { error: "Workspace access is not available yet." },
+        { status: 503 }
+      );
+    }
+
+    if (isProtectedRoute || isLoginEntryRoute) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = EARLY_ACCESS_HREF;
+      redirectUrl.search = "";
+      return redirectWithSessionCookies(redirectUrl, sessionResponse);
+    }
+  }
+
   if (isLoginEntryRoute) {
     const ip = getClientIp(request);
     const rl = checkRateLimit(`login:${ip}`, 30, 5 * 60 * 1000);
@@ -42,10 +70,12 @@ export async function proxy(request: NextRequest) {
   }
 
   if (isAuthenticated && pathname === "/") {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.pathname = "/workspace";
-    redirectUrl.search = "";
-    return redirectWithSessionCookies(redirectUrl, sessionResponse);
+    if (goLive) {
+      const redirectUrl = request.nextUrl.clone();
+      redirectUrl.pathname = "/workspace";
+      redirectUrl.search = "";
+      return redirectWithSessionCookies(redirectUrl, sessionResponse);
+    }
   }
 
   const redirectCountStr = request.cookies.get("auth_redirect_count")?.value;

@@ -3,6 +3,12 @@ import { redirect } from "next/navigation";
 
 import { LandingContent } from "@/components/LandingContent";
 import { faqItems } from "@/lib/data";
+import { isGoLiveEnabled } from "@/lib/feature-flags/read";
+import {
+  getWorkspaceEntryHref,
+  workspaceEntryLabel,
+  workspaceEntryShortLabel,
+} from "@/lib/feature-flags/workspace-entry";
 import { pageMetadata, safeJsonLd } from "@/lib/seo";
 import { createClient } from "@/lib/supabase/server";
 import { siteConfig, siteUrl } from "@/lib/site";
@@ -81,13 +87,21 @@ export default async function Home() {
     data: { user },
   } = await supabase.auth.getUser();
 
-  if (user) {
+  const goLive = await isGoLiveEnabled();
+
+  if (user && goLive) {
     redirect("/workspace");
   }
 
+  const entryHref = await getWorkspaceEntryHref();
+
   return (
     <>
-      <LandingContent />
+      <LandingContent
+        entryHref={entryHref}
+        entryLabel={workspaceEntryLabel(goLive)}
+        entryShortLabel={workspaceEntryShortLabel(goLive)}
+      />
 
       <script
         type="application/ld+json"

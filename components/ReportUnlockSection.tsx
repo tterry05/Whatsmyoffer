@@ -25,7 +25,13 @@ const roiPoints = [
   { stat: `${DECISION_PASS_DURATION_DAYS}d`, label: "access window" },
 ];
 
-export function ReportUnlockSection() {
+export function ReportUnlockSection({
+  entryHref,
+  entryLabel,
+}: {
+  entryHref: string;
+  entryLabel: string;
+}) {
   return (
     <section id="pricing" className="border-t border-white/8 py-20 lg:py-28">
       <div className="relative mx-auto max-w-5xl px-6 lg:px-8">
@@ -84,11 +90,11 @@ export function ReportUnlockSection() {
               </p>
 
               <Link
-                href="/login?next=/workspace"
+                href={entryHref}
                 className="mt-6 inline-flex w-full items-center justify-center gap-2 rounded-full bg-brand-gold px-6 py-3 text-sm font-semibold text-brand-ink transition-all hover:bg-brand-gold-soft"
               >
                 <Sparkles className="size-4" />
-                Sign in to get started
+                {entryLabel}
                 <ArrowRight className="size-4" />
               </Link>
             </div>

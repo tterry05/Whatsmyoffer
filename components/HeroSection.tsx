@@ -2,7 +2,13 @@ import Link from "next/link";
 import { ArrowRight, Sparkles, Monitor } from "lucide-react";
 
 
-export function HeroSection() {
+export function HeroSection({
+  entryHref,
+  entryLabel,
+}: {
+  entryHref: string;
+  entryLabel: string;
+}) {
   return (
     <section id="hero" className="relative overflow-hidden pb-16 pt-8 lg:pb-24 lg:pt-10">
       <div className="pointer-events-none absolute inset-0">
@@ -29,10 +35,10 @@ export function HeroSection() {
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
-            href="/login?next=/workspace"
+            href={entryHref}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-gold px-7 py-3.5 text-sm font-semibold text-brand-ink shadow-[0_4px_20px_rgba(217,175,77,0.18)] transition-all hover:-translate-y-0.5 hover:bg-brand-gold-soft"
           >
-            Sign in to workspace
+            {entryLabel}
             <ArrowRight className="size-4" />
           </Link>
           <Link

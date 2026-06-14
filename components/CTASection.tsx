@@ -6,7 +6,15 @@ import {
   formatUsdFromCents,
 } from "@/lib/billing/pricing";
 
-export function CTASection() {
+export function CTASection({
+  entryHref,
+  entryLabel,
+  goLive,
+}: {
+  entryHref: string;
+  entryLabel: string;
+  goLive: boolean;
+}) {
   const launchPrice = formatUsdFromCents(DECISION_PASS_PRICE_CENTS);
   const standardPrice = formatUsdFromCents(DECISION_PASS_STANDARD_PRICE_CENTS);
 
@@ -29,24 +37,27 @@ export function CTASection() {
             Know your number before you sign.
           </h2>
           <p className="mt-4 text-base leading-7 text-white/60">
-            Sign in to compare offers, run teaser reports for free, and unlock full decision
-            reports with a {launchPrice} Decision Pass ({standardPrice} standard).
+            {goLive
+              ? `Sign in to compare offers, run teaser reports for free, and unlock full decision reports with a ${launchPrice} Decision Pass (${standardPrice} standard).`
+              : "Join the waitlist to get early access when workspaces open. Explore guides and city comparisons in the meantime."}
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
             <Link
-              href="/login?next=/workspace"
+              href={entryHref}
               className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-gold px-7 py-3.5 text-sm font-semibold text-brand-ink transition-all hover:bg-brand-gold-soft"
             >
-              Sign in to workspace
+              {entryLabel}
               <ArrowRight className="size-4" />
             </Link>
-            <Link
-              href="/login?next=/workspace"
-              className="inline-flex items-center justify-center gap-2 rounded-full border border-white/12 bg-white/4 px-7 py-3.5 text-sm font-semibold text-brand-text transition-all hover:bg-white/8"
-            >
-              Create account
-            </Link>
+            {goLive ? (
+              <Link
+                href={entryHref}
+                className="inline-flex items-center justify-center gap-2 rounded-full border border-white/12 bg-white/4 px-7 py-3.5 text-sm font-semibold text-brand-text transition-all hover:bg-white/8"
+              >
+                Create account
+              </Link>
+            ) : null}
           </div>
 
           <div className="mt-10 grid grid-cols-3 gap-4 border-t border-white/8 pt-8">

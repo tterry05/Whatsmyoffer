@@ -231,6 +231,19 @@ create table if not exists public.waitlist_signups (
   constraint waitlist_signups_email_unique unique (email)
 );
 
+create table if not exists public.feature_flags (
+  name text primary key,
+  enabled boolean not null default false,
+  updated_at timestamptz not null default now()
+);
+
+comment on table public.feature_flags is
+  'Product feature toggles. Read-only for app clients; update manually via service role.';
+
+insert into public.feature_flags (name, enabled)
+values ('go-live', false)
+on conflict (name) do nothing;
+
 --------------------------------------------------------------------------------
 -- Auth sync triggers
 --------------------------------------------------------------------------------
@@ -365,6 +378,12 @@ alter table public.company_entities enable row level security;
 alter table public.processed_stripe_events enable row level security;
 alter table public.audit_events enable row level security;
 alter table public.waitlist_signups enable row level security;
+alter table public.feature_flags enable row level security;
+
+create policy "Anyone can read feature flags"
+  on public.feature_flags
+  for select
+  using (true);
 
 create policy "Users can select their own profile" on public.users
   for select using ((select auth.uid()) = id);
@@ -439,4 +458,5 @@ grant select on public.decision_passes to authenticated;
 grant select, insert on public.report_runs to authenticated;
 -- enrichment_cache: intentionally no grants to authenticated/anon
 grant select on public.audit_events to authenticated;
+grant select on public.feature_flags to anon, authenticated;
 

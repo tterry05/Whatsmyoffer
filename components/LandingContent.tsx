@@ -34,23 +34,31 @@ const FAQSection = dynamic(
   { ssr: true }
 );
 
-export function LandingContent() {
+export function LandingContent({
+  entryHref,
+  entryLabel,
+  entryShortLabel,
+}: {
+  entryHref: string;
+  entryLabel: string;
+  entryShortLabel: string;
+}) {
   const [activePersonaId, setActivePersonaId] = useState(personas[0].id);
 
   return (
     <main className="relative">
-      <Navbar />
-      <HeroSection />
+      <Navbar entryHref={entryHref} entryShortLabel={entryShortLabel} />
+      <HeroSection entryHref={entryHref} entryLabel={entryLabel} />
       <InteractivePersonaMap activePersonaId={activePersonaId} setActivePersonaId={setActivePersonaId} />
       <DataPointsSection />
       <ProofSection />
       <HowItWorksSection />
       <NegotiationSection />
       <AIExportSection />
-      <ReportUnlockSection />
+      <ReportUnlockSection entryHref={entryHref} entryLabel={entryLabel} />
       <FAQSection />
-      <CTASection />
-      <Footer />
+      <CTASection entryHref={entryHref} entryLabel={entryLabel} goLive={entryHref.startsWith("/login")} />
+      <Footer entryHref={entryHref} entryShortLabel={entryShortLabel} />
     </main>
   );
 }
