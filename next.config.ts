@@ -38,6 +38,12 @@ securityHeaders.push({
 
 const nextConfig: NextConfig = {
   poweredByHeader: false,
+  async redirects() {
+    return [
+      { source: "/compare", destination: "/guides", permanent: true },
+      { source: "/compare/:slug", destination: "/guides/:slug", permanent: true },
+    ];
+  },
   async headers() {
     return [
       {

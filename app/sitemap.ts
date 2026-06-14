@@ -2,7 +2,6 @@ import type { MetadataRoute } from "next";
 
 import { siteUrl } from "@/lib/site";
 import { guides } from "@/lib/content/guides";
-import { comparisons } from "@/lib/content/comparisons";
 
 const staticRoutes = ["/", "/privacy", "/terms"] as const;
 
@@ -21,7 +20,6 @@ export default function sitemap(): MetadataRoute.Sitemap {
   // Hub routes
   const hubs = [
     { url: `${baseUrl}/guides`, lastModified, changeFrequency: "weekly" as const, priority: 0.8 },
-    { url: `${baseUrl}/compare`, lastModified, changeFrequency: "weekly" as const, priority: 0.8 },
   ];
 
   // Dynamic guides
@@ -32,13 +30,5 @@ export default function sitemap(): MetadataRoute.Sitemap {
     priority: 0.7,
   }));
 
-  // Dynamic comparisons
-  const comparisonEntries = comparisons.map((comp) => ({
-    url: `${baseUrl}/compare/${comp.slug}`,
-    lastModified: new Date(comp.lastUpdated),
-    changeFrequency: "weekly" as const,
-    priority: 0.7,
-  }));
-
-  return [...staticEntries, ...hubs, ...guideEntries, ...comparisonEntries];
+  return [...staticEntries, ...hubs, ...guideEntries];
 }
