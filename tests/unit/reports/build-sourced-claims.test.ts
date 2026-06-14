@@ -34,7 +34,7 @@ describe("build-sourced-claims", () => {
     expect(taxClaim?.displayValue).toMatch(/\$/);
   });
 
-  it("cites legacy brackets when no enrichment tax rate", () => {
+  it("cites cache-miss when enrichment tax is absent", () => {
     const breakdown = calculateAdjustedValue({
       compensation: { baseSalary: 150_000 },
       location: { state: "CA" },
@@ -44,7 +44,10 @@ describe("build-sourced-claims", () => {
       breakdown,
       new Map()
     );
-    expect(claims.find((c) => c.id === "breakdown.tax")?.source.id).toBe("legacy-state-brackets");
+    const taxClaim = claims.find((c) => c.id === "breakdown.tax");
+    expect(taxClaim?.source.id).toBe("cache-miss");
+    expect(taxClaim?.degraded).toBe(true);
+    expect(breakdown.tax).toBe(0);
   });
 
   it("strips numeric fields for teaser", () => {
@@ -61,6 +64,19 @@ describe("build-sourced-claims", () => {
     expect(teaser.every((c) => c.numericValue === undefined)).toBe(true);
     expect(teaser.every((c) => c.displayValue === undefined)).toBe(true);
     expect(JSON.stringify(teaser)).not.toMatch(/\$[\d,]+/);
+  });
+
+  it("cites user-input for adjusted value composite line", () => {
+    const breakdown = calculateAdjustedValue({
+      compensation: { baseSalary: 100_000 },
+      location: { totalEffectiveTaxRate: 0.08, colIndex: 100 },
+    });
+    const claims = buildAdjustedValueClaims(
+      { baseSalary: 100_000, state: "CA" },
+      breakdown,
+      enrichment
+    );
+    expect(claims.find((c) => c.id === "breakdown.adjusted")?.source.id).toBe("user-input");
   });
 
   it("cites Google Maps when home and office addresses are present", () => {

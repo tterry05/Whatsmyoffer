@@ -75,20 +75,16 @@ export function buildAdjustedValueClaims(
       degraded: true,
     });
   } else {
-    const sourceId =
-      offer.state && ["CA", "NY", "IL"].includes(offer.state.toUpperCase())
-        ? "legacy-state-brackets"
-        : "derived-wmo";
     claims.push({
       id: "breakdown.tax",
-      label: "Tax drag (estimated)",
+      label: "Tax drag (unavailable)",
       displayValue: formatCurrency(breakdown.tax),
       numericValue: breakdown.tax,
       section: "tax",
-      source: resolveSourceRef(sourceId),
+      source: resolveSourceRef("cache-miss"),
       methodologyNote:
-        "Effective rate applied to gross package; purchasing-power estimate, not total tax liability.",
-      degraded: sourceId === "derived-wmo",
+        "Tax rate unavailable from enrichment cache; tax drag treated as zero until cache is primed.",
+      degraded: true,
     });
   }
 
@@ -112,7 +108,7 @@ export function buildAdjustedValueClaims(
       displayValue: formatCurrency(breakdown.costOfLiving),
       numericValue: breakdown.costOfLiving,
       section: "cost_of_living",
-      source: resolveSourceRef("derived-wmo"),
+      source: resolveSourceRef("cache-miss"),
       methodologyNote: "Relative to national index baseline of 100.",
       degraded: true,
     });
@@ -139,7 +135,7 @@ export function buildAdjustedValueClaims(
       displayValue: formatCurrency(breakdown.benefits),
       numericValue: breakdown.benefits,
       section: "benefits",
-      source: resolveSourceRef("derived-wmo"),
+      source: resolveSourceRef("cache-miss"),
       methodologyNote:
         "Estimated from market benchmark when offer-specific values absent.",
       degraded: true,
@@ -166,7 +162,7 @@ export function buildAdjustedValueClaims(
     displayValue: formatCurrency(breakdown.adjustedValue),
     numericValue: breakdown.adjustedValue,
     section: "adjusted_value",
-    source: resolveSourceRef("derived-wmo"),
+    source: resolveSourceRef("user-input"),
     methodologyNote:
       "Gross package + tax + cost-of-living + benefits + commute adjustments.",
   });
@@ -277,7 +273,7 @@ export function buildRiskClaims(
       label: "Missing base salary",
       displayValue: "Base salary is missing — adjusted value may be understated.",
       section: "risk",
-      source: resolveSourceRef("derived-wmo"),
+      source: resolveSourceRef("user-input"),
       degraded: true,
     });
   }
@@ -287,7 +283,7 @@ export function buildRiskClaims(
       label: "Incomplete location",
       displayValue: "Location is incomplete — tax, COL, and QoL signals are degraded.",
       section: "risk",
-      source: resolveSourceRef("derived-wmo"),
+      source: resolveSourceRef("user-input"),
       degraded: true,
     });
   }
@@ -371,7 +367,7 @@ export function buildHiddenValueClaims(
       displayValue: `Benefits add an estimated $${Math.round(breakdown.benefits).toLocaleString()} in annual value.`,
       numericValue: breakdown.benefits,
       section: "hidden_value",
-      source: resolveSourceRef(benefits?.provider ?? "derived-wmo", {
+      source: resolveSourceRef(benefits?.provider ?? "cache-miss", {
         confidence: benefits && !benefits.degraded ? "verified" : "degraded",
       }),
       degraded: !benefits || benefits.degraded,
@@ -384,19 +380,14 @@ export function buildHiddenValueClaims(
       displayValue: `Cost-of-living adjustment: ${breakdown.costOfLiving > 0 ? "+" : ""}$${Math.round(breakdown.costOfLiving).toLocaleString()}.`,
       numericValue: breakdown.costOfLiving,
       section: "hidden_value",
-      source: resolveSourceRef(colResult?.provider ?? "derived-wmo", {
+      source: resolveSourceRef(colResult?.provider ?? "cache-miss", {
         confidence: colResult && !colResult.degraded ? "verified" : "degraded",
       }),
       degraded: !colResult || colResult.degraded,
     });
   }
   if (breakdown.tax !== 0) {
-    const taxSource =
-      taxResult && !taxResult.degraded
-        ? taxResult.provider
-        : offer.state && ["CA", "NY", "IL"].includes(offer.state.toUpperCase())
-          ? "legacy-state-brackets"
-          : "derived-wmo";
+    const taxSource = taxResult?.provider ?? "cache-miss";
     claims.push({
       id: "hidden.tax",
       label: "Tax drag",
@@ -404,7 +395,7 @@ export function buildHiddenValueClaims(
       numericValue: breakdown.tax,
       section: "hidden_value",
       source: resolveSourceRef(taxSource),
-      degraded: taxSource === "derived-wmo" || taxResult?.degraded,
+      degraded: !taxResult || taxResult.degraded,
     });
   }
   if (breakdown.flexCommute !== 0) {
