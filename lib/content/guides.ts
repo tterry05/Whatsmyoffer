@@ -1,28 +1,9 @@
-export interface GuideSection {
-  heading: string;
-  id: string;
-  content: string;
-}
+export type { Guide, GuideSection, FAQItem } from "./guide-types";
+import type { Guide } from "./guide-types";
+import { cityComparisonGuides } from "./city-comparison-guides";
+import { additionalGuides } from "./additional-guides";
 
-export interface FAQItem {
-  question: string;
-  answer: string;
-}
-
-export interface Guide {
-  slug: string;
-  title: string;
-  metaTitle: string;
-  metaDescription: string;
-  keywords: string[];
-  lastUpdated: string;
-  tldr: string;
-  sections: GuideSection[];
-  faqs: FAQItem[];
-  relatedSlugs: string[];
-}
-
-export const guides: Guide[] = [
+const coreGuides: Guide[] = [
   {
     slug: "compare-job-offers",
     title: "How to Compare Job Offers: The Adjusted Value Framework",
@@ -35,7 +16,7 @@ export const guides: Guide[] = [
       "adjusted value comparison",
       "total compensation analysis"
     ],
-    lastUpdated: "2026-06-06",
+    lastUpdated: "2026-04-20",
     tldr: "Headline salaries are often a trap. To compare job offers accurately, you must look at Adjusted Value: your real purchasing power after progressives taxes, cost of living index adjustments, health premiums, 401k matches, and commute time value are calculated.",
     relatedSlugs: ["salary-vs-adjusted-value", "negotiate-salary-competing-offer", "cost-of-living-salary-adjustment"],
     sections: [
@@ -173,7 +154,7 @@ export const guides: Guide[] = [
       "job offer comparison",
       "take home pay calculator"
     ],
-    lastUpdated: "2026-06-06",
+    lastUpdated: "2026-05-05",
     tldr: "Total Compensation (TC) aggregates all employer costs (base, bonus, equity), but fails to account for state income taxes, local rent multipliers, and lifestyle drag. Adjusted Value is what remains after modeling the geographical friction and benefits of where you live and work.",
     relatedSlugs: ["compare-job-offers", "remote-vs-office-offer-comparison", "cost-of-living-salary-adjustment"],
     sections: [
@@ -297,7 +278,7 @@ export const guides: Guide[] = [
       "counter offer script",
       "negotiation leverage"
     ],
-    lastUpdated: "2026-06-06",
+    lastUpdated: "2026-05-15",
     tldr: "Negotiation is a game of leverage. The strongest lever you have is a competing job offer. By translating competing packages into their Adjusted Value equivalent, you can counter recruiters who claim their offer is 'competitive for the local market' and secure higher base salaries.",
     relatedSlugs: ["compare-job-offers", "salary-vs-adjusted-value", "remote-vs-office-offer-comparison"],
     sections: [
@@ -392,7 +373,7 @@ export const guides: Guide[] = [
       "work from home cost",
       "adjusted value remote work"
     ],
-    lastUpdated: "2026-06-06",
+    lastUpdated: "2026-04-28",
     tldr: "Remote work is not just a lifestyle perk; it is a financial accelerator. Working from home saves thousands in direct travel expenses and recovers hundreds of hours of unpaid commute time. To compare a remote offer to an office role, you must quantify these hidden cash and time offsets.",
     relatedSlugs: ["compare-job-offers", "salary-vs-adjusted-value", "cost-of-living-salary-adjustment"],
     sections: [
@@ -506,7 +487,7 @@ export const guides: Guide[] = [
       "moving cities salary equivalent",
       "purchasing power comparison"
     ],
-    lastUpdated: "2026-06-06",
+    lastUpdated: "2026-05-28",
     tldr: "A $200,000 salary is not the same everywhere. Rents, groceries, and state income taxes differ dramatically by geography. When relocating, you must calculate the salary equivalent needed to preserve your purchasing power, rather than accepting a raw raise that gets eaten by local cost multipliers.",
     relatedSlugs: ["compare-job-offers", "salary-vs-adjusted-value", "remote-vs-office-offer-comparison"],
     sections: [
@@ -690,3 +671,5 @@ export const guides: Guide[] = [
     ]
   }
 ];
+
+export const guides: Guide[] = [...coreGuides, ...cityComparisonGuides, ...additionalGuides];

@@ -19,10 +19,6 @@ export function ContentHeader() {
           <Link href="/guides" className="transition-colors hover:text-brand-gold">
             Guides
           </Link>
-          <span>/</span>
-          <Link href="/compare" className="transition-colors hover:text-brand-gold">
-            Compare Cities
-          </Link>
         </nav>
 
         <Link

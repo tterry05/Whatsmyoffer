@@ -39,7 +39,7 @@ export function CTASection({
           <p className="mt-4 text-base leading-7 text-white/60">
             {goLive
               ? `Sign in to compare offers, run teaser reports for free, and unlock full decision reports with a ${launchPrice} Decision Pass (${standardPrice} standard).`
-              : "Join the waitlist to get early access when workspaces open. Explore guides and city comparisons in the meantime."}
+              : "Join the waitlist to get early access when workspaces open. Explore our career guides in the meantime."}
           </p>
 
           <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
