@@ -111,26 +111,3 @@ export function mapDbOfferToClientRow(o: DbOfferRow) {
     geoLng: o.geo_lng,
   };
 }
-
-/** Bridge column storage to legacy field_values shape used by ranking math. */
-export function offerColumnsToFieldValues(
-  o: ReturnType<typeof mapDbOfferToClientRow>
-): { fields: Record<string, { value: unknown }> } {
-  const fields: Record<string, { value: unknown }> = {};
-  const add = (key: string, value: unknown) => {
-    if (value != null && value !== "") fields[key] = { value };
-  };
-
-  add("geoLat", o.geoLat);
-  add("geoLng", o.geoLng);
-  add("employer401kMatchPct", o.employer401kMatchPct);
-  add("employer401kMaxMatchVal", o.employer401kMaxMatchAnnual);
-  add("healthcarePremiumDeltaAnnual", o.healthPremiumAnnual);
-  add("ptoDays", o.ptoDays);
-  add("annualCost", o.commuteAnnualCost);
-  add("annualTimeValue", o.commuteAnnualTimeValue);
-  add("commuteMinutes", o.commuteMinutesRoundTrip ? o.commuteMinutesRoundTrip / 2 : undefined);
-  add("remotePolicy", o.remotePolicy);
-
-  return { fields };
-}

@@ -494,7 +494,6 @@ export async function createOfferAction(input: CreateOfferInput) {
         adjusted_value: adjustedValue,
         adjusted_value_breakdown: breakdown,
         field_meta: fieldMeta,
-        field_values: { schemaVersion: 1, fields: {} },
         geo_lat: typeof columnRow.geo_lat === "number" ? columnRow.geo_lat : fields.geoLat?.value,
         geo_lng: typeof columnRow.geo_lng === "number" ? columnRow.geo_lng : fields.geoLng?.value,
         ...columnRow,
@@ -565,8 +564,8 @@ export async function updateOfferAction(input: UpdateOfferInput) {
 
     const breakdown = calculateAdjustedValue(mathInput);
     const fields = buildOfferFields(input);
-    const existingFieldValues = (existingOffer.field_values as { fields?: Record<string, OfferField> })?.fields ?? {};
-    const mergedFields = { ...existingFieldValues, ...fields };
+    const existingMeta = (existingOffer.field_meta as { fields?: Record<string, OfferField> })?.fields ?? {};
+    const mergedFields = { ...existingMeta, ...fields };
     await attachGeocodeFields(mergedFields, city ?? undefined, state ?? undefined);
     await attachCommuteFields(mergedFields, input);
 
@@ -583,7 +582,6 @@ export async function updateOfferAction(input: UpdateOfferInput) {
         adjusted_value: breakdown.adjustedValue,
         adjusted_value_breakdown: breakdown,
         field_meta: fieldMeta,
-        field_values: { schemaVersion: 1, fields: {} },
         geo_lat:
           typeof columnRow.geo_lat === "number"
             ? columnRow.geo_lat

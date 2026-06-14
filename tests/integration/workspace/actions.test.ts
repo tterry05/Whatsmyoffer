@@ -28,7 +28,8 @@ interface MockOffer {
   company_name: string;
   adjusted_value?: number;
   adjusted_value_breakdown?: unknown;
-  field_values?: unknown;
+  field_meta?: unknown;
+  base_salary?: number | null;
   [key: string]: unknown;
 }
 
@@ -185,14 +186,15 @@ describe("Workspace and Offer Server Actions", () => {
     expect(offer.workspace_id).toBe(ws.id);
     expect(offer.adjusted_value).toBeDefined();
     expect(offer.adjusted_value_breakdown).toBeDefined();
-    expect(offer.field_values).toBeDefined();
+    expect(offer.field_meta).toBeDefined();
+    expect(offer.base_salary).toBeDefined();
 
     // Verify adjusted value calculation
     expect(offer.adjusted_value).toBeGreaterThan(0);
     const breakdown = offer.adjusted_value_breakdown as { grossPackage: number; tax: number };
     expect(breakdown.grossPackage).toBe(120000);
-    // Since CA state was passed, progressive tax drag must be negative
-    expect(breakdown.tax).toBeLessThan(0);
+    // Tax is 0 when enrichment rate is absent (V1: no legacy bracket fallback)
+    expect(breakdown.tax).toBe(0);
   });
 
   it("max 6 offers limit: a workspace cannot have more than 6 offers. Adding a 7th offer must return an error", async () => {

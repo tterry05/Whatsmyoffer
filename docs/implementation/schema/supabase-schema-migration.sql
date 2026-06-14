@@ -65,7 +65,6 @@ create table if not exists public.offers (
   equity_annualized_value numeric(12, 2),
   adjusted_value numeric(12, 2),
   adjusted_value_breakdown jsonb not null default '{}'::jsonb,
-  field_values jsonb not null default '{"schemaVersion":1,"fields":{}}'::jsonb,
   parse_metadata jsonb not null default '{}'::jsonb,
   enrichment_summary jsonb not null default '{}'::jsonb,
   created_at timestamptz not null default now(),
@@ -77,8 +76,6 @@ create table if not exists public.offers (
   constraint offers_workspace_order_unique unique (workspace_id, offer_order)
 );
 
-comment on column public.offers.field_values is
-  'Versioned JSONB map of PRD fields. Each field stores value, known/unknown/needs_review state, source, confidence, and reviewedAt.';
 comment on column public.offers.parse_metadata is
   'Structured parse metadata only. Do not store raw offer letters or raw extracted text.';
 
@@ -345,7 +342,6 @@ create index if not exists offers_workspace_id_idx on public.offers (workspace_i
 create index if not exists offers_workspace_current_idx on public.offers (workspace_id, is_current_job);
 create index if not exists offers_field_values_gin_idx on public.offers using gin (field_values);
 create index if not exists stripe_checkout_user_id_idx on public.stripe_checkout_sessions (user_id);
-create index if not exists stripe_checkout_status_idx on public.stripe_checkout_sessions (status);
 create index if not exists decision_passes_user_status_idx on public.decision_passes (user_id, status, expires_at desc);
 create index if not exists report_runs_user_workspace_idx on public.report_runs (user_id, workspace_id, created_at desc);
 create index if not exists report_runs_status_idx on public.report_runs (status);
