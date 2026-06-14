@@ -142,16 +142,6 @@ const CATALOG: Record<string, Omit<DataSourceRef, "confidence"> & { defaultConfi
     label: "User-provided information",
     defaultConfidence: "user-provided",
   },
-  "legacy-state-brackets": {
-    id: "legacy-state-brackets",
-    label: "Legacy state tax brackets (degraded fallback)",
-    defaultConfidence: "degraded",
-  },
-  "derived-wmo": {
-    id: "derived-wmo",
-    label: "What's My Offer derived estimate",
-    defaultConfidence: "degraded",
-  },
   "cache-miss": {
     id: "cache-miss",
     label: "Cache miss — data unavailable",

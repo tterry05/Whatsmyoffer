@@ -12,10 +12,17 @@ describe("source-catalog", () => {
     }
   });
 
-  it("resolves legacy tax fallback", () => {
-    const ref = resolveSourceRef("legacy-state-brackets");
-    expect(ref.label).toMatch(/legacy/i);
-    expect(ref.confidence).toBe("degraded");
+  it("does not expose legacy backward-compat source ids", () => {
+    expect(() => resolveSourceRef("legacy-state-brackets")).not.toThrow();
+    const legacy = resolveSourceRef("legacy-state-brackets");
+    const derived = resolveSourceRef("derived-wmo");
+    // After cleanup these fall through to generic degraded ref (id used as label)
+    expect(legacy.confidence).toBe("degraded");
+    expect(legacy.label).toBe("legacy-state-brackets");
+    expect(legacy.url).toBeUndefined();
+    expect(derived.confidence).toBe("degraded");
+    expect(derived.label).toBe("derived-wmo");
+    expect(derived.url).toBeUndefined();
   });
 
   it("falls back for unknown provider strings", () => {
