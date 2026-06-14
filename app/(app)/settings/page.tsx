@@ -2,6 +2,7 @@ import { notFound } from "next/navigation";
 import { createClient } from "@/lib/supabase/server";
 import { DeleteAccountButton } from "@/components/workspace/DeleteAccountButton";
 import { PasswordChangeForm } from "./PasswordChangeForm";
+import { SETTINGS_DELETE_SUMMARY } from "@/lib/copy/privacy";
 
 export const dynamic = "force-dynamic";
 
@@ -34,10 +35,7 @@ export default async function SettingsPage() {
 
       <div className="surface mt-6 rounded-2xl border-brand-rose/20 p-5">
         <h2 className="text-sm font-semibold text-brand-rose">Delete all data</h2>
-        <p className="mt-2 text-sm text-brand-muted">
-          Permanently removes your account, workspaces, offers, reports, and Decision Pass history.
-          Backups age out per infrastructure retention policy.
-        </p>
+        <p className="mt-2 text-sm text-brand-muted">{SETTINGS_DELETE_SUMMARY}</p>
         <DeleteAccountButton />
       </div>
     </div>
