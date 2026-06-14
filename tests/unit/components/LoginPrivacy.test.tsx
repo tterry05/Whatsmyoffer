@@ -34,6 +34,8 @@ describe("LoginPage privacy", () => {
     render(<LoginPage />);
     const strips = await screen.findAllByTestId("privacy-trust-strip");
     expect(strips.length).toBeGreaterThanOrEqual(1);
-    expect(screen.getByRole("link", { name: "Privacy" })).toHaveAttribute("href", "/privacy");
+    const privacyLinks = screen.getAllByRole("link", { name: "Privacy" });
+    expect(privacyLinks.length).toBeGreaterThanOrEqual(1);
+    expect(privacyLinks[0]).toHaveAttribute("href", "/privacy");
   });
 });

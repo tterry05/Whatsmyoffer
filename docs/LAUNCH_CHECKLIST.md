@@ -72,6 +72,8 @@ npm run dev:local
 7. Edit offer → stale banner → rerun report
 8. Negotiation script + AI export (if entitled)
 
+9. Privacy UX: login shows trust strip; parse panel shows ephemeral notice; app nav has Privacy link; `/privacy` describes offer parsing; settings delete copy visible
+
 ## 7. Alignment status
 
 When all steps pass: product is at **100% vision alignment** for v1 pre-launch scope.
