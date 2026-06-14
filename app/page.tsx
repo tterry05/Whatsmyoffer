@@ -1,9 +1,19 @@
 import type { Metadata } from "next";
+import { redirect } from "next/navigation";
 
 import { LandingContent } from "@/components/LandingContent";
 import { faqItems } from "@/lib/data";
+import { isGoLiveEnabled } from "@/lib/feature-flags/read";
+import {
+  getWorkspaceEntryHref,
+  workspaceEntryLabel,
+  workspaceEntryShortLabel,
+} from "@/lib/feature-flags/workspace-entry";
 import { pageMetadata, safeJsonLd } from "@/lib/seo";
+import { createClient } from "@/lib/supabase/server";
 import { siteConfig, siteUrl } from "@/lib/site";
+
+export const dynamic = "force-dynamic";
 
 const title = "Know the true value of every job offer";
 const description =
@@ -31,9 +41,9 @@ const softwareApplicationJsonLd = {
   operatingSystem: "Web",
   offers: {
     "@type": "Offer",
-    price: "10",
+    price: "15",
     priceCurrency: "USD",
-    description: "Monthly subscription for full report access during an active offer decision",
+    description: "90-day Decision Pass with 10 full report runs (50% launch discount from $30)",
   },
   featureList: [
     "Adjusted Value offer comparison",
@@ -71,10 +81,27 @@ const webPageJsonLd = {
   },
 };
 
-export default function Home() {
+export default async function Home() {
+  const supabase = createClient();
+  const {
+    data: { user },
+  } = await supabase.auth.getUser();
+
+  const goLive = await isGoLiveEnabled();
+
+  if (user && goLive) {
+    redirect("/workspace");
+  }
+
+  const entryHref = await getWorkspaceEntryHref();
+
   return (
     <>
-      <LandingContent />
+      <LandingContent
+        entryHref={entryHref}
+        entryLabel={workspaceEntryLabel(goLive)}
+        entryShortLabel={workspaceEntryShortLabel(goLive)}
+      />
 
       <script
         type="application/ld+json"

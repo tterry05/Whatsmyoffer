@@ -45,9 +45,11 @@ Never expose service role keys to browser code. Never use `NEXT_PUBLIC_` for sec
 - Do not put `security definer` functions in exposed schemas.
 - If views are exposed, use `security_invoker = true` where supported.
 
-## Offer Field Metadata
+## Offer Field Storage
 
-`lib/offers/field-schema.ts` exports the Zod schema for `offers.field_values` JSONB. Validate on every write at the application boundary (Task 2).
+**Column-first (2026-06-13):** Core and extended offer fields belong in typed Postgres columns. Use JSONB only for parse provenance on report runs, enrichment snapshots, and provider payloads — not as the primary store for business fields.
+
+`lib/offers/field-schema.ts` validates offer input at the application boundary. Field metadata (`known` / `unknown` / `needs_review`) applies to every field whether column or overlay.
 
 Offer values must distinguish missing, unknown, and zero.
 
@@ -82,13 +84,13 @@ Provider-side temporary processing and standard provider retention are acceptabl
 
 ## Decision Pass and Report Quota
 
-- The paid product is a `$29` one-time Decision Pass.
+- The paid product is a `$15` one-time Decision Pass (launch; 50% off $30).
 - Pass duration is 90 days.
 - Paid full-report generation quota is tracked per user pass.
-- Default quota is 5 completed full reports per pass.
+- Default quota is **10** completed full reports per pass.
 - Free teaser reports do not count.
 - Failed full-report attempts do not count.
-- Extra reruns are top-ups: **$9 for 3 additional full report generations**.
+- When quota is exhausted, purchase a new Decision Pass — no separate top-up product.
 - AI export (`run_kind = 'ai_export'`) and negotiation drafts do **not** consume full-report quota.
 - Access should be derived from entitlement records, not a single user boolean.
 
@@ -103,7 +105,12 @@ Full reports are user-initiated snapshots.
 
 ## Enrichment
 
-- `enrichment_cache` is **backend-only** (service role). Users access only their own rows (`users`, `workspaces`, `offers`, `report_runs`, etc.) plus enrichment **derived** in API responses and report snapshots.
+- Target **15–20+ external sources** per [`VISION.md`](../VISION.md). **20 registered** in `lib/enrichment/source-registry.ts`. **Walk Score is permanently excluded.**
+- **All enrichment API keys are required** at launch — see [`ENV_VARS.md`](ENV_VARS.md) and [`SETUP_GUIDE.md`](../SETUP_GUIDE.md#5-enrichment-api-keys).
+- API cost: free/open data + pay-per-use/on-demand only — no fixed monthly enrichment SaaS.
+- **Tax drag:** `location.totalEffectiveTaxRate` from API Ninjas cache/enrichment is **required** for non-zero tax drag. No legacy state brackets. Workspace rankings read cache via `resolve-offer-math-context.ts`; run `refresh-enrichment-cache` before first use.
+- **COL:** Prefer `location.colIndex` from API Ninjas cache (workspace rankings merge via `resolve-offer-math-context.ts`).
+- `enrichment_cache` is **backend-only** (service role). Users never read raw cache rows.
 - Teaser uses cheap cached/basic enrichment via server-side service-role reads.
 - Paid full report uses live enrichment orchestrated by Trigger.dev.
 - Company sentiment (Glassdoor, Blind, Levels.fyi) comes from **Apify scrapers** on a schedule and on cache miss — not Gemini web fetch.
@@ -156,19 +163,13 @@ When changing offer math:
 - Nudges must stay on land.
 - Pins show adjusted value from stack, not headline gross.
 
-## Frozen marketing and demo (forever)
+## Marketing and demo
 
-The public landing page and interactive demo map are **immutable** after product launch:
+Landing and product co-evolve per [`VISION.md`](../VISION.md). The landing map teases; the workspace map is the primary product surface at greater depth.
 
-- Do not edit `app/(marketing)/` homepage flow, demo components, `lib/data.ts`, `lib/map-data.ts`, `lib/city-coordinates.ts` (for demo pins), `components/UsOfferMap.tsx`, or demo copy/SEO for the homepage.
-- Product routes (`app/(app)/`, workspace APIs, enrichment, billing) are separate — build new UI there.
-- Exception: explicit user request to change marketing, or a critical security/legal fix on legal pages only.
-
-## Content
-
-- FAQ content lives in `faqItems` in `lib/data.ts` (frozen — do not edit for product work).
-- Demo negotiation and AI preview sections remain static forever.
-- Persona picker shows name, role, and offer count; no dollar amounts in picker.
+- Shared components (`UsOfferMap`, rank themes, `SignalBadge`) may be reused and extended in workspace.
+- Product routes (`app/(app)/`, workspace APIs, enrichment, billing) own authenticated UX.
+- Persona picker on landing shows name, role, and offer count; no dollar amounts in picker.
 
 ## SEO
 

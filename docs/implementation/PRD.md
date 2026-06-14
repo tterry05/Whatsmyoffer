@@ -51,10 +51,11 @@ Users compare salary numbers in isolation and miss the true purchasing-power eff
 
 ### Stage 2 - Workspace Setup
 
-- User creates a decision workspace for one offer decision cycle.
+- User has **one workspace** per account in v1 (one decision journey).
 - User enters their current job as Offer 0.
 - User may add up to 5 new offers, for 6 total offers including current job.
 - Current job becomes the comparison baseline and negotiation leverage anchor.
+- Future "recruiter mode" (multiple workspaces, monthly subscription) is out of scope for v1.
 
 ### Stage 3 - Offer Input
 
@@ -76,20 +77,25 @@ Unknown field requirements:
 
 ### Stage 4 - Teaser Report
 
-Before payment, the user can generate a lightweight teaser using cached/basic enrichment and deterministic math. The teaser can show enough value to prove the product works, such as stack ranking and high-level adjusted values, but it does not run the full paid enrichment/report generation pipeline.
+Before payment, the user sees a **map-first preview** that builds trust without delivering full value (CheckMyVibe-style paywall):
+
+- Show relative ranking and signal *categories* (tax, COL, benefits exist).
+- Do **not** show exact Adjusted Value dollar amounts for all offers or full cross-offer gap analysis.
+- Do **not** run full live enrichment or AI narrative synthesis.
+- Uses cached/basic enrichment only (no Tier 3 live API spend).
 
 The teaser is not counted against paid report-generation quota.
 
 ### Stage 5 - Decision Pass Paywall
 
-Monetization is a one-time **$29 Decision Pass**.
+Monetization is a one-time **$15 Decision Pass** (launch pricing; 50% off the $30 standard price).
 
 Decision Pass rules:
 
 - Grants 90 days of access.
 - Includes a fixed quota of paid full-report generations per user pass.
-- Default quota: 5 paid full-report generations per pass.
-- Extra reruns can be purchased as a top-up without extending the pass duration: **$9 for 3 additional full report generations**.
+- Default quota: **10** paid full-report generations per pass.
+- When quota is exhausted before the pass expires, the user purchases a **new Decision Pass** — there is no separate top-up product.
 - When the pass expires, the product prompts the user to export or delete their data.
 
 The paywall appears after offer input and teaser ranking, before full insights, full live enrichment, negotiation mode, AI export, and paid full report generation.
@@ -158,7 +164,9 @@ Completion requirements:
 
 ## 5. Master Offer Field Set
 
-The product must support the PRD field set, but storage should not force every optional field into a wide nullable table. Core query/report fields should be columns, and flexible or evolving field metadata should use versioned JSONB with validation at the application boundary.
+**Storage policy (2026-06-13):** Prefer **typed Postgres columns** for offer and user-context fields. JSONB is for parse provenance, enrichment snapshots on report runs, and provider payloads — not a dump for core business fields. Target 50+ columns including fields users would not think to enter (commute assumptions, housing intent, car costs, etc.).
+
+The product must support the full field set below. LLM parsing should extract or infer as many fields as possible; users confirm all `needs_review` fields before save.
 
 ### Compensation
 
@@ -227,9 +235,11 @@ The product must support the PRD field set, but storage should not force every o
 
 ## 6. External Enrichment
 
-V1 should launch with full live enrichment for paid reports.
+V1 targets **15–20+ external data sources** concatenated and synthesized with LLM inference for paid reports. This is the primary paid value — not the spreadsheet.
 
-The enrichment layer includes:
+**Cost policy:** Free/open government data (cron-seeded into `enrichment_cache`) + pay-per-use/on-demand APIs only at paid report time. **No fixed monthly SaaS subscriptions** for enrichment. **Walk Score is permanently excluded.**
+
+The enrichment layer includes (minimum categories):
 
 - Tax.
 - Cost of living.
@@ -290,8 +300,7 @@ Security commitments:
 
 ## 9. Platform
 
-- Desktop web workspace.
-- Responsive marketing pages.
+- **Desktop required** for authenticated workspace (responsive marketing pages OK).
 - Next.js App Router.
 - Supabase Auth and Postgres.
 - Trigger.dev for durable background tasks.
@@ -304,6 +313,6 @@ Security commitments:
 
 - Enrichment providers **locked** — see [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) §11 (Apify for Glassdoor/Blind/Levels; backend-only `enrichment_cache`).
 - Final Gemini model routing after cost and quality tests.
-- UX copy for stale report warnings and top-up purchase confirmation.
+- UX copy for stale report warnings and new Decision Pass purchase when quota is exhausted.
 - UX copy for stale report warnings.
 - Privacy copy for provider-side AI processing.

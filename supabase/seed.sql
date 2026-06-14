@@ -1,0 +1,2 @@
+-- No seed data. Enrichment cache is populated by Trigger.dev scheduled jobs
+-- (refresh-enrichment-cache, refresh-company-scrapes) and on-demand live providers.

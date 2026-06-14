@@ -12,7 +12,7 @@ What's My Offer helps professionals compare competing job offers using one adjus
 - Current job baseline: The user's existing role is treated as the comparison anchor.
 - Negotiation export: Email drafts and talking points grounded in the adjusted comparison.
 - AI export: Five structured prompt scenarios for external LLMs (pressure-test, explain, rehearse, walk-away, priorities).
-- Pricing: $10/month subscription for full report access during an active offer decision.
+- Pricing: $15 one-time Decision Pass for full report access (90 days, 10 full report runs per pass).
 
 ## Data & privacy
 
@@ -24,6 +24,26 @@ What's My Offer helps professionals compare competing job offers using one adjus
 - Homepage: /
 - Privacy policy: /privacy
 - Terms and conditions: /terms
+
+## Guides & Educational Resources
+
+- Guides Index: /guides
+- How to Compare Job Offers: /guides/compare-job-offers (Pillar guide detailing Adjusted Value calculations)
+- Salary vs. Adjusted Value: /guides/salary-vs-adjusted-value (Breakdown of Total Compensation vs Adjusted Value)
+- Salary Negotiation with a Competing Offer: /guides/negotiate-salary-competing-offer (Step-by-step negotiation script and playbook)
+- Remote vs. In-Office Offer Comparison: /guides/remote-vs-office-offer-comparison (Commute time opportunity cost and travel expenses model)
+- Cost of Living Salary Relocation Adjustment: /guides/cost-of-living-salary-adjustment (Preserving purchasing power when moving cities)
+- How to Evaluate Startup Equity: /guides/evaluating-startup-equity-offers (Valuing options vs RSUs and applying risk discounts)
+
+## City Matchups & Comparisons
+
+- Comparison Hub: /compare
+- Austin vs. Denver Salary: /compare/austin-vs-denver-salary
+- San Francisco vs. Seattle COL Adjusted Pay: /compare/sf-vs-seattle-col-adjusted-pay
+- SF vs. Austin Salary Relocation: /compare/sf-vs-austin-salary
+- NYC vs. Austin Salary Cost Comparison: /compare/nyc-vs-austin-salary
+- NYC vs. Miami Tax Comparison: /compare/nyc-vs-miami-tax-comparison
+- Chicago vs. Nashville Relocation: /compare/chicago-vs-nashville-relocation
 
 ## Data sources
 

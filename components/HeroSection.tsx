@@ -2,7 +2,13 @@ import Link from "next/link";
 import { ArrowRight, Sparkles, Monitor } from "lucide-react";
 
 
-export function HeroSection() {
+export function HeroSection({
+  entryHref,
+  entryLabel,
+}: {
+  entryHref: string;
+  entryLabel: string;
+}) {
   return (
     <section id="hero" className="relative overflow-hidden pb-16 pt-8 lg:pb-24 lg:pt-10">
       <div className="pointer-events-none absolute inset-0">
@@ -14,7 +20,7 @@ export function HeroSection() {
       <div className="relative z-10 mx-auto flex max-w-5xl flex-col items-center px-6 text-center lg:px-8">
         <div className="inline-flex items-center gap-2 rounded-full border border-brand-gold/25 bg-brand-gold/10 px-4 py-2 text-[11px] uppercase tracking-[0.34em] text-brand-gold">
           <Sparkles className="size-3.5" />
-          Private beta
+          Launch pricing · 50% off
         </div>
 
         <h1 className="mt-8 max-w-4xl font-display text-5xl leading-[1.05] tracking-tight text-balance text-brand-text sm:text-6xl lg:text-7xl">
@@ -29,10 +35,10 @@ export function HeroSection() {
 
         <div className="mt-8 flex flex-col gap-3 sm:flex-row sm:justify-center">
           <Link
-            href="#waitlist"
+            href={entryHref}
             className="inline-flex items-center justify-center gap-2 rounded-full bg-brand-gold px-7 py-3.5 text-sm font-semibold text-brand-ink shadow-[0_4px_20px_rgba(217,175,77,0.18)] transition-all hover:-translate-y-0.5 hover:bg-brand-gold-soft"
           >
-            Join early access
+            {entryLabel}
             <ArrowRight className="size-4" />
           </Link>
           <Link

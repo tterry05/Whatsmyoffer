@@ -2,12 +2,23 @@
 
 All technical design and execution artifacts for building the full What's My Offer application live here.
 
-**New agent?** Open [`START_HERE.md`](START_HERE.md) — it explains read order, locked decisions, subagent workflow, and the copy-paste session prompt.
+**Vision:** [`docs/VISION.md`](../VISION.md) — read first.
 
-**Execute:** [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md)
+**Operators (you):** [`../SETUP_GUIDE.md`](../SETUP_GUIDE.md) (API key signup §5) · [`../LAUNCH_CHECKLIST.md`](../LAUNCH_CHECKLIST.md) · [`../STATUS.md`](../STATUS.md)
 
-**Enrichment (data sources & runtime):** [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md)
+**New agent?** Read in order:
+
+1. [`../../AGENTS.md`](../../AGENTS.md) — router, enrichment map, verification gate
+2. [`PRD.md`](PRD.md) + [`CONVENTIONS.md`](CONVENTIONS.md)
+3. [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) — runtime providers + deferred sources
+4. [`SKILLS.md`](SKILLS.md) — invoke matching skills before coding
+
+**Latest product state (2026-06-13):** Vision rebuild — single workspace, teaser paywall, unified tax/COL math, 20-source enrichment registry, Google Maps commute. See [`../STATUS.md`](../STATUS.md).
+
+**Execute (historical plan):** [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md)
+
+**Enrichment:** [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) · `lib/enrichment/source-registry.ts`
 
 **Agent skills:** [`SKILLS.md`](SKILLS.md)
 
-**Environment variables:** [`ENV_VARS.md`](ENV_VARS.md)
+**Environment variables:** [`ENV_VARS.md`](ENV_VARS.md) — all enrichment keys required

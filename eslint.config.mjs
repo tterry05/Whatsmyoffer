@@ -12,7 +12,20 @@ const eslintConfig = defineConfig([
     "out/**",
     "build/**",
     "next-env.d.ts",
+    ".agents/**",
   ]),
+  {
+    rules: {
+      "no-restricted-syntax": [
+        "warn",
+        {
+          selector: "JSXAttribute[name.name='dangerouslySetInnerHTML']",
+          message:
+            "Avoid dangerouslySetInnerHTML. Use sanitizeGuideHtml() or safeJsonLd().",
+        },
+      ],
+    },
+  },
 ]);
 
 export default eslintConfig;

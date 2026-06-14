@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, Shield } from "lucide-react";
+import { ArrowLeft, Shield } from "@/components/seo/SeoIcons";
 import { Footer } from "@/components/Footer";
 import { pageMetadata } from "@/lib/seo";
 
@@ -35,7 +35,7 @@ export default function PrivacyPage() {
               Privacy Policy
             </h1>
             <p className="mt-4 text-sm text-white/45">
-              Last updated: June 5, 2026
+              Last updated: June 13, 2026
             </p>
           </header>
 
@@ -74,7 +74,17 @@ export default function PrivacyPage() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="font-display text-2xl text-brand-text">4. AI Processing Notice</h2>
+              <h2 className="font-display text-2xl text-brand-text">4. Offer Letter Parsing</h2>
+              <p>
+                When you paste offer letter text, we send it to our configured AI provider (Google Gemini) solely to extract structured compensation fields. Our application does not persist the raw pasted text or uploaded files after parsing completes.
+              </p>
+              <p>
+                Only structured values you review and confirm are saved to your workspace. AI providers may retain inputs temporarily under their own terms — see Google&apos;s Gemini API privacy documentation for details.
+              </p>
+            </section>
+
+            <section className="space-y-4">
+              <h2 className="font-display text-2xl text-brand-text">5. AI Export</h2>
               <p>
                 Our AI export feature is designed for user control. We package the quantitative calculations and evaluation signals from your report into structured prompts.
               </p>
@@ -84,7 +94,7 @@ export default function PrivacyPage() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="font-display text-2xl text-brand-text">5. Data Storage, Retention & Deletion</h2>
+              <h2 className="font-display text-2xl text-brand-text">6. Data Storage, Retention & Deletion</h2>
               <p>
                 We store your offer inputs, calculations, and workspace state so we can generate reports, keep your comparison persistent across sessions, and power negotiation tools. This storage is required for the product to function — we do not offer a meaningful anonymous mode for the full workspace.
               </p>
@@ -92,6 +102,7 @@ export default function PrivacyPage() {
                 Your compensation data is private to your account. We do not sell it, publish it, or share it with employers, recruiters, or data brokers. We do not use your offer details to train third-party AI models.
               </p>
               <ul className="list-disc pl-6 space-y-2">
+                <li><strong>Enrichment providers:</strong> Paid full reports may send city, state, employer name, and role context to third-party data APIs. We cache results; we do not sell your compensation figures.</li>
                 <li><strong>Anytime deletion:</strong> Delete individual offers, negotiation drafts, or your entire account from workspace settings.</li>
                 <li><strong>After you finish:</strong> When you mark your decision complete, we surface a clear &quot;delete all my data&quot; path so you can wipe everything in one step.</li>
                 <li><strong>Effect:</strong> Deleted data is removed from operational systems; backups age out on our standard retention schedule.</li>
@@ -99,7 +110,7 @@ export default function PrivacyPage() {
             </section>
 
             <section className="space-y-4">
-              <h2 className="font-display text-2xl text-brand-text">6. Contact Us</h2>
+              <h2 className="font-display text-2xl text-brand-text">7. Contact Us</h2>
               <p>
                 If you have any questions or security audits to discuss regarding this policy, please reach out to our compliance operations team at <code className="text-brand-teal">security@whatsmyoffer.app</code>.
               </p>

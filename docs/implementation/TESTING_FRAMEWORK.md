@@ -166,7 +166,7 @@ Required behaviors:
 - Completed full reports consume quota.
 - Teasers do not consume quota.
 - Failed full reports do not consume quota.
-- Top-ups ($9 for 3 runs) add `report_limit` without requiring a new pass.
+- Each Decision Pass includes 10 full report runs; exhausted quota requires a new pass purchase.
 - Quota consumption is idempotent (`quota_consumed_at` set once per report run).
 
 ```typescript
@@ -182,8 +182,8 @@ describe("canStartFullReport", () => {
           status: "active",
           startsAt: new Date("2026-06-01T00:00:00Z"),
           expiresAt: new Date("2026-08-30T00:00:00Z"),
-          reportLimit: 5,
-          reportRunsUsed: 4,
+          reportLimit: 10,
+          reportRunsUsed: 9,
         },
       })
     ).toEqual({ ok: true });

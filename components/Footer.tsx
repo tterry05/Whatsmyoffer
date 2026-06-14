@@ -1,6 +1,7 @@
 import Link from "next/link";
+import { WORKSPACE_LOGIN_HREF } from "@/lib/feature-flags/constants";
 
-const links = [
+const footerNavLinks = [
   { href: "#hero", label: "Home" },
   { href: "#personamap", label: "Map" },
   { href: "#data", label: "How we calculate" },
@@ -8,15 +9,24 @@ const links = [
   { href: "#export", label: "AI export" },
   { href: "#pricing", label: "Pricing" },
   { href: "#faq", label: "FAQ" },
-  { href: "#waitlist", label: "Early access" },
-];
+] as const;
 
 const legalLinks = [
   { href: "/privacy", label: "Privacy" },
   { href: "/terms", label: "Terms" },
 ];
 
-export function Footer() {
+export function Footer({
+  entryHref = WORKSPACE_LOGIN_HREF,
+  entryShortLabel = "Sign in",
+}: {
+  entryHref?: string;
+  entryShortLabel?: string;
+} = {}) {
+  const links = [
+    ...footerNavLinks,
+    { href: entryHref, label: entryShortLabel },
+  ];
   return (
     <footer className="border-t border-white/8 py-10">
       <div className="mx-auto max-w-7xl px-6 lg:px-8">

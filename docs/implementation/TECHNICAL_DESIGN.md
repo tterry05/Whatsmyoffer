@@ -89,15 +89,15 @@ These may use the service role key, but each path must be narrow, auditable, and
 
 ## 5. Monetization and Entitlements
 
-The product uses a one-time `$29` Decision Pass.
+The product uses a one-time `$15` Decision Pass (launch; 50% off $30).
 
 Decision Pass properties:
 
 - 90-day access window.
-- 5 completed paid full-report generations per pass by default.
+- **10** completed paid full-report generations per pass by default.
 - Free teaser reports do not count.
 - Failed full-report generations do not count.
-- Extra reruns can be sold as top-ups: **$9 for 3 additional full report generations**.
+- When quota is exhausted, the user purchases a new Decision Pass — no separate top-up product.
 
 ### Quota idempotency
 
@@ -223,7 +223,6 @@ Core table groups:
 - `workspaces`
 - `offers`
 - `decision_passes`
-- `decision_pass_topups`
 - `stripe_checkout_sessions`
 - `report_runs`
 - `enrichment_cache` (backend-only; no user RLS access — service role via Trigger.dev)
@@ -334,7 +333,7 @@ Audit event examples:
 - Checkout created.
 - Entitlement activated.
 - Report generation started/completed/failed.
-- Quota top-up applied.
+- New Decision Pass purchased after quota exhaustion.
 - Account deletion requested/completed.
 - Privileged workflow failure.
 

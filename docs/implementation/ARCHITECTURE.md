@@ -2,13 +2,16 @@
 
 ## Trajectory
 
-This repository starts as the public marketing site and evolves into the full What's My Offer application. Product work should extend this repo rather than move the application into a separate codebase.
+This repository is the **full What's My Offer application** — marketing site and authenticated product in one repo.
 
-| Phase | Scope |
-|-------|-------|
-| Now | Marketing homepage, demo personas, static negotiation/AI previews, waitlist, legal pages |
-| Next | Supabase Auth, persistent workspace, server-mediated offer input, ephemeral offer-letter parsing, teaser report |
-| Then | Decision Pass, paid report generation, live enrichment, negotiation mode, AI export, deletion flow |
+| Phase | Scope | Status |
+|-------|-------|--------|
+| Marketing | Homepage, demo personas, SEO guides/compare pages, legal | **Shipped** — evolves with product ([`VISION.md`](../VISION.md)) |
+| Core product | Supabase Auth, workspaces, offers, ephemeral parse, teaser reports | **Shipped** — single-workspace model **not yet enforced** |
+| Monetization & reports | Decision Pass (Stripe), full reports (Trigger.dev), enrichment pipeline | **Shipped** — enrichment depth **gap** vs vision |
+| Post-offer tools | Negotiation scripts, AI export, account deletion, stale report warnings | **Shipped** |
+| Workspace UX v2 | Map-first dashboard, 8-category priority sliders, weighted adjusted value | **Partial** — map exists; not map-first or 10× landing ([`STATUS.md`](../STATUS.md)) |
+| Enrichment v3 | 15–20+ sources, cron ingest, no Walk Score, no seed TS files | **Planned** — see enrichment rebuild spec |
 
 ## Runtime Stack
 
@@ -30,17 +33,20 @@ app/
     terms/page.tsx
   (app)/
     login/page.tsx
-    dashboard/page.tsx
-    workspace/[id]/page.tsx
-    workspace/[id]/actions.ts
-    report/[id]/page.tsx
-  middleware.ts
+    layout.tsx
+    workspace/page.tsx
+    workspace/[workspaceId]/page.tsx
+    workspace/actions.ts
+    report/[reportRunId]/page.tsx
+    settings/page.tsx
+  proxy.ts
   api/
-    waitlist/route.ts
     stripe/checkout/route.ts
     stripe/webhook/route.ts
     parse-offer/route.ts
     reports/generate/route.ts
+    negotiation/generate/route.ts
+    exports/generate/route.ts
     account/delete/route.ts
 ```
 
@@ -48,30 +54,29 @@ Public marketing pages remain mostly Server Components. Workspace pages use Serv
 
 ## Auth middleware
 
-`middleware.ts` at the repo root protects authenticated product routes using `@supabase/ssr`.
+`proxy.ts` at the repo root protects authenticated product routes using `@supabase/ssr` (Next.js 16 convention; replaces the older `middleware.ts` name).
 
 | Setting | Value |
 |---------|-------|
-| **Matcher** | `/dashboard/:path*`, `/workspace/:path*`, `/report/:path*` |
+| **Matcher** | `/workspace/:path*`, `/report/:path*`, `/settings/:path*`, `/login` |
 | **Session** | `createServerClient` with cookie get/set on request/response |
 | **Validation** | `supabase.auth.getUser()` — reject stale JWTs |
 | **Unauthenticated** | Redirect to `/login?next={pathname}` |
-| **Authenticated on `/login`** | Redirect to `/dashboard` |
+| **Authenticated on `/login`** | Redirect to `/workspace` (or `?next=` target) |
 
 Marketing routes (`/`, `/privacy`, `/terms`) and API routes remain outside the matcher. API routes validate auth per-handler (Server Actions inherit session from cookies).
 
-## Frozen marketing surface
+## Marketing and product surfaces
 
-The existing homepage and persona demo map are a **permanent** public showcase. They do not evolve with the authenticated product.
+Landing and authenticated product live in one repo and **co-evolve** per [`VISION.md`](../VISION.md). The landing map is a **tease**; the workspace map is the **primary product surface** at 10× depth.
 
-| Frozen (do not change for product work) | Product (build new) |
-|----------------------------------------|---------------------|
-| `app/(marketing)/` homepage, legal pages | `app/(app)/` workspace, report, negotiate |
-| `components/` demo sections, `UsOfferMap` | New workspace components |
-| `lib/data.ts`, `lib/map-data.ts` demo personas | `lib/` product modules (offers, billing, enrichment) |
-| Waitlist API (keep working) | Stripe, parse, reports, delete APIs |
+| Landing (tease) | Product (real) |
+|-----------------|----------------|
+| Persona demo map, marketing sections | `app/(app)/` map-first workspace, report, negotiate |
+| `InteractivePersonaMap`, `UsOfferMap` patterns | `WorkspaceOfferMap` + expanded drill-down |
+| Demo personas in `lib/data.ts` | User offers from Supabase |
 
-Users may land on the unchanged demo, then sign in to the separate authenticated app.
+Users may land on the demo, sign in, and enter a single workspace for their decision journey.
 
 ## Data Access Boundary
 
@@ -105,8 +110,7 @@ The storage model is hybrid:
 
 Key domain groups:
 
-- `users` extends Supabase Auth users.
-- `workspaces` owns an offer decision cycle.
+- `users` extends Supabase Auth users — **one workspace per user in v1**.
 - `offers` stores core offer identity and normalized report fields.
 - `offer_field_values` or versioned JSONB stores field state, value, source, confidence, and review state.
 - `decision_passes` records paid access windows.
@@ -117,13 +121,13 @@ Key domain groups:
 
 ## Monetization and Entitlements
 
-The product uses a one-time `$29` Decision Pass.
+The product uses a one-time `$15` Decision Pass (launch; 50% off $30).
 
 - Pass duration: 90 days.
-- Default paid full-report generations: 5 per user pass.
+- Default paid full-report generations: **10** per user pass.
 - Teaser report does not consume quota.
 - Failed full report generation does not consume quota.
-- Extra reruns are sold as top-ups: **$9 for 3 additional full report generations** (pass duration unchanged).
+- When quota is exhausted, the user purchases a new Decision Pass — no separate top-up product.
 
 Stripe Checkout creates a local pending entitlement/checkout record before redirect. Signed webhooks reconcile the ledger and activate access. Access should be derived from active entitlements rather than a single mutable boolean on `users`.
 

@@ -459,6 +459,6 @@ export const faqItems: FAQItem[] = [
   {
     question: "When does the product launch?",
     answer:
-      "We're in private beta. Join the waitlist for early access — we're onboarding a limited group before general availability.",
+      "Sign in at whatsmyoffer.com/login to access your workspace. Teaser reports are free; full decision reports unlock with a $15 Decision Pass (50% launch discount from $30).",
   },
 ];

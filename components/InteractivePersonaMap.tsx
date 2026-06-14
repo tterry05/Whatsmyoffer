@@ -14,7 +14,47 @@ import {
 import { personas, type PersonaPin } from "@/lib/data";
 import { cn } from "@/lib/utils";
 import { mapPinProfiles, type MetricTone } from "@/lib/map-data";
-import { buildPinEntries } from "@/components/UsOfferMap";
+import { getPinCoordinates } from "@/lib/city-coordinates";
+import { getRankTheme } from "@/lib/rank-theme";
+
+interface PinEntry {
+  pin: PersonaPin;
+  coordinates: [number, number];
+  adjustedValue: string;
+  theme: {
+    badge: string;
+    glow: string;
+    icon: string;
+  };
+  occurrenceIndex: number;
+}
+
+function buildPinEntries(
+  pins: PersonaPin[],
+  sortedPins: PersonaPin[],
+  getRankTheme: (rankIndex: number) => PinEntry["theme"],
+  stackValues: Record<string, string>,
+): PinEntry[] {
+  const locationCounts: Record<string, number> = {};
+
+  return pins.map((pin) => {
+    const loc = pin.location;
+    const count = locationCounts[loc] ?? 0;
+    locationCounts[loc] = count + 1;
+
+    const rankIndex = sortedPins.findIndex(
+      (candidate) => candidate.label === pin.label && candidate.location === pin.location,
+    );
+
+    return {
+      pin,
+      coordinates: getPinCoordinates(pin.location, count),
+      adjustedValue: stackValues[pin.label] ?? pin.value,
+      theme: getRankTheme(rankIndex >= 0 ? rankIndex : 3),
+      occurrenceIndex: count,
+    };
+  });
+}
 
 const UsOfferMap = dynamic(
   () => import("@/components/UsOfferMap").then((mod) => mod.UsOfferMap),
@@ -56,13 +96,6 @@ function sortPinsByValue(pins: PersonaPin[], stackValues: Record<string, string>
       parseCurrencyValue(stackValues[b.label] ?? b.value) -
       parseCurrencyValue(stackValues[a.label] ?? a.value),
   );
-}
-
-function getRankTheme(rankIndex: number) {
-  if (rankIndex === 0) return { badge: "border-brand-teal/25 bg-brand-teal/10 text-brand-teal", glow: "text-brand-teal", rankText: "#1 best adjusted value", icon: "text-brand-teal" };
-  if (rankIndex === 1) return { badge: "border-brand-gold/25 bg-brand-gold/10 text-brand-gold", glow: "text-brand-gold", rankText: "#2 strong contender", icon: "text-brand-gold" };
-  if (rankIndex === 2) return { badge: "border-white/12 bg-white/6 text-white/72", glow: "text-white/70", rankText: "#3 competitive option", icon: "text-brand-text" };
-  return { badge: "border-brand-rose/25 bg-brand-rose/10 text-brand-rose", glow: "text-brand-rose", rankText: `#${rankIndex + 1} trailing option`, icon: "text-brand-rose" };
 }
 
 function getSignalTone(signal: string): MetricTone {

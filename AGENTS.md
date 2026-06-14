@@ -1,136 +1,143 @@
 # What's My Offer — Agent Instructions
 
-Agent-agnostic guide for any coding assistant working in this repository.
+Welcome to the **What's My Offer (WMO)** codebase. WMO is a US job-offer comparison product that helps users compare current jobs and competing offers using **Adjusted Value** — a single normalized yearly number.
 
-## What this is
+This document serves as the primary router and operational guide for any agentic or human developer working in this repository.
 
-**What's My Offer (WMO)** is a US job-offer comparison product. Users compare their current job and competing offers using **Adjusted Value** — one yearly number after taxes, cost of living, benefits, and work-structure trade-offs.
+---
 
-| | |
-|---|---|
-| **Repo** | This folder (`prototypes/landing`) is the git root and will grow into the full application |
-| **Phase** | Public marketing site today → authenticated workspace, offer input, live report, negotiation loop per PRD |
-| **PRD** | `docs/implementation/PRD.md` — source of truth for product scope and flows |
-| **Implementation** | `docs/implementation/START_HERE.md` — full app build guide and execution plan |
-| **Skills catalog** | `docs/implementation/SKILLS.md` — all agent skills for implementation |
-| **Stack** | Next.js 16 App Router, React 19, TypeScript, Tailwind 4, Vercel, Supabase, Stripe, Trigger.dev, Gemini |
-| **Domain** | `whatsmyoffer.app` (`NEXT_PUBLIC_SITE_URL`) |
+## 0. Pre-Launch Status
 
-The authenticated product is built **alongside** the existing marketing site — not on top of it. **The landing page and interactive demo are frozen forever.** Do not modify marketing routes, demo personas, map pins, `lib/data.ts`, `lib/map-data.ts`, `UsOfferMap.tsx`, or demo copy unless the user explicitly requests a marketing change.
+**This app is not launched. There are zero real users. There is zero real user data.**
 
-New product work lives under `app/(app)/`, new APIs, and new `lib/` modules. Preserve Adjusted Value math patterns in the **product** codebase; the demo remains a fixed reference showcase.
+Until the first external user signs up, these rules apply to ALL work:
 
-## Read first
+- **No backward compatibility ever.** Break schemas, rename columns, drop tables, change APIs, delete code freely.
+- **No migration code for old formats.** If the old data model is wrong, delete it and build the new one. No migrateOldX() functions.
+- **Reset the database anytime.** supabase db reset is cheap. Test data is disposable.
+- **Don't preserve dead code.** If it's being replaced, delete it. Git history remembers it.
+- **This pre-launch window is indefinite.**
 
-1. `.agents/skills/using-superpowers/SKILL.md` — how to find and use skills (always)
-2. `docs/implementation/START_HERE.md` — how to build the full app (if implementing product features)
-3. `docs/implementation/SKILLS.md` — which skills apply to which work
-4. `docs/implementation/PRD.md` — what we are building toward
-5. `docs/implementation/ARCHITECTURE.md` — layout and planned evolution
-6. `docs/implementation/CONVENTIONS.md` — coding, data, and SEO rules
-7. `docs/DEMO_DATA_AUDIT.md` — demo number credibility audit (required before marketing)
+## 1. Core Product Concepts ("The Magic")
 
-## Agent skills (`.agents/skills/`)
+To work effectively here, you must understand the key logic that makes the product work:
 
-**Read `docs/implementation/SKILLS.md` for the full catalog.** Before domain work, read the matching `SKILL.md` file.
+*   **Adjusted Value Model:**
+    Every offer is compared using: `gross + tax + COL + benefits + flex` adjustments. This produces a single, comparable yearly figure. **Tax and COL for all 50 states** come from enrichment cache (API Ninjas) via `totalEffectiveTaxRate` and `colIndex` — not legacy CA/NY/IL-only brackets. See `lib/math/adjusted-value.ts` and `lib/enrichment/resolve-offer-math-context.ts`. Core math rules: [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
+*   **Ephemeral Parsing Policy:**
+    We do **not** persist uploaded offer letter files (PDFs) or raw extracted text in our application database. We ephemerally parse the data via Gemini / Trigger.dev, and only save structured fields once reviewed and validated by the user.
+*   **Report Generation Lifecycle:**
+    Full reports are paid, immutable snapshots. If a user edits their workspace inputs after generating a report, we do **not** auto-regenerate. Instead, we mark the existing report snapshot as stale and show a stale-input warning banner with a rerun CTA.
 
-### Always
+---
 
-| Skill | When |
-|-------|------|
-| `using-superpowers` | Start of every session |
-| `verification-before-completion` | Before claiming work is done |
-| `systematic-debugging` | Bugs and test failures |
+## 2. Architecture & Boundaries
 
-### Full app implementation
+*   **The Runtime Stack:**
+    *   Next.js 16 App Router & React 19
+    *   Tailwind CSS 4
+    *   Supabase (Postgres Database, Auth, RLS, Edge Functions)
+    *   Trigger.dev v3 (Durable background tasks)
+    *   Stripe (Checkout Sessions & Webhooks)
+    *   Gemini API (Parser & narrative generator)
+*   **Data Access Boundary:**
+    *   **Normal User CRUD:** Client submissions go to Server Actions or API routes, which use user-scoped Supabase client under RLS. Clients must never write directly to the database.
+    *   **Privileged Workflows:** Stripe webhooks, Trigger.dev runner tasks, and hard-delete operations use a narrow, auditable Supabase service role key.
 
-| Skill | When |
-|-------|------|
-| `subagent-driven-development` | Executing the 12-task plan (default) |
-| `test-driven-development` | Any new behavior |
-| `requesting-code-review` / `receiving-code-review` | After each plan task |
-| `writing-plans` / `executing-plans` | New features beyond the current plan |
-| `finishing-a-development-branch` | When all tasks pass |
+---
 
-### Stack (read before touching that layer)
+## 3. Navigation Router (Where to find what)
 
-| Layer | Skills |
-|-------|--------|
-| Supabase / Postgres | `supabase`, `supabase-postgres-best-practices` |
-| Stripe | `stripe-best-practices`, `stripe-projects` |
-| Trigger.dev | **`trigger-setup`, `trigger-config`, `trigger-tasks`, `trigger-agents`, `trigger-realtime`, `trigger-cost-savings`** — read all six together; blueprints in `docs/implementation/TRIGGER_TASKS.ts` |
-| Gemini / AI | `gemini-api-dev`, `gemini-interactions-api`, `prompt-engineering-patterns` |
-| Next.js / React | `vercel-react-best-practices` (+ workspace `AGENTS.md` React rules) |
-| Enrichment data | `docs/implementation/ENRICHMENT_DATA.md` |
-| Workspace UI | `frontend-design` |
-| Marketing SEO | `nextjs-seo` |
-| Manual QA (post-MVP optional) | `agent-browser` — not required for MVP; no Playwright CI |
+When working on a task, refer to these guides:
 
-### Discover more skills
+*   **Product Vision:** Refer to [VISION.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/VISION.md) — **source of truth** for product direction.
+*   **App Status:** Refer to [STATUS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/STATUS.md) for deployment state and known gaps.
+*   **Operator setup (keys, deploy):** [SETUP_GUIDE.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/SETUP_GUIDE.md) — **§5** has step-by-step signup for every enrichment API key.
+*   **Launch checklist:** [LAUNCH_CHECKLIST.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/LAUNCH_CHECKLIST.md) — E2E smoke before first real user.
+*   **Developer Guide:** Start with [README.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/README.md) for the active task workflow.
+*   **Coding & Math Conventions:** See [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
+*   **Architecture & Data Flow:** Detailed diagrams are in [ARCHITECTURE.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ARCHITECTURE.md) and [TECHNICAL_DESIGN.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TECHNICAL_DESIGN.md).
+*   **Database Schema & setup:** See [schema/supabase-schema-migration.sql](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/schema/supabase-schema-migration.sql) and [DATABASE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/DATABASE_SETUP.md).
+*   **Enrichment Data & Cache Strategy:** See [ENRICHMENT_DATA.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENRICHMENT_DATA.md). Registry: `lib/enrichment/source-registry.ts` (**20 sources**). Runtime: `lib/enrichment/production-provider.ts`. Tier-1 cron: `lib/enrichment/tier1-refresh.ts`.
+*   **Environment variables:** [ENV_VARS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENV_VARS.md) — **all enrichment keys are required** at launch (`lib/env.ts` throws if missing).
+*   **Trigger.dev Blueprints:** Refer to [TRIGGER_TASKS.ts](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TRIGGER_TASKS.ts).
+*   **Stripe Products:** See [STRIPE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/STRIPE_SETUP.md).
+
+---
+
+## 4. Agent Skills & Superpowers Protocol
+
+All agents must follow the **Superpowers protocol** when operating in this repository:
+THE AGENT MUST LOOK AT ALL SKILLS, IF ANY ARE USEFUL AT ALL AND WOULD PROVIDE ATLEAST 10% BENEFIT TO WORK, THE SKILL MUST BE READ AND USED.
+
+1.  **Instruction Priority:**
+    1.  *User Explicit Rules* (CLAUDE.md, GEMINI.md, AGENTS.md, direct requests) — Highest priority.
+    2.  *Superpowers Skills* — Override default system behavior.
+    3.  *Default System Prompt* — Lowest priority.
+2.  **Strict Skill Check:**
+    You **must** search the skills catalog in [SKILLS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/SKILLS.md) and invoke matching skills under `.agents/skills/<name>/SKILL.md` before taking action.
+3.  **Core Process Skills:**
+    *   [using-superpowers](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/using-superpowers/SKILL.md): Read at session start.
+    *   [subagent-driven-development](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/subagent-driven-development/SKILL.md): Launch one fresh subagent per plan task with multi-stage reviews.
+    *   [test-driven-development](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/test-driven-development/SKILL.md): Write failing tests, verify failure, write minimal implementation, verify pass.
+    *   [verification-before-completion](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/verification-before-completion/SKILL.md): Run build and tests before claiming success.
+    *   [systematic-debugging](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/.agents/skills/systematic-debugging/SKILL.md): Use when encountering bugs or test failures.
+
+---
+
+## 5. Command Quick-Reference
+
+### RTK (Rust Token Killer)
+To save dev-operation tokens, use the global `rtk` proxy wrapper:
+```bash
+rtk gain              # Show token savings analytics
+rtk gain --history    # Show command usage history with savings
+rtk discover          # Analyze history for missed optimization opportunities
+rtk proxy <cmd>       # Execute raw command without filtering (debug only)
+```
+*Note: Git status, logs, and other commands are automatically proxied via the Claude Code hook.*
+
+### Standard Projects Commands
+```bash
+npm install --legacy-peer-deps   # Resolve peer conflicts
+npm run dev                      # Run dev server locally
+npm run build                    # Build production bundle (required before deploy)
+npm run lint                     # Run linter
+npx vitest run                   # Run automated tests
+```
+
+---
+
+## 6. Enrichment (agent code map)
+
+**Policy:** Cache-first reads; live APIs on paid-report cache miss. Teaser = cache only (no Tier 3 live calls). Walk Score is **permanently excluded**.
+
+| Concern | Path |
+|---------|------|
+| Source registry (20 ids) | `lib/enrichment/source-registry.ts` |
+| Paid-report provider | `lib/enrichment/production-provider.ts` |
+| Teaser (cache-only) | `lib/enrichment/teaser-enrichment.ts` |
+| Cache read/write | `lib/enrichment/cache.ts`, `lib/enrichment/cache-keys.ts` |
+| Tier-1 monthly ingest | `lib/enrichment/tier1-refresh.ts` → Trigger `refresh-enrichment-cache` |
+| Tax/COL for rankings | `lib/enrichment/resolve-offer-math-context.ts` → workspace page + `offer-rankings.ts` |
+| Report snapshot math | `lib/reports/build-snapshot.ts` (`resolveAdjustedValue` uses enrichment tax + COL) |
+| Commute auto-fill | `lib/enrichment/providers/google-maps.ts` → `app/(app)/workspace/actions.ts` |
+| Salary fallback chain | Apify Levels → BLS OEWS → Census ACS proxy (`bls-oews.ts`, `census-acs.ts`) |
+| Company health extras | Apify + `lib/enrichment/providers/sec-edgar.ts` |
+
+**Required env vars (also on Trigger.dev):** `API_NINJAS_KEY`, `APIFY_TOKEN`, `BLS_API_KEY`, `FBI_CRIME_API_KEY`, `EPA_AIRNOW_API_KEY`, `FINNHUB_API_KEY`, `GOOGLE_MAPS_API_KEY`. Signup: [SETUP_GUIDE.md §5](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/SETUP_GUIDE.md#5-enrichment-api-keys).
+
+**Deferred v1 (do not claim as live without implementing):** ZORI, Redfin, CareerOneStop, standalone WARN ingest — see [SETUP_GUIDE.md § enrichment sources not wired](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/SETUP_GUIDE.md#enrichment-sources-not-wired-and-why). Reason is engineering priority / overlap, not monthly SaaS cost.
+
+**Before first paid report in a new environment:** run Trigger task `refresh-enrichment-cache` once to prime `enrichment_cache`.
+
+---
+
+## 7. Verification gate (required before claiming done)
 
 ```bash
-npx skills find <query>   # e.g. supabase, vitest, nextjs
+npm test
+npm run build
 ```
 
-See `.agents/skills/find-skills/SKILL.md`. Prefer official sources (vercel-labs, supabase, stripe, triggerdotdev, google-gemini) with high install counts on [skills.sh](https://skills.sh/).
-
-## Current codebase (phase 1)
-
-Marketing homepage with interactive demo map, static negotiation/AI previews, waitlist API stub, and legal pages.
-
-```
-app/           routes, metadata, api/waitlist
-components/    page sections; client islands for map + forms
-lib/           personas, map profiles, SEO helpers, demo copy
-public/        llms.txt
-```
-
-**Home flow:** Navbar → Hero → Persona map → How it works → Negotiation demo → AI export demo → FAQ → Waitlist → Footer.
-
-Phase 2+ (per PRD) adds auth, workspace, offer parsing, reports, and negotiation under `app/(app)/` **without changing** the existing marketing homepage or demo.
-
-## Persistent product rules
-
-- **Brand:** "What's My Offer" in user-facing copy (domain may be `whatsmyoffer.app`)
-- **Adjusted Value:** `gross + tax + COL + benefits + flex` — see `docs/implementation/CONVENTIONS.md`
-- **US-only** in v1
-- **Not financial advice** — modeled estimates; say so in copy
-- **No scroll-snap / full-viewport section layouts**
-- **Minimal edits** — match existing style; no unrelated refactors
-
-## Commands
-
-```bash
-npm install --legacy-peer-deps   # react-simple-maps peer conflict
-npm run dev
-npm run build                    # required before deploy
-npm run lint
-npx vercel --prod
-```
-
-## Key Engineering & Product Patterns
-
-### 1. Demo Data & Math Validation
-- **Mathematical Reconciliation**: We use a validation script (`scripts/verify-demo-math.mjs`) to assert that the sum of adjustments reconciles exactly to the adjusted total (`grossPackage + sum(adjustments) === adjustedValue`) across all 23 pins in both `lib/data.ts` and `lib/map-data.ts`.
-- **Pre-Commit Requirement**: If you change any compensation, tax, COL, or benefits figures, you **must** run `node scripts/verify-demo-math.mjs` and verify it outputs `All 23 pins reconcile. ✅` with exit code 0.
-
-### 2. Map Pin Overlap Prevention
-- **Base Projections**: All cities use precise longitude/latitude coordinates from `lib/city-coordinates.ts` to project correctly.
-- **Pixel-Space Offsets**: Rather than shifting coordinate degrees (which risks pushing pins off-land or breaking the Albers USA projection bounds), duplicate city locations use an `occurrenceIndex` tracked in `buildPinEntries` (see `components/UsOfferMap.tsx`). Subsequent pins in the same city are offset in SVG pixel space (`x += occurrenceIndex * 112`, `y += occurrenceIndex * 15`). This renders label bubbles side-by-side cleanly.
-
-### 3. Dynamic Priority Sliders
-- **Tailored Sliders**: Sliders are dynamic per-persona (e.g. Zoe K. gets "Prestige & Career Runway" and "Mentorship & Network", whereas Marcus T. gets "Family & School Quality" and "Healthcare & Benefits"). Interactive UI renders these directly from the `priorities` array in `lib/data.ts`.
-
-### 4. Recommendation & Next Steps Logic
-- **Value-Driven Best Fit**: The `kind: "best"` (recommended) pin is **not** necessarily the highest adjusted value. It is selected based on the persona's non-financial priorities (e.g. Marcus chooses Verona WI/Epic at $116.1k over Remote at $126.8k due to family priorities).
-- **Next Steps Field**: Every pin in `lib/data.ts` has a `nextStep` string containing actionable next steps (negotiate, hold, leverage, decline) that renders in a stylized card in the sidebar breakdown panel.
-
-## Before finishing work
-
-- `npm run build` and `npm run lint` pass
-- If offer/map/copy numbers changed: reconcile per `docs/implementation/CONVENTIONS.md` and verify math passes
-- If routes or metadata changed: update sitemap and `public/llms.txt`
-
-## Status
-
-See `docs/STATUS.md` for current deploy state and open items.
+Manual smoke: [LAUNCH_CHECKLIST.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/LAUNCH_CHECKLIST.md) §6.

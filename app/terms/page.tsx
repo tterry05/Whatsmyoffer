@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ArrowLeft, FileText } from "lucide-react";
+import { ArrowLeft, FileText } from "@/components/seo/SeoIcons";
 import { Footer } from "@/components/Footer";
 import { pageMetadata } from "@/lib/seo";
 
