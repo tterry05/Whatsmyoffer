@@ -1,0 +1,627 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>What's My Offer — Current State &amp; Vision</title>
+  <style>
+    :root {
+      --bg: #0f1419;
+      --surface: #1a2332;
+      --surface2: #243044;
+      --text: #e8edf4;
+      --muted: #94a3b8;
+      --accent: #38bdf8;
+      --accent2: #a78bfa;
+      --success: #34d399;
+      --warn: #fbbf24;
+      --gap: #f87171;
+      --radius: 12px;
+      --font: "Segoe UI", system-ui, -apple-system, sans-serif;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--font);
+      background: var(--bg);
+      color: var(--text);
+      line-height: 1.6;
+      font-size: 16px;
+    }
+    .hero {
+      background: linear-gradient(135deg, #1e3a5f 0%, #0f1419 50%, #1a1a2e 100%);
+      padding: 3rem 1.5rem 4rem;
+      text-align: center;
+      border-bottom: 1px solid var(--surface2);
+    }
+    .hero h1 { font-size: clamp(1.75rem, 4vw, 2.5rem); font-weight: 700; margin-bottom: 0.5rem; }
+    .hero .tagline { color: var(--muted); max-width: 42rem; margin: 0 auto 1.5rem; }
+    .badge-row { display: flex; flex-wrap: wrap; gap: 0.5rem; justify-content: center; }
+    .badge {
+      background: var(--surface2);
+      padding: 0.35rem 0.85rem;
+      border-radius: 999px;
+      font-size: 0.8rem;
+      color: var(--accent);
+      border: 1px solid rgba(56, 189, 248, 0.25);
+    }
+    .badge.warn { color: var(--warn); border-color: rgba(251, 191, 36, 0.3); }
+    main { max-width: 960px; margin: 0 auto; padding: 2rem 1.25rem 4rem; }
+    section { margin-bottom: 3rem; }
+    h2 {
+      font-size: 1.35rem;
+      margin-bottom: 1rem;
+      padding-bottom: 0.5rem;
+      border-bottom: 2px solid var(--surface2);
+      color: var(--accent);
+    }
+    h3 { font-size: 1.05rem; margin: 1.25rem 0 0.6rem; color: var(--accent2); }
+    p { margin-bottom: 0.85rem; color: var(--text); }
+    .muted { color: var(--muted); font-size: 0.9rem; }
+    .card {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.25rem 1.5rem;
+      margin-bottom: 1rem;
+      border: 1px solid var(--surface2);
+    }
+    .card.highlight { border-color: rgba(56, 189, 248, 0.4); }
+    .grid-2 { display: grid; gap: 1rem; }
+    @media (min-width: 640px) { .grid-2 { grid-template-columns: 1fr 1fr; } }
+    .stat-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(140px, 1fr));
+      gap: 0.75rem;
+      margin: 1rem 0;
+    }
+    .stat {
+      background: var(--surface2);
+      border-radius: 8px;
+      padding: 1rem;
+      text-align: center;
+    }
+    .stat .num { font-size: 1.75rem; font-weight: 700; color: var(--accent); }
+    .stat .label { font-size: 0.75rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.04em; }
+    .mermaid-wrap {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1rem;
+      overflow-x: auto;
+      margin: 1rem 0;
+      border: 1px solid var(--surface2);
+    }
+    .progress-item { margin-bottom: 1rem; }
+    .progress-label {
+      display: flex;
+      justify-content: space-between;
+      font-size: 0.9rem;
+      margin-bottom: 0.35rem;
+    }
+    .progress-bar {
+      height: 8px;
+      background: var(--surface2);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+    .progress-fill {
+      height: 100%;
+      border-radius: 4px;
+      transition: width 0.6s ease;
+    }
+    .fill-high { background: linear-gradient(90deg, var(--success), #6ee7b7); }
+    .fill-mid { background: linear-gradient(90deg, var(--warn), #fcd34d); }
+    .fill-low { background: linear-gradient(90deg, var(--gap), #fca5a5); }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 0.88rem;
+      margin: 1rem 0;
+    }
+    th, td {
+      padding: 0.6rem 0.75rem;
+      text-align: left;
+      border-bottom: 1px solid var(--surface2);
+    }
+    th { color: var(--muted); font-weight: 600; }
+    .status-done { color: var(--success); }
+    .status-partial { color: var(--warn); }
+    .status-gap { color: var(--gap); }
+    ul { margin: 0.5rem 0 1rem 1.25rem; }
+    li { margin-bottom: 0.35rem; }
+    .toc {
+      background: var(--surface);
+      border-radius: var(--radius);
+      padding: 1.25rem;
+      margin-bottom: 2rem;
+      border: 1px solid var(--surface2);
+    }
+    .toc a { color: var(--accent); text-decoration: none; display: block; padding: 0.25rem 0; }
+    .toc a:hover { text-decoration: underline; }
+    footer {
+      text-align: center;
+      padding: 2rem;
+      color: var(--muted);
+      font-size: 0.85rem;
+      border-top: 1px solid var(--surface2);
+    }
+    .formula {
+      font-family: ui-monospace, monospace;
+      background: var(--surface2);
+      padding: 1rem;
+      border-radius: 8px;
+      font-size: 0.9rem;
+      overflow-x: auto;
+    }
+    nav.tabs {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.5rem;
+      margin-bottom: 1.5rem;
+    }
+    nav.tabs button {
+      background: var(--surface2);
+      border: 1px solid transparent;
+      color: var(--text);
+      padding: 0.5rem 1rem;
+      border-radius: 8px;
+      cursor: pointer;
+      font-size: 0.85rem;
+    }
+    nav.tabs button.active {
+      background: rgba(56, 189, 248, 0.15);
+      border-color: var(--accent);
+      color: var(--accent);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+  </style>
+</head>
+<body>
+  <header class="hero">
+    <h1>What's My Offer</h1>
+    <p class="tagline">
+      A human-readable snapshot of the application as of <strong>June 14, 2026</strong> —
+      what it does today, how it is built, and how close we are to the product vision.
+    </p>
+    <div class="badge-row">
+      <span class="badge">Pre-launch</span>
+      <span class="badge">~92% vision alignment</span>
+      <span class="badge">239 tests passing</span>
+      <span class="badge warn">Zero real users yet</span>
+    </div>
+  </header>
+
+  <main>
+    <nav class="toc">
+      <strong>On this page</strong>
+      <a href="#summary">Executive summary</a>
+      <a href="#architecture">System architecture</a>
+      <a href="#journey">User journey</a>
+      <a href="#adjusted">Adjusted Value</a>
+      <a href="#enrichment">Enrichment engine</a>
+      <a href="#trigger">Background jobs</a>
+      <a href="#vision">Vision vs reality</a>
+      <a href="#gaps">Known gaps</a>
+      <a href="#docs">Documentation map</a>
+    </nav>
+
+    <section id="summary">
+      <h2>Executive summary</h2>
+      <div class="stat-grid">
+        <div class="stat"><div class="num">6</div><div class="label">Offers max</div></div>
+        <div class="stat"><div class="num">29</div><div class="label">Data sources</div></div>
+        <div class="stat"><div class="num">10</div><div class="label">Enrichment categories</div></div>
+        <div class="stat"><div class="num">$15</div><div class="label">Decision Pass</div></div>
+      </div>
+      <div class="card highlight">
+        <p>
+          <strong>What's My Offer (WMO)</strong> helps US professionals compare their current job against up to five competing offers.
+          The product normalizes every offer into a single comparable number — <strong>Adjusted Value</strong> — by folding in taxes,
+          cost of living, benefits, commute, and dozens of external signals (company health, local economy, quality of life, and more).
+        </p>
+        <p>
+          Users get a <strong>free teaser</strong> that proves competence without giving away the full dollar story. A
+          <strong>$15 Decision Pass</strong> (90 days, 10 full reports) unlocks live enrichment, exact rankings, AI narrative,
+          negotiation scripts, and exports.
+        </p>
+        <p class="muted">
+          The app is feature-complete for a first launch but has not shipped to real users. Operator setup (API keys, Trigger deploy,
+          cache priming) is documented in SETUP_GUIDE and LAUNCH_CHECKLIST.
+        </p>
+      </div>
+    </section>
+
+    <section id="architecture">
+      <h2>System architecture</h2>
+      <p>Next.js 16 App Router on Vercel. All user mutations go through Server Actions or API routes under RLS. Privileged workflows (Stripe webhooks, Trigger.dev, enrichment cache writes) use a narrow service-role Supabase client.</p>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart TB
+  subgraph Client["Browser"]
+    MKT["Marketing /"]
+    WS["/workspace"]
+    RPT["/report"]
+  end
+
+  subgraph Vercel["Next.js 16 on Vercel"]
+    SA["Server Actions"]
+    API["API Routes"]
+    RSC["React Server Components"]
+  end
+
+  subgraph Data["Supabase Postgres"]
+    DB[(Users · Workspaces · Offers · Reports)]
+    CACHE[(enrichment_cache)]
+  end
+
+  subgraph Jobs["Trigger.dev v3"]
+    T1[generate-full-report]
+    T2[run-full-enrichment]
+    T3[refresh-enrichment-cache]
+    T4[parse-offer-ephemeral]
+  end
+
+  subgraph External["External APIs"]
+    GEM[Gemini]
+    NINJA[API Ninjas premium]
+    APIFY[Apify]
+    GOV[BLS · Census · FBI · EPA · CMS]
+    STRIPE[Stripe]
+  end
+
+  MKT --> RSC
+  WS --> SA
+  RPT --> RSC
+  SA --> DB
+  API --> DB
+  SA --> Jobs
+  API --> STRIPE
+  Jobs --> DB
+  Jobs --> CACHE
+  Jobs --> GEM
+  Jobs --> NINJA
+  Jobs --> APIFY
+  Jobs --> GOV
+        </pre>
+      </div>
+      <div class="grid-2">
+        <div class="card">
+          <h3>Runtime stack</h3>
+          <ul>
+            <li>React 19 + TypeScript + Tailwind 4</li>
+            <li>Supabase Auth (email + Google OAuth)</li>
+            <li>Stripe Checkout + webhooks</li>
+            <li>Trigger.dev v3 (Node 22 workers)</li>
+            <li>Google Gemini for parse &amp; narrative</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3>Security boundaries</h3>
+          <ul>
+            <li>RLS on all user tables</li>
+            <li>No client-side DB writes</li>
+            <li>Ephemeral parse — no stored PDFs</li>
+            <li>Service role only for webhooks &amp; jobs</li>
+          </ul>
+        </div>
+      </div>
+    </section>
+
+    <section id="journey">
+      <h2>User journey</h2>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart LR
+  A[Landing demo map] --> B[Sign up / login]
+  B --> C[Single workspace]
+  C --> D[Add offers 0–5]
+  D --> E[Gemini parse + confirm]
+  E --> F[Teaser preview]
+  F --> G{Decision Pass?}
+  G -->|No| F
+  G -->|Yes $15| H[Full report run]
+  H --> I[Snapshot + narrative]
+  I --> J[Negotiate / export]
+  J --> K[Optional hard delete]
+        </pre>
+      </div>
+      <table>
+        <thead>
+          <tr><th>Step</th><th>Vision</th><th>Today</th></tr>
+        </thead>
+        <tbody>
+          <tr><td>Map-first workspace</td><td>10× landing depth</td><td class="status-partial">Built — polish ongoing</td></tr>
+          <tr><td>Teaser paywall</td><td>Trust without full $ story</td><td class="status-done">Cache-only enrichment</td></tr>
+          <tr><td>Parse + confirm</td><td>LLM + user validation</td><td class="status-done">needs_review gate</td></tr>
+          <tr><td>Decision Pass</td><td>$15 / 90d / 10 reports</td><td class="status-done">Stripe wired</td></tr>
+          <tr><td>Full report</td><td>Live enrichment snapshot</td><td class="status-done">Trigger orchestration</td></tr>
+          <tr><td>Stale after edit</td><td>Banner + rerun CTA</td><td class="status-done">Implemented</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="adjusted">
+      <h2>Adjusted Value — the core math</h2>
+      <p>Every offer is reduced to one yearly comparable figure. Tax and COL for all 50 states come from enrichment (API Ninjas), not legacy hard-coded brackets.</p>
+      <div class="formula">adjusted = grossPackage + tax + COL + benefits + flexCommute + categoryAdjustments</div>
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+flowchart TD
+  OFF[Offer fields<br/>salary · equity · benefits · location] --> CTX[resolve-offer-math-context]
+  CTX --> TAX[API Ninjas tax<br/>per salary + state]
+  CTX --> COL[Housing bundle<br/>property tax proxy colIndex]
+  OFF --> MATH[adjusted-value.ts]
+  TAX --> MATH
+  COL --> MATH
+  MATH --> RANK[Workspace rankings]
+  MATH --> SNAP[Report snapshot]
+        </pre>
+      </div>
+    </section>
+
+    <section id="enrichment">
+      <h2>Enrichment engine</h2>
+      <p><strong>29 registered sources</strong> across 10 categories. Walk Score is permanently excluded. API Ninjas runs on a <strong>cache-first</strong> policy: read <code>enrichment_cache</code> → live API on miss → write with TTL. Tier-1 monthly cron seeds free government bulk data only — it does <em>not</em> bulk-call API Ninjas (budget safety on ~100k req/mo premium plan).</p>
+
+      <nav class="tabs" id="enrich-tabs">
+        <button type="button" class="active" data-tab="tiers">Tier model</button>
+        <button type="button" data-tab="report">Report fan-out</button>
+        <button type="button" data-tab="sources">Source list</button>
+      </nav>
+
+      <div class="tab-panel active" data-panel="tiers">
+        <div class="mermaid-wrap">
+          <pre class="mermaid">
+flowchart TB
+  subgraph T1["Tier 1 — Free bulk monthly cron"]
+    BLS[BLS OEWS · LAUS · EBS]
+    CEN[Census ACS]
+    FBI[FBI Crime]
+    EPA[EPA AirNow]
+    CMS[CMS · KFF · NCES · Commonwealth]
+  end
+
+  subgraph T2["Tier 2 — Pay-per-use scrapers"]
+    GD[Apify Glassdoor]
+    BL[Apify Blind]
+    LV[Apify Levels.fyi]
+    LO[Apify Layoffs]
+    SEC[SEC EDGAR]
+  end
+
+  subgraph T3["Tier 3 — On-demand cache-first"]
+    AN[API Ninjas 11 endpoints]
+    FH[Finnhub news]
+    GM[Google Maps commute]
+    NOM[Nominatim geocode]
+  end
+
+  T1 --> CACHE[(enrichment_cache)]
+  T3 --> CACHE
+  T2 --> CACHE
+  CACHE --> TEASER[Teaser — cache only]
+  CACHE --> PAID[Paid report — cache miss → live]
+        </pre>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-panel="report">
+        <div class="mermaid-wrap">
+          <pre class="mermaid">
+sequenceDiagram
+  participant U as User
+  participant N as Next.js
+  participant T as Trigger.dev
+  participant C as enrichment_cache
+  participant A as APIs
+
+  U->>N: Purchase + run full report
+  N->>T: generate-full-report
+  T->>T: run-full-enrichment per category
+  loop Each API Ninjas key
+    T->>C: cache lookup
+    alt cache hit
+      C-->>T: cached payload
+    else cache miss
+      T->>A: live API Ninjas call
+      A-->>T: response
+      T->>C: write with TTL
+    end
+  end
+  T->>T: build snapshot + Gemini narrative
+  T-->>N: immutable report row
+  N-->>U: Full report UI
+        </pre>
+        </div>
+      </div>
+
+      <div class="tab-panel" data-panel="sources">
+        <table>
+          <thead><tr><th>Category</th><th>Primary providers</th></tr></thead>
+          <tbody>
+            <tr><td>tax</td><td>API Ninjas income tax + sales tax</td></tr>
+            <tr><td>cost_of_living</td><td>API Ninjas property tax, mortgage, sales tax</td></tr>
+            <tr><td>salary_benchmark</td><td>Apify Levels → BLS OEWS → Census ACS</td></tr>
+            <tr><td>company_health</td><td>Apify + SEC + API Ninjas earnings &amp; insider</td></tr>
+            <tr><td>news_macro</td><td>Finnhub + API Ninjas inflation &amp; rates</td></tr>
+            <tr><td>benefits_benchmark</td><td>BLS EBS + KFF (tier-1)</td></tr>
+            <tr><td>local_economy</td><td>Housing bundle + BLS LAUS + Census</td></tr>
+            <tr><td>quality_of_life</td><td>FBI + EPA + API Ninjas air fallback</td></tr>
+            <tr><td>healthcare_access</td><td>CMS state + API Ninjas hospitals</td></tr>
+            <tr><td>schools_family</td><td>NCES state proxy (tier-1)</td></tr>
+            <tr><td>commute</td><td>Google Distance Matrix</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+
+    <section id="trigger">
+      <h2>Background jobs (Trigger.dev)</h2>
+      <p>Production deploy: <code>proj_vtgennzccqhsbczjmiiq</code>, Node 22 runtime. Eight task definitions under <code>trigger/</code>.</p>
+      <table>
+        <thead><tr><th>Task</th><th>Purpose</th></tr></thead>
+        <tbody>
+          <tr><td><code>generate-full-report</code></td><td>Orchestrates enrichment + snapshot + narrative</td></tr>
+          <tr><td><code>run-full-enrichment</code></td><td>Per-category fan-out with dedupe</td></tr>
+          <tr><td><code>fetch-enrichment-category</code></td><td>Single category worker</td></tr>
+          <tr><td><code>refresh-enrichment-cache</code></td><td>Monthly tier-1 gov/bulk ingest (no API Ninjas bulk)</td></tr>
+          <tr><td><code>refresh-company-scrapes</code></td><td>Apify company data refresh</td></tr>
+          <tr><td><code>parse-offer-ephemeral</code></td><td>Gemini parse without persisting raw text</td></tr>
+          <tr><td><code>generate-negotiation-script</code></td><td>Does not consume report quota</td></tr>
+          <tr><td><code>generate-ai-export</code></td><td>Export summary; no quota</td></tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section id="vision">
+      <h2>Vision vs reality</h2>
+      <p>Compared against <a href="VISION.md" style="color:var(--accent)">VISION.md</a> (source of truth). Overall alignment: <strong>~92%</strong>.</p>
+
+      <div class="card" id="alignment-card">
+        <div class="progress-item">
+          <div class="progress-label"><span>Adjusted Value + 50-state tax/COL</span><span>95%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-high" style="width:95%"></div></div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-label"><span>Enrichment depth (15–20+ sources)</span><span>90%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-high" style="width:90%"></div></div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-label"><span>Teaser / paywall trust model</span><span>88%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-high" style="width:88%"></div></div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-label"><span>Map-first workspace (10× landing)</span><span>75%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-mid" style="width:75%"></div></div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-label"><span>Deep field capture (columns not JSONB)</span><span>85%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-high" style="width:85%"></div></div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-label"><span>Report snapshots + stale UX</span><span>92%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-high" style="width:92%"></div></div>
+        </div>
+        <div class="progress-item">
+          <div class="progress-label"><span>Operator / CI production readiness</span><span>70%</span></div>
+          <div class="progress-bar"><div class="progress-fill fill-mid" style="width:70%"></div></div>
+        </div>
+      </div>
+
+      <div class="mermaid-wrap">
+        <pre class="mermaid">
+quadrantChart
+  title Vision pillar strength
+  x-axis Low effort remaining --> High effort remaining
+  y-axis Not started --> Shipped
+  quadrant-1 Polish zone
+  quadrant-2 Ship ready
+  quadrant-3 Future
+  quadrant-4 Build zone
+  Tax COL math: [0.2, 0.95]
+  Enrichment 29 sources: [0.35, 0.9]
+  Teaser paywall: [0.3, 0.88]
+  Map workspace UX: [0.55, 0.75]
+  Trigger deploy CI: [0.6, 0.7]
+  BEA RPP COL: [0.85, 0.1]
+  Realtime progress UI: [0.7, 0.2]
+        </pre>
+      </div>
+    </section>
+
+    <section id="gaps">
+      <h2>Known gaps &amp; deferred v1</h2>
+      <div class="grid-2">
+        <div class="card">
+          <h3 class="status-gap">Not wired yet</h3>
+          <ul>
+            <li>BEA RPP — stronger metro COL than property-tax proxy</li>
+            <li>Zillow ZORI / Redfin bulk ingest</li>
+            <li>CareerOneStop (separate DOL creds)</li>
+            <li>Standalone WARN ingest (Apify Layoffs covers signal)</li>
+            <li>Trigger Realtime progress in workspace UI</li>
+            <li>GitHub Actions <code>deploy-trigger</code> in CI</li>
+          </ul>
+        </div>
+        <div class="card">
+          <h3 class="status-partial">Polish / operator</h3>
+          <ul>
+            <li>First real-user E2E smoke (LAUNCH_CHECKLIST)</li>
+            <li>Map workspace depth vs landing “10×” bar</li>
+            <li>Filing status from workspace → tax calculator</li>
+            <li>Paycheck withholding UI (vision stretch)</li>
+            <li>syncEnvVars on CI — verify all 11 keys sync</li>
+          </ul>
+        </div>
+      </div>
+      <div class="card">
+        <h3 class="status-done">Explicit non-goals (correctly out of scope)</h3>
+        <ul>
+          <li>Multiple workspaces per user (recruiter mode later)</li>
+          <li>Subscription / report top-ups</li>
+          <li>Mobile workspace (desktop required)</li>
+          <li>International offers</li>
+          <li>Walk Score</li>
+        </ul>
+      </div>
+    </section>
+
+    <section id="docs">
+      <h2>Documentation map</h2>
+      <table>
+        <thead><tr><th>Document</th><th>Role</th></tr></thead>
+        <tbody>
+          <tr><td><code>docs/VISION.md</code></td><td>Product vision — source of truth</td></tr>
+          <tr><td><code>docs/CURRENT_STATE.html</code></td><td>This page — overview + diagrams</td></tr>
+          <tr><td><code>docs/STATUS.md</code></td><td>Shipped vs gap checklist</td></tr>
+          <tr><td><code>docs/SETUP_GUIDE.md</code></td><td>Operator setup, API key signup §5</td></tr>
+          <tr><td><code>docs/LAUNCH_CHECKLIST.md</code></td><td>Pre-launch E2E smoke</td></tr>
+          <tr><td><code>docs/implementation/ENRICHMENT_DATA.md</code></td><td>Provider registry + cache policy</td></tr>
+          <tr><td><code>AGENTS.md</code></td><td>Agent router + verification gate</td></tr>
+        </tbody>
+      </table>
+    </section>
+  </main>
+
+  <footer>
+    Generated for What's My Offer · Open this file in a browser (network required for Mermaid diagrams) · Last updated 2026-06-14
+  </footer>
+
+  <script type="module">
+    import mermaid from "https://cdn.jsdelivr.net/npm/mermaid@11/dist/mermaid.esm.min.mjs";
+    mermaid.initialize({
+      startOnLoad: true,
+      theme: "dark",
+      themeVariables: {
+        primaryColor: "#1a2332",
+        primaryTextColor: "#e8edf4",
+        primaryBorderColor: "#38bdf8",
+        lineColor: "#94a3b8",
+        secondaryColor: "#243044",
+        tertiaryColor: "#0f1419"
+      }
+    });
+
+    document.querySelectorAll("#enrich-tabs button").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const tab = btn.dataset.tab;
+        document.querySelectorAll("#enrich-tabs button").forEach((b) => b.classList.toggle("active", b === btn));
+        document.querySelectorAll("[data-panel]").forEach((p) => p.classList.toggle("active", p.dataset.panel === tab));
+      });
+    });
+
+    const observer = new IntersectionObserver((entries) => {
+      entries.forEach((e) => {
+        if (e.isIntersecting) {
+          e.target.querySelectorAll(".progress-fill").forEach((bar) => {
+            const w = bar.style.width;
+            bar.style.width = "0";
+            requestAnimationFrame(() => { bar.style.width = w; });
+          });
+        }
+      });
+    }, { threshold: 0.3 });
+    const card = document.getElementById("alignment-card");
+    if (card) observer.observe(card);
+  </script>
+</body>
+</html>

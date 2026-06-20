@@ -7,11 +7,11 @@ This repository is the **full What's My Offer application** — marketing site a
 | Phase | Scope | Status |
 |-------|-------|--------|
 | Marketing | Homepage, demo personas, SEO guides/compare pages, legal | **Shipped** — evolves with product ([`VISION.md`](../VISION.md)) |
-| Core product | Supabase Auth, workspaces, offers, ephemeral parse, teaser reports | **Shipped** — single-workspace model **not yet enforced** |
-| Monetization & reports | Decision Pass (Stripe), full reports (Trigger.dev), enrichment pipeline | **Shipped** — enrichment depth **gap** vs vision |
+| Core product | Supabase Auth, workspaces, offers, ephemeral parse, teaser reports | **Shipped** — single-workspace enforced |
+| Monetization & reports | Decision Pass (Stripe), full reports (Trigger.dev), enrichment pipeline | **Shipped** — 29 sources, API Ninjas cache-first |
 | Post-offer tools | Negotiation scripts, AI export, account deletion, stale report warnings | **Shipped** |
-| Workspace UX v2 | Map-first dashboard, 8-category priority sliders, weighted adjusted value | **Partial** — map exists; not map-first or 10× landing ([`STATUS.md`](../STATUS.md)) |
-| Enrichment v3 | 15–20+ sources, cron ingest, no Walk Score, no seed TS files | **Planned** — see enrichment rebuild spec |
+| Workspace UX v2 | Map-first dashboard, 8-category priority sliders, weighted adjusted value | **Partial** — map exists; not yet 10× landing ([`STATUS.md`](../STATUS.md)) |
+| Enrichment v3 | 15–20+ sources, cron ingest, no Walk Score, no seed TS files | **Shipped** — see [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md), [`CURRENT_STATE.html`](../CURRENT_STATE.html) |
 
 ## Runtime Stack
 

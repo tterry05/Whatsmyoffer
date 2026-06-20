@@ -12,17 +12,20 @@ export interface OfferEnrichmentTarget {
   companyName: string;
   city?: string | null;
   state?: string | null;
+  baseSalary?: number | null;
 }
 
 export function enrichmentDedupeKey(offer: {
   companyName: string;
   city?: string | null;
   state?: string | null;
+  baseSalary?: number | null;
 }): string {
   const company = offer.companyName.trim().toLowerCase();
   const city = (offer.city ?? "").trim().toLowerCase();
   const state = (offer.state ?? "").trim().toUpperCase();
-  return `${company}||${city}||${state}`;
+  const income = offer.baseSalary ?? 0;
+  return `${company}||${city}||${state}||${income}`;
 }
 
 export function buildUniqueEnrichmentContexts(
@@ -39,6 +42,7 @@ export function buildUniqueEnrichmentContexts(
         city: offer.city ?? undefined,
         state: offer.state ?? undefined,
         familyPriority,
+        income: offer.baseSalary ?? undefined,
       });
     }
   }

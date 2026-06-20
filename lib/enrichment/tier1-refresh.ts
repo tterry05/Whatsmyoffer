@@ -1,15 +1,11 @@
-import { fetchCityCostOfLiving, fetchStateIncomeTax } from "@/lib/enrichment/api-ninjas";
 import { writeEnrichmentCache } from "@/lib/enrichment/cache";
 import {
   benefitsBenchmarkCacheKey,
-  costOfLivingCacheKey,
   enrichmentDataYear,
   healthcareAccessCacheKey,
-  localEconomyCacheKey,
   qualityOfLifeCacheKey,
   salaryBenchmarkCacheKey,
   schoolsFamilyCacheKey,
-  taxCacheKey,
 } from "@/lib/enrichment/cache-keys";
 import {
   buildHealthcareAccessPayload,
@@ -26,6 +22,8 @@ import { logger } from "@/lib/logging/logger";
 
 const DEFAULT_SALARY_FOR_TAX = 120_000;
 const DEFAULT_ROLE = "software engineer";
+
+// API Ninjas calls are live-on-report with cache-first TTL — not bulk-loaded in cron.
 
 function ttlDays(days: number): Date {
   const expires = new Date();
@@ -73,64 +71,8 @@ export async function refreshTier1EnrichmentCache(): Promise<{
   }
 
   let taxRows = 0;
-  for (const state of states) {
-    const live = await fetchStateIncomeTax({ state, income: DEFAULT_SALARY_FOR_TAX });
-    await writeEnrichmentCache({
-      cacheKey: taxCacheKey(state),
-      provider: "api-ninjas",
-      category: "tax",
-      sourceVersion: String(enrichmentDataYear()),
-      confidence: 0.85,
-      payload: {
-        state: live.state,
-        income: live.income,
-        stateIncomeTaxRate: live.stateIncomeTaxRate,
-        totalEffectiveRate: live.totalEffectiveRate,
-        totalTax: live.totalTax,
-      },
-      expiresAt: ttlDays(365),
-    });
-    taxRows += 1;
-  }
-
   let colRows = 0;
   let localEconomyRows = 0;
-  for (const location of locations.values()) {
-    const live = await fetchCityCostOfLiving(location);
-    await writeEnrichmentCache({
-      cacheKey: costOfLivingCacheKey(location.city, location.state),
-      provider: "api-ninjas",
-      category: "cost_of_living",
-      sourceVersion: String(enrichmentDataYear()),
-      confidence: 0.8,
-      payload: {
-        city: live.city,
-        state: live.state,
-        colIndex: live.colIndex,
-        housingIndex: live.housingIndex,
-      },
-      expiresAt: ttlDays(30),
-    });
-    colRows += 1;
-
-    await writeEnrichmentCache({
-      cacheKey: localEconomyCacheKey(location.city, location.state),
-      provider: "derived-col-index",
-      category: "local_economy",
-      sourceVersion: String(enrichmentDataYear()),
-      confidence: 0.65,
-      payload: {
-        city: live.city,
-        state: live.state,
-        colIndex: live.colIndex,
-        housingIndex: live.housingIndex,
-        laborMarketSignal:
-          live.colIndex >= 120 ? "high_cost_growth_market" : "moderate_cost_market",
-      },
-      expiresAt: ttlDays(30),
-    });
-    localEconomyRows += 1;
-  }
 
   let salaryRows = 0;
   const salaryLocations = locations.size > 0

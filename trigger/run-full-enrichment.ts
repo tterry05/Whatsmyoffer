@@ -76,7 +76,7 @@ export const runFullEnrichmentTask = schemaTask({
 
     const { data: offerRows, error: offerError } = await supabase
       .from("offers")
-      .select("id, company_name, city, state")
+      .select("id, company_name, city, state, base_salary")
       .eq("workspace_id", payload.workspaceId)
       .order("offer_order", { ascending: true });
 
@@ -91,6 +91,7 @@ export const runFullEnrichmentTask = schemaTask({
         companyName: row.company_name as string,
         city: row.city,
         state: row.state,
+        baseSalary: row.base_salary as number | null,
       }));
 
     if (offers.length === 0) {

@@ -7,14 +7,68 @@ import type { DataSourceRef, SourceConfidence } from "@/lib/sources/types";
 const CATALOG: Record<string, Omit<DataSourceRef, "confidence"> & { defaultConfidence: SourceConfidence }> = {
   "api-ninjas-tax": {
     id: "api-ninjas-tax",
-    label: "API Ninjas Tax",
-    url: "https://api-ninjas.com/api/tax",
+    label: "API Ninjas Income Tax Calculator",
+    url: "https://api-ninjas.com/api/incometaxcalculator",
     defaultConfidence: "verified",
   },
-  "api-ninjas-col": {
-    id: "api-ninjas-col",
-    label: "API Ninjas Cost of Living",
-    url: "https://api-ninjas.com/api/cost-of-living",
+  "api-ninjas-sales-tax": {
+    id: "api-ninjas-sales-tax",
+    label: "API Ninjas Sales Tax",
+    url: "https://api-ninjas.com/api/salestax",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-housing": {
+    id: "api-ninjas-housing",
+    label: "API Ninjas Housing Bundle",
+    url: "https://api-ninjas.com/api/propertytax",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-property-tax": {
+    id: "api-ninjas-property-tax",
+    label: "API Ninjas Property Tax",
+    url: "https://api-ninjas.com/api/propertytax",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-mortgage": {
+    id: "api-ninjas-mortgage",
+    label: "API Ninjas Mortgage Rate",
+    url: "https://api-ninjas.com/api/mortgagerate",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-earnings": {
+    id: "api-ninjas-earnings",
+    label: "API Ninjas Earnings",
+    url: "https://api-ninjas.com/api/earnings",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-insider": {
+    id: "api-ninjas-insider",
+    label: "API Ninjas Insider Trading",
+    url: "https://api-ninjas.com/api/insidertrading",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-macro": {
+    id: "api-ninjas-macro",
+    label: "API Ninjas Inflation & Interest Rates",
+    url: "https://api-ninjas.com/api/inflation",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-air-quality": {
+    id: "api-ninjas-air-quality",
+    label: "API Ninjas Air Quality",
+    url: "https://api-ninjas.com/api/airquality",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-hospitals": {
+    id: "api-ninjas-hospitals",
+    label: "API Ninjas Hospitals",
+    url: "https://api-ninjas.com/api/hospitals",
+    defaultConfidence: "verified",
+  },
+  "api-ninjas-geocode": {
+    id: "api-ninjas-geocode",
+    label: "API Ninjas Geocoding",
+    url: "https://api-ninjas.com/api/geocoding",
     defaultConfidence: "verified",
   },
   "api-ninjas": {

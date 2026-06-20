@@ -22,7 +22,7 @@ Copy [`.env.example`](../.env.example). **All keys below are required** for paid
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY` | Client auth |
 | `SUPABASE_SERVICE_ROLE_KEY` | Server + Trigger + cache |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Parse + narratives |
-| `API_NINJAS_KEY` | Tax + COL (all states) |
+| `API_NINJAS_KEY` | Premium tax, housing, company financials, macro |
 | `APIFY_TOKEN` | Company scrapers |
 | `BLS_API_KEY` | Wages, unemployment, benefits |
 | `FBI_CRIME_API_KEY` | Crime (api.data.gov) |
@@ -43,7 +43,7 @@ Full reference: [`docs/implementation/ENV_VARS.md`](implementation/ENV_VARS.md)
 1. Copy server env vars into Trigger.dev → Project → Environment Variables (same as `.env.local` server keys).
 2. `npm run trigger:deploy`
 3. Verify tasks: `generate-full-report`, `run-full-enrichment`, `refresh-enrichment-cache`, `refresh-company-scrapes`, `parse-offer-ephemeral`
-4. **Prime enrichment cache** (first time): Trigger dashboard → run `refresh-enrichment-cache` manually, or wait for monthly cron `0 6 1 * *` UTC.
+4. **Prime tier-1 cache** (first time): run `refresh-enrichment-cache` — seeds BLS/FBI/EPA/KFF/NCES bulk data. **API Ninjas rows fill on first paid report** (cache-first; not bulk-loaded by cron).
 
 Local dev: `npm run dev:local` (Next + Trigger worker + Stripe webhook).
 

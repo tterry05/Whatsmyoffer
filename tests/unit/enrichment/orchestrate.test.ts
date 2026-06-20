@@ -7,7 +7,7 @@ import {
 import { ALL_ENRICHMENT_CATEGORIES } from "@/lib/enrichment/providers";
 
 describe("enrichment orchestration", () => {
-  it("dedupes offers with the same company and location", () => {
+  it("dedupes offers with the same company, location, and salary", () => {
     const keyA = enrichmentDedupeKey({
       companyName: "Acme",
       city: "Austin",
@@ -19,6 +19,22 @@ describe("enrichment orchestration", () => {
       state: "tx",
     });
     expect(keyA).toBe(keyB);
+  });
+
+  it("does not dedupe offers with different salaries", () => {
+    const keyA = enrichmentDedupeKey({
+      companyName: "Acme",
+      city: "Austin",
+      state: "TX",
+      baseSalary: 120_000,
+    });
+    const keyB = enrichmentDedupeKey({
+      companyName: "Acme",
+      city: "Austin",
+      state: "TX",
+      baseSalary: 180_000,
+    });
+    expect(keyA).not.toBe(keyB);
   });
 
   it("builds one batch item per category per unique context", () => {

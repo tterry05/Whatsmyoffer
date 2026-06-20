@@ -2,34 +2,37 @@
 
 **Status:** **v1 provider registry locked** (§11). Architecture and access model locked: `enrichment_cache` is **backend-only** — users never read it; Trigger.dev and privileged server paths use the service role.
 
-**Runtime reality (2026-06-13):** `lib/enrichment/production-provider.ts` + tier-1 cron. Registry: `lib/enrichment/source-registry.ts` (**20 sources**).
+**Runtime reality (2026-06-14):** `lib/enrichment/production-provider.ts` + tier-1 cron. Registry: `lib/enrichment/source-registry.ts` (**29 sources**). API Ninjas: `lib/enrichment/sources/api-ninjas/` with **cache-first** reads (`fetchApiNinjasWithCache`).
 
 | Category | Live provider(s) | Env var | Notes |
 |----------|------------------|---------|-------|
-| `tax` | API Ninjas income tax | `API_NINJAS_KEY` | Cached; feeds Adjusted Value for all states |
-| `cost_of_living` | API Ninjas COL | `API_NINJAS_KEY` | Cached |
+| `tax` | API Ninjas income tax calculator (+ sales tax in housing bundle) | `API_NINJAS_KEY` | Per-offer `base_salary`; TTL 90d; includes FICA on premium |
+| `cost_of_living` | API Ninjas property tax + sales tax + mortgage rate | `API_NINJAS_KEY` | `colIndex` from property-tax proxy; TTL 30d composite |
 | `salary_benchmark` | Apify Levels.fyi → BLS OEWS → Census ACS proxy | `APIFY_TOKEN`, `BLS_API_KEY` | Levels preferred; honest fallback labels |
-| `company_health` | Apify Glassdoor, Blind, Layoffs + SEC EDGAR | `APIFY_TOKEN` | EDGAR is free, no key |
-| `news_macro` | Finnhub | `FINNHUB_API_KEY` | Required |
+| `company_health` | Apify + SEC EDGAR + API Ninjas earnings & insider | `APIFY_TOKEN`, `API_NINJAS_KEY` | Public tickers get financials |
+| `news_macro` | Finnhub + API Ninjas inflation & interest rates | `FINNHUB_API_KEY`, `API_NINJAS_KEY` | Macro bundle cached 7d |
 | `benefits_benchmark` | BLS EBS + KFF (tier-1 ingest) | `BLS_API_KEY` | Hard-fail if BLS + cache miss |
-| `local_economy` | API Ninjas COL + BLS LAUS + Census ACS | `API_NINJAS_KEY`, `BLS_API_KEY` | Census/CMS: no key |
-| `quality_of_life` | FBI Crime + EPA AirNow + tier-1 composite | `FBI_CRIME_API_KEY`, `EPA_AIRNOW_API_KEY` | Walk Score excluded |
-| `healthcare_access` | CMS hospital count + Commonwealth (tier-1 ingest) | — | State proxy from bulk reference |
+| `local_economy` | API Ninjas housing + BLS LAUS + Census ACS | `API_NINJAS_KEY`, `BLS_API_KEY` | Census/CMS: no key |
+| `quality_of_life` | FBI Crime + EPA AirNow + API Ninjas air fallback | `FBI_CRIME_API_KEY`, `EPA_AIRNOW_API_KEY`, `API_NINJAS_KEY` | Walk Score excluded |
+| `healthcare_access` | CMS state count + API Ninjas hospitals (city) | `API_NINJAS_KEY` | Tier-1 state proxy + live city |
 | `schools_family` | NCES state proxy (tier-1 ingest) | — | Not live per-district API |
 | `commute` (offer fields) | Google Distance Matrix | `GOOGLE_MAPS_API_KEY` | When home + office addresses set |
-| `geocoding` | Nominatim (city/state) | — | Free; rate-limited |
+| `geocoding` | Nominatim + API Ninjas zip/geocode | `API_NINJAS_KEY` | Zip lookup cached 365d |
 
 ### Deferred sources (not separate modules in v1)
 
 | Source | Why deferred | Cost factor? |
 |--------|--------------|--------------|
-| **Zillow ZORI** / **Redfin** | Bulk CSV ingest pipeline not built; API Ninjas COL covers housing pressure | **No** — data is free; engineering time |
+| **Zillow ZORI** / **Redfin** | Bulk CSV ingest pipeline not built; API Ninjas housing bundle covers property tax + mortgage pressure | **No** — data is free; engineering time |
+| **BEA RPP** | Stronger metro `colIndex` than property-tax proxy; bulk ingest not built yet | **No** — free government data |
 | **CareerOneStop** | Separate DOL credentials; BLS OEWS + Census used as salary fallback | **No** — free API |
 | **WARN filings** | Layoffs.fyi via Apify already in `company_health` | **No** — duplicate signal |
 | **Walk Score** | Permanently excluded per vision | N/A |
 | **NCES/Commonwealth live** | Tier-1 writes state-level reference proxies | **No** — bulk ingest vs live API |
 
-**Pay-per-use costs at launch:** Apify (~$15–40/mo), API Ninjas (usage), Google Maps ($0–25/mo after free credit). Government keys (BLS, FBI, EPA) are free.
+**Pay-per-use costs at launch:** API Ninjas premium (~100k req/mo), Apify (~$15–40/mo), Google Maps ($0–25/mo after free credit). Government keys (BLS, FBI, EPA) are free.
+
+**API Ninjas budget policy:** Tier-1 cron does **not** bulk-call API Ninjas. Paid reports call live APIs on cache miss; `enrichment_cache` TTLs prevent repeat spend (tax 90d, housing 30d, insider 3d, mortgage 7d national).
 
 **Related docs:**
 

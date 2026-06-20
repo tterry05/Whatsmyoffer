@@ -4,8 +4,65 @@ export function enrichmentDataYear(): number {
   return DATA_YEAR;
 }
 
-export function taxCacheKey(state: string, year = DATA_YEAR): string {
-  return `tax:${state.toUpperCase()}:${year}`;
+export const DEFAULT_REFERENCE_TAX_INCOME = 120_000;
+export const DEFAULT_FILING_STATUS = "single";
+
+export function taxCacheKey(
+  state: string,
+  options?: {
+    income?: number;
+    filingStatus?: string;
+    year?: number;
+  }
+): string {
+  const year = options?.year ?? DATA_YEAR;
+  const income = options?.income ?? DEFAULT_REFERENCE_TAX_INCOME;
+  const filing = (options?.filingStatus ?? DEFAULT_FILING_STATUS).toLowerCase();
+  return `tax:${state.toUpperCase()}:${income}:${filing}:${year}`;
+}
+
+export function salesTaxCacheKey(zipOrLocation: string, year = DATA_YEAR): string {
+  return `sales_tax:${zipOrLocation.trim().toLowerCase()}:${year}`;
+}
+
+export function propertyTaxCacheKey(
+  city: string,
+  state: string,
+  year = DATA_YEAR
+): string {
+  return `property_tax:${city.trim()}:${state.toUpperCase()}:${year}`;
+}
+
+export function mortgageRateCacheKey(dateKey = "latest"): string {
+  return `mortgage_rate:${dateKey}`;
+}
+
+export function apiNinjasEarningsCacheKey(ticker: string): string {
+  return `api_ninjas:earnings:${ticker.toUpperCase()}:latest`;
+}
+
+export function apiNinjasInsiderCacheKey(ticker: string): string {
+  return `api_ninjas:insider:${ticker.toUpperCase()}:90d`;
+}
+
+export function apiNinjasMacroCacheKey(scope = "US"): string {
+  return `api_ninjas:macro:${scope}:${DATA_YEAR}`;
+}
+
+export function apiNinjasAirQualityCacheKey(city: string, state: string): string {
+  return `api_ninjas:air:${city.trim()}:${state.toUpperCase()}`;
+}
+
+export function apiNinjasHospitalsCacheKey(city: string, state: string): string {
+  return `api_ninjas:hospitals:${city.trim()}:${state.toUpperCase()}`;
+}
+
+export function geocodeCacheKey(city: string, state: string): string {
+  return `geocode:${city.trim()}:${state.toUpperCase()}`;
+}
+
+export function zipCacheKey(zip: string): string {
+  return `zip:${zip.trim()}`;
 }
 
 export function costOfLivingCacheKey(

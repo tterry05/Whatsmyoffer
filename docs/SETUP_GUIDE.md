@@ -391,7 +391,7 @@ npm install --legacy-peer-deps
 npm run dev:local
 ```
 
-`dev:local` starts **Next.js**, **Trigger.dev worker**, and **Stripe webhook forwarding** in one terminal. Prerequisites: `stripe login` once, `npx trigger login` once.
+`dev:local` starts **Next.js**, **Trigger.dev worker**, and **Stripe webhook forwarding** in one terminal. Prerequisites: `stripe login` once, `npx trigger.dev login` once.
 
 PowerShell alternative: `.\scripts\dev-local.ps1`
 
@@ -466,21 +466,34 @@ Sign in → workspace → paste offer text into parse flow (or call `POST /api/p
 
 ## 5. Enrichment API keys
 
-Paid full reports call **20 registered sources** (see [`implementation/ENRICHMENT_DATA.md`](implementation/ENRICHMENT_DATA.md)). Every key in this section is required — missing keys throw `ConfigurationError` at runtime.
+Paid full reports call **29 registered sources** (see [`implementation/ENRICHMENT_DATA.md`](implementation/ENRICHMENT_DATA.md)). Every key in this section is required — missing keys throw `ConfigurationError` at runtime.
 
 **Also copy all keys below into Trigger.dev** → Project → Environment Variables (Production + Dev).
 
-### 5.1 API Ninjas (tax + cost of living)
+### 5.1 API Ninjas (premium enrichment hub)
 
-1. [api-ninjas.com](https://api-ninjas.com/) → sign up.
+1. [api-ninjas.com](https://api-ninjas.com/) → sign up → **upgrade to premium** (~100k requests/mo).
 2. Dashboard → **API Key** → copy.
-3. Add to `.env.local`:
+3. Add to `.env.local` and Trigger.dev worker env:
 
 ```env
 API_NINJAS_KEY=...
 ```
 
-**Cost:** Freemium / pay-per-use. Results are cached in `enrichment_cache` (30-day TTL for COL, 365-day for tax). This is the source of truth for **state tax rate on all 50 states** in Adjusted Value math.
+**Used for (cache-first on paid reports):**
+
+| Endpoint family | Enrichment use |
+|-----------------|----------------|
+| Income tax calculator | Personalized tax + FICA per offer salary |
+| Property tax + sales tax + mortgage rate | Housing / COL composite |
+| Earnings + insider trading | Public company health |
+| Inflation + interest rates | Macro context in news category |
+| Air quality + hospitals | QoL / healthcare fallbacks |
+| Zip / geocoding | Location normalization |
+
+**Cost policy:** Live calls only on paid report cache miss. Tier-1 cron (`refresh-enrichment-cache`) does **not** bulk-call API Ninjas. TTLs in `lib/enrichment/sources/api-ninjas/ttl.ts`.
+
+**Code:** `lib/enrichment/sources/api-ninjas/`
 
 ### 5.2 Apify (company intelligence)
 
@@ -710,7 +723,7 @@ In Trigger.dev dashboard → your project → **Environment Variables** (Product
 One command (recommended):
 
 ```bash
-npx trigger login   # once
+npx trigger.dev login   # once
 stripe login        # once
 npm run dev:local
 ```
@@ -724,6 +737,8 @@ Without the Trigger worker, full reports stay `queued`.
 ```bash
 npm run trigger:deploy
 ```
+
+Uses the `trigger.dev` CLI (not `npx trigger` — that package does not exist). Pin matches `@trigger.dev/sdk` in `package.json`.
 
 After deploy, check the Trigger dashboard for all tasks listed in [Trigger.dev cloud environment variables](#triggerdev-cloud-environment-variables). Schedules only run in cloud after `trigger:deploy`.
 
@@ -790,7 +805,8 @@ Some sources appear in the research catalog ([`ENRICHMENT_DATA.md`](implementati
 
 | Source | Status | Why not a separate live module |
 |--------|--------|--------------------------------|
-| **Zillow ZORI** / **Redfin** | Not wired | Free bulk CSV downloads, but need a monthly download + parse + ingest pipeline. **API Ninjas COL** + tier-1 reference composites cover housing pressure for v1. |
+| **Zillow ZORI** / **Redfin** | Not wired | Free bulk CSV; need ingest pipeline. **API Ninjas housing bundle** (property tax, sales tax, mortgage) covers housing pressure for v1. |
+| **BEA RPP** | Not wired | Free government metro COL index; would improve `colIndex` vs property-tax proxy. |
 | **CareerOneStop** (DOL) | Not wired | Separate DOL API credentials (user ID + token) beyond `BLS_API_KEY`. **BLS OEWS national mean** + **Census ACS** median income are the salary fallback when Levels.fyi has no samples. |
 | **WARN layoff filings** | Not wired as standalone | **Apify Layoffs.fyi** already supplies layoff events in `company_health`. A WARN ingest would duplicate signal for extra engineering. |
 | **Walk Score** | Permanently excluded | Product decision in [`VISION.md`](VISION.md) — not used. |

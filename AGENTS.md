@@ -58,7 +58,8 @@ When working on a task, refer to these guides:
 *   **Coding & Math Conventions:** See [CONVENTIONS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/CONVENTIONS.md).
 *   **Architecture & Data Flow:** Detailed diagrams are in [ARCHITECTURE.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ARCHITECTURE.md) and [TECHNICAL_DESIGN.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TECHNICAL_DESIGN.md).
 *   **Database Schema & setup:** See [schema/supabase-schema-migration.sql](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/schema/supabase-schema-migration.sql) and [DATABASE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/DATABASE_SETUP.md).
-*   **Enrichment Data & Cache Strategy:** See [ENRICHMENT_DATA.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENRICHMENT_DATA.md). Registry: `lib/enrichment/source-registry.ts` (**20 sources**). Runtime: `lib/enrichment/production-provider.ts`. Tier-1 cron: `lib/enrichment/tier1-refresh.ts`.
+*   **Enrichment Data & Cache Strategy:** See [ENRICHMENT_DATA.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENRICHMENT_DATA.md). Registry: `lib/enrichment/source-registry.ts` (**29 sources**). API Ninjas: `lib/enrichment/sources/api-ninjas/`. Runtime: `lib/enrichment/production-provider.ts`. Tier-1 cron: `lib/enrichment/tier1-refresh.ts` (no API Ninjas bulk).
+*   **App overview (diagrams):** [CURRENT_STATE.html](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/CURRENT_STATE.html)
 *   **Environment variables:** [ENV_VARS.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/ENV_VARS.md) — **all enrichment keys are required** at launch (`lib/env.ts` throws if missing).
 *   **Trigger.dev Blueprints:** Refer to [TRIGGER_TASKS.ts](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/TRIGGER_TASKS.ts).
 *   **Stripe Products:** See [STRIPE_SETUP.md](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/implementation/STRIPE_SETUP.md).
@@ -114,7 +115,8 @@ npx vitest run                   # Run automated tests
 
 | Concern | Path |
 |---------|------|
-| Source registry (20 ids) | `lib/enrichment/source-registry.ts` |
+| Source registry (29 ids) | `lib/enrichment/source-registry.ts` |
+| API Ninjas (cache-first) | `lib/enrichment/sources/api-ninjas/` |
 | Paid-report provider | `lib/enrichment/production-provider.ts` |
 | Teaser (cache-only) | `lib/enrichment/teaser-enrichment.ts` |
 | Cache read/write | `lib/enrichment/cache.ts`, `lib/enrichment/cache-keys.ts` |
@@ -129,7 +131,7 @@ npx vitest run                   # Run automated tests
 
 **Deferred v1 (do not claim as live without implementing):** ZORI, Redfin, CareerOneStop, standalone WARN ingest — see [SETUP_GUIDE.md § enrichment sources not wired](file:///C:/Users/tommy/OneDrive/Desktop/Whatsmyoffer/docs/SETUP_GUIDE.md#enrichment-sources-not-wired-and-why). Reason is engineering priority / overlap, not monthly SaaS cost.
 
-**Before first paid report in a new environment:** run Trigger task `refresh-enrichment-cache` once to prime `enrichment_cache`.
+**Before first paid report in a new environment:** run Trigger task `refresh-enrichment-cache` once to prime **tier-1 gov/bulk** rows in `enrichment_cache`. API Ninjas rows populate on first paid report per location/ticker (cache-first).
 
 ---
 

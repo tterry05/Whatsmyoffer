@@ -37,6 +37,10 @@ export interface EnrichmentContext {
   city?: string;
   state?: string;
   familyPriority?: boolean;
+  /** Annual gross salary for personalized tax (paid reports). */
+  income?: number;
+  filingStatus?: "single" | "married" | "married_separate" | "head_of_household";
+  zipCode?: string;
 }
 
 export interface EnrichmentProvider {

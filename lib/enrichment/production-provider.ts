@@ -1,7 +1,12 @@
 import {
-  fetchCityCostOfLiving,
-  fetchStateIncomeTax,
-} from "@/lib/enrichment/api-ninjas";
+  fetchIncomeTaxWithCache,
+  fetchCostOfLivingWithCache,
+  fetchMacroBundleWithCache,
+  fetchEarningsWithCache,
+  fetchInsiderActivityWithCache,
+  fetchAirQualityWithCache,
+  fetchHospitalsWithCache,
+} from "@/lib/enrichment/sources/api-ninjas";
 import { readEnrichmentCache, writeEnrichmentCache } from "@/lib/enrichment/cache";
 import {
   benefitsBenchmarkCacheKey,
@@ -18,7 +23,6 @@ import {
   qualityOfLifeCacheKey,
   salaryBenchmarkCacheKey,
   schoolsFamilyCacheKey,
-  taxCacheKey,
 } from "@/lib/enrichment/cache-keys";
 import {
   resolveAliasSlug,
@@ -45,14 +49,14 @@ import {
 } from "@/lib/enrichment/scrapers/apify";
 import { logger } from "@/lib/logging/logger";
 
-const DEFAULT_SALARY_FOR_TAX = 120_000;
-const DEFAULT_ROLE = "software engineer";
 
 function ttlDays(days: number): Date {
   const expires = new Date();
   expires.setDate(expires.getDate() + days);
   return expires;
 }
+
+const DEFAULT_ROLE = "software engineer";
 
 export class ProductionEnrichmentProvider implements EnrichmentProvider {
   async fetchCategory(
@@ -85,54 +89,23 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
   }
 
-  private async fetchTax(context: {
-    companyName: string;
-    state?: string;
-  }): Promise<EnrichmentResult> {
+  private async fetchTax(context: EnrichmentContext): Promise<EnrichmentResult> {
     if (!context.state) {
       throw new Error("State is required for tax enrichment");
     }
 
-    const cacheKey = taxCacheKey(context.state);
-    const cached = await readEnrichmentCache(cacheKey, "tax");
-    if (cached) {
-      return {
-        category: "tax",
-        payload: cached.payload,
-        degraded: false,
-        provider: cached.provider,
-      };
-    }
-
     try {
-      const live = await fetchStateIncomeTax({
+      const { payload, provider } = await fetchIncomeTaxWithCache({
         state: context.state,
-        income: DEFAULT_SALARY_FOR_TAX,
-      });
-
-      const payload = {
-        state: live.state,
-        income: live.income,
-        stateIncomeTaxRate: live.stateIncomeTaxRate,
-        totalEffectiveRate: live.totalEffectiveRate,
-        totalTax: live.totalTax,
-      };
-
-      await writeEnrichmentCache({
-        cacheKey,
-        provider: "api-ninjas",
-        category: "tax",
-        sourceVersion: String(enrichmentDataYear()),
-        confidence: 0.85,
-        payload,
-        expiresAt: ttlDays(365),
+        income: context.income,
+        filingStatus: context.filingStatus,
       });
 
       return {
         category: "tax",
-        payload,
+        payload: payload as unknown as Record<string, unknown>,
         degraded: false,
-        provider: "api-ninjas",
+        provider,
       };
     } catch (error) {
       logger.error("enrichment_provider_call_failed", {
@@ -144,53 +117,23 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
   }
 
-  private async fetchCostOfLiving(context: {
-    city?: string;
-    state?: string;
-  }): Promise<EnrichmentResult> {
+  private async fetchCostOfLiving(context: EnrichmentContext): Promise<EnrichmentResult> {
     if (!context.city || !context.state) {
       throw new Error("City and state are required for cost-of-living enrichment");
     }
 
-    const cacheKey = costOfLivingCacheKey(context.city, context.state);
-    const cached = await readEnrichmentCache(cacheKey, "cost_of_living");
-    if (cached) {
-      return {
-        category: "cost_of_living",
-        payload: cached.payload,
-        degraded: false,
-        provider: cached.provider,
-      };
-    }
-
     try {
-      const live = await fetchCityCostOfLiving({
+      const { payload, provider } = await fetchCostOfLivingWithCache({
         city: context.city,
         state: context.state,
-      });
-
-      const payload = {
-        city: live.city,
-        state: live.state,
-        colIndex: live.colIndex,
-        housingIndex: live.housingIndex,
-      };
-
-      await writeEnrichmentCache({
-        cacheKey,
-        provider: "api-ninjas",
-        category: "cost_of_living",
-        sourceVersion: String(enrichmentDataYear()),
-        confidence: 0.8,
-        payload,
-        expiresAt: ttlDays(30),
+        zip: context.zipCode,
       });
 
       return {
         category: "cost_of_living",
-        payload,
-        degraded: false,
-        provider: "api-ninjas",
+        payload: payload as unknown as Record<string, unknown>,
+        degraded: payload.colIndexSource === "property-tax-proxy",
+        provider,
       };
     } catch (error) {
       logger.error("enrichment_provider_call_failed", {
@@ -347,10 +290,7 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     };
   }
 
-  private async fetchLocalEconomy(context: {
-    city?: string;
-    state?: string;
-  }): Promise<EnrichmentResult> {
+  private async fetchLocalEconomy(context: EnrichmentContext): Promise<EnrichmentResult> {
     if (!context.city || !context.state) {
       throw new Error("City and state are required for local economy enrichment");
     }
@@ -367,29 +307,37 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
 
     try {
-      const [live, bls, census] = await Promise.all([
-        fetchCityCostOfLiving({ city: context.city, state: context.state }),
+      const [colResult, bls, census] = await Promise.all([
+        fetchCostOfLivingWithCache({
+          city: context.city,
+          state: context.state,
+          zip: context.zipCode,
+        }),
         fetchStateUnemploymentRate(context.state),
         fetchStateMedianIncome(context.state),
       ]);
 
+      const col = colResult.payload;
       const hasLiveLabor = Boolean(bls?.unemploymentRate != null || census?.medianHouseholdIncome);
       const payload = {
-        city: live.city,
-        state: live.state,
-        colIndex: live.colIndex,
-        housingIndex: live.housingIndex,
+        city: col.city,
+        state: col.state,
+        colIndex: col.colIndex,
+        housingIndex: col.housingIndex,
+        propertyTaxMedian: col.propertyTaxMedian,
+        salesTaxTotalRate: col.salesTaxTotalRate,
+        mortgageRate30Y: col.mortgageRate30Y,
         unemploymentRate: bls?.unemploymentRate ?? null,
         medianHouseholdIncome: census?.medianHouseholdIncome ?? null,
         laborMarketSignal:
           bls?.unemploymentRate != null && bls.unemploymentRate < 4
             ? "tight_labor_market"
-            : live.colIndex >= 120
+            : col.colIndex >= 120
               ? "high_cost_growth_market"
               : "moderate_cost_market",
       };
 
-      const provider = hasLiveLabor ? "bls-census-live" : "derived-col-index-fallback";
+      const provider = hasLiveLabor ? "api-ninjas-housing+bls-census" : colResult.provider;
 
       await writeEnrichmentCache({
         cacheKey,
@@ -447,24 +395,29 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
 
     try {
-      const live = await fetchCompanyNews({
-        companyName: context.companyName,
-        companySlug: slug,
-      });
-      if (live) {
+      const [finnhubNews, macro] = await Promise.all([
+        fetchCompanyNews({
+          companyName: context.companyName,
+          companySlug: slug,
+        }),
+        fetchMacroBundleWithCache().catch(() => null),
+      ]);
+
+      if (finnhubNews) {
         const payload = {
           companySlug: slug,
-          sentiment: live.sentiment,
-          articleCount: live.articles.length,
-          headlines: live.articles.slice(0, 5).map((article) => article.headline),
+          sentiment: finnhubNews.sentiment,
+          articleCount: finnhubNews.articles.length,
+          headlines: finnhubNews.articles.slice(0, 5).map((article) => article.headline),
+          macro: macro ?? undefined,
         };
 
         await writeEnrichmentCache({
           cacheKey,
-          provider: "finnhub",
+          provider: macro ? "finnhub+api-ninjas-macro" : "finnhub",
           category: "news_macro",
           sourceVersion: String(enrichmentDataYear()),
-          confidence: live.articles.length > 0 ? 0.7 : 0.3,
+          confidence: finnhubNews.articles.length > 0 ? 0.7 : 0.3,
           payload,
           expiresAt: ttlDays(1),
         });
@@ -472,21 +425,21 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
         return {
           category: "news_macro",
           payload,
-          degraded: live.sentiment === "unknown",
-          provider: "finnhub",
-        };
-      } else {
-        logger.warn("enrichment_cache_miss_fallback", {
-          category: "news_macro",
-          companyName: context.companyName,
-        });
-        return {
-          category: "news_macro",
-          payload: { status: "unknown" },
-          degraded: true,
-          provider: "cache-miss",
+          degraded: finnhubNews.sentiment === "unknown",
+          provider: macro ? "finnhub+api-ninjas-macro" : "finnhub",
         };
       }
+
+      logger.warn("enrichment_cache_miss_fallback", {
+        category: "news_macro",
+        companyName: context.companyName,
+      });
+      return {
+        category: "news_macro",
+        payload: { status: "unknown" },
+        degraded: true,
+        provider: "cache-miss",
+      };
     } catch (error) {
       logger.error("enrichment_provider_call_failed", {
         category: "news_macro",
@@ -527,12 +480,15 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       };
     }
 
-    const [crime, air] = await Promise.all([
+    const [crime, air, ninjasAir] = await Promise.all([
       fetchStateCrimeSummary(context.state),
       fetchCityAirQuality(context.city, context.state),
+      fetchAirQualityWithCache({ city: context.city, state: context.state }).catch(() => null),
     ]);
 
-    if (!crime && !air) {
+    const effectiveAqi = air?.aqi ?? ninjasAir?.overallAqi ?? null;
+
+    if (!crime && effectiveAqi == null) {
       logger.warn("enrichment_cache_miss_fallback", {
         category: "quality_of_life",
         city: context.city,
@@ -551,7 +507,7 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
         ? Math.max(0, Math.min(100, 200 - crime.violentCrimeRate))
         : null;
     const airScore =
-      air?.aqi != null ? Math.max(0, Math.min(100, 150 - air.aqi)) : null;
+      effectiveAqi != null ? Math.max(0, Math.min(100, 150 - effectiveAqi)) : null;
     const components = [safetyScore, airScore].filter((v): v is number => v != null);
     const compositeScore =
       components.length > 0
@@ -564,10 +520,14 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
       compositeScore,
       safetyScore,
       ...(crime ? { violentCrimeRate: crime.violentCrimeRate, crimeSource: crime.source } : {}),
-      ...(air ? { aqi: air.aqi, airCategory: air.category, airSource: air.source } : {}),
+      ...(air
+        ? { aqi: air.aqi, airCategory: air.category, airSource: air.source }
+        : ninjasAir
+          ? { aqi: ninjasAir.overallAqi, airSource: "api-ninjas-air-quality" }
+          : {}),
     };
 
-    const provider = "fbi-epa-live";
+    const provider = ninjasAir && !air ? "fbi+api-ninjas-air" : "fbi-epa-live";
 
     await writeEnrichmentCache({
       cacheKey,
@@ -609,8 +569,15 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     }
 
     const cms = await fetchStateHospitalCount(context.state);
+    const ninjasHospitals =
+      context.city && context.state
+        ? await fetchHospitalsWithCache({
+            city: context.city,
+            state: context.state,
+          }).catch(() => null)
+        : null;
 
-    if (!cms?.hospitalCount) {
+    if (!cms?.hospitalCount && !ninjasHospitals?.hospitalCount) {
       logger.warn("enrichment_cache_miss_fallback", {
         category: "healthcare_access",
         state: context.state,
@@ -625,10 +592,13 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
 
     const payload = {
       state: context.state,
-      cmsHospitalCount: cms.hospitalCount,
-      source: "cms-provider-data",
+      cmsHospitalCount: cms?.hospitalCount ?? null,
+      cityHospitalCount: ninjasHospitals?.hospitalCount ?? null,
+      cityHospitalBeds: ninjasHospitals?.totalBeds ?? null,
+      sampleHospitals: ninjasHospitals?.sampleHospitals ?? [],
+      source: ninjasHospitals ? "cms+api-ninjas-hospitals" : "cms-provider-data",
     };
-    const provider = "cms-provider-data";
+    const provider = ninjasHospitals ? "cms+api-ninjas-hospitals" : "cms-provider-data";
 
     await writeEnrichmentCache({
       cacheKey,
@@ -708,6 +678,13 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
     try {
       const live = await scrapeCompanyIntelligence(entity.displayName);
       const edgar = await fetchSecEdgarSummary(entity.displayName);
+      const ticker = edgar?.ticker ?? null;
+      const [earnings, insider] = ticker
+        ? await Promise.all([
+            fetchEarningsWithCache(ticker).catch(() => null),
+            fetchInsiderActivityWithCache(ticker).catch(() => null),
+          ])
+        : [null, null];
       const reviewCount =
         (live.glassdoor?.reviewCount ?? 0) + (live.blind?.reviewCount ?? 0);
 
@@ -730,13 +707,16 @@ export class ProductionEnrichmentProvider implements EnrichmentProvider {
         sentiment: live.sentiment,
         sources: live.sources,
         secEdgar: edgar,
-        isPublicCompany: Boolean(edgar?.ticker),
+        apiNinjasEarnings: earnings,
+        apiNinjasInsider: insider,
+        isPublicCompany: Boolean(ticker),
       };
 
+      const ninjasSuffix = ticker ? "+api-ninjas-financials" : "";
       const cacheWrites = [
         writeEnrichmentCache({
           cacheKey,
-          provider: live.sources.join("+") || "apify",
+          provider: `${live.sources.join("+") || "apify"}${ninjasSuffix}`,
           category: "company_health",
           sourceVersion: String(enrichmentDataYear()),
           confidence: reviewCount > 0 ? 0.8 : 0.35,

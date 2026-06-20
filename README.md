@@ -15,7 +15,7 @@ The public marketing site and authenticated product live in one Next.js repo: vi
 | **Workspace** | Create a decision workspace, add up to 6 offers (including current job), set priorities, view teaser enrichment |
 | **Adjusted value** | Server-side math for tax drag, COL, benefits, commute, and equity |
 | **Full reports** | Paid snapshot reports with rankings, per-offer breakdown, enrichment, and Gemini narrative |
-| **Enrichment** | 10 categories — API Ninjas, Apify (Glassdoor/Blind/Levels/Layoffs), Finnhub, curated state seeds |
+| **Enrichment** | 10 categories — **29 sources**: API Ninjas premium (cache-first), Apify, Finnhub, BLS, Census, FBI, EPA, SEC, Google Maps |
 | **Decision Pass** | $15 one-time Stripe checkout → 90 days, 10 full report runs |
 | **AI tools** | Ephemeral offer-letter parse, negotiation script, report export (Gemini) |
 | **Account** | Supabase Auth (email + Google), settings, hard delete with audit trail |
@@ -77,16 +77,17 @@ Create `.env.local` in the project root (local dev; overrides `.env`). Required 
 | `TRIGGER_SECRET_KEY` | Trigger.dev dev/prod secret |
 | `TRIGGER_PROJECT_REF` | Trigger project ref (also in `trigger.config.ts`) |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Gemini (parse, narrative, negotiation, export) |
-| `API_NINJAS_KEY` | State tax + city cost-of-living |
+| `API_NINJAS_KEY` | Premium: tax, housing, earnings, macro (cache-first) |
 | `APIFY_TOKEN` | Company intelligence scrapers |
+| `BLS_API_KEY` | Wages, unemployment, benefits benchmarks |
+| `FBI_CRIME_API_KEY` | Crime signals (api.data.gov) |
+| `EPA_AIRNOW_API_KEY` | Air quality |
+| `FINNHUB_API_KEY` | Company news |
+| `GOOGLE_MAPS_API_KEY` | Commute distance matrix |
 
-Optional (degraded features without them):
+Optional (degraded features without them): none at launch — Finnhub and all enrichment keys are required for paid reports.
 
-| Variable | Purpose |
-|----------|---------|
-| `FINNHUB_API_KEY` | Company news sentiment |
-
-Validated in [`lib/env.ts`](lib/env.ts). Never commit `.env.local` or service-role keys.
+See [`docs/implementation/ENV_VARS.md`](docs/implementation/ENV_VARS.md). Full app overview: [`docs/CURRENT_STATE.html`](docs/CURRENT_STATE.html).
 
 ---
 

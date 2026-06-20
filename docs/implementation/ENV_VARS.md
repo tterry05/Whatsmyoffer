@@ -1,6 +1,6 @@
 # Environment Variables
 
-**Last updated:** 2026-06-13
+**Last updated:** 2026-06-14
 
 All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 
@@ -22,7 +22,7 @@ All secrets are server-only. Never prefix secrets with `NEXT_PUBLIC_`.
 | `TRIGGER_PROJECT_REF` | Server | Trigger.dev | `trigger.config.ts` |
 | `GOOGLE_GENERATIVE_AI_API_KEY` | Server | Google AI Studio | Gemini |
 | `APIFY_TOKEN` | Server | Apify | Company scrapers |
-| `API_NINJAS_KEY` | Server | API Ninjas | Tax + COL |
+| `API_NINJAS_KEY` | Server | API Ninjas (premium) | Tax calculator, property/sales tax, mortgage, earnings, insider, macro, air, hospitals, zip |
 | `BLS_API_KEY` | Server | BLS | OEWS wages, unemployment, benefits |
 | `FBI_CRIME_API_KEY` | Server | api.data.gov | QoL crime signals |
 | `EPA_AIRNOW_API_KEY` | Server | EPA | Air quality |

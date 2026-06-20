@@ -1,5 +1,10 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from "vitest";
 
+vi.mock("@/lib/enrichment/cache", () => ({
+  readEnrichmentCache: vi.fn().mockResolvedValue(null),
+  writeEnrichmentCache: vi.fn().mockResolvedValue(undefined),
+}));
+
 describe("low level provider logging contracts", () => {
   let warnSpy: ReturnType<typeof vi.spyOn>;
 
@@ -14,8 +19,7 @@ describe("low level provider logging contracts", () => {
   });
 
   it("api-ninjas fetchStateIncomeTax logs warn on non-ok HTTP response", async () => {
-    // Mock global fetch
-    const fetchMock = vi.spyOn(globalThis, "fetch").mockResolvedValue({
+    vi.spyOn(globalThis, "fetch").mockResolvedValue({
       ok: false,
       status: 500,
     } as Response);
@@ -24,7 +28,7 @@ describe("low level provider logging contracts", () => {
     await expect(fetchStateIncomeTax({ state: "TX", income: 100000 })).rejects.toThrow();
 
     const warnCalls = warnSpy.mock.calls.map(c => JSON.parse(c[0]));
-    expect(warnCalls.some(c => c.msg === "api_ninjas_http_error" && c.status === 500 && c.path === "/incometax")).toBe(true);
+    expect(warnCalls.some(c => c.msg === "api_ninjas_http_error" && c.status === 500 && c.path === "/incometaxcalculator")).toBe(true);
   });
 
   it("finnhub fetchCompanyNews logs warn on non-ok HTTP response", async () => {

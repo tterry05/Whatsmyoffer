@@ -3,7 +3,16 @@
  */
 export const ENRICHMENT_SOURCE_REGISTRY = [
   { id: "api-ninjas-tax", tier: 3, cost: "pay-per-use", category: "tax" },
-  { id: "api-ninjas-col", tier: 3, cost: "pay-per-use", category: "cost_of_living" },
+  { id: "api-ninjas-sales-tax", tier: 3, cost: "pay-per-use", category: "tax" },
+  { id: "api-ninjas-housing", tier: 3, cost: "pay-per-use", category: "cost_of_living" },
+  { id: "api-ninjas-property-tax", tier: 3, cost: "pay-per-use", category: "cost_of_living" },
+  { id: "api-ninjas-mortgage", tier: 3, cost: "pay-per-use", category: "cost_of_living" },
+  { id: "api-ninjas-earnings", tier: 3, cost: "pay-per-use", category: "company_health" },
+  { id: "api-ninjas-insider", tier: 3, cost: "pay-per-use", category: "company_health" },
+  { id: "api-ninjas-macro", tier: 3, cost: "pay-per-use", category: "news_macro" },
+  { id: "api-ninjas-air-quality", tier: 3, cost: "pay-per-use", category: "quality_of_life" },
+  { id: "api-ninjas-hospitals", tier: 3, cost: "pay-per-use", category: "healthcare_access" },
+  { id: "api-ninjas-geocode", tier: 3, cost: "pay-per-use", category: "geocoding" },
   { id: "apify-glassdoor", tier: 2, cost: "pay-per-use", category: "company_health" },
   { id: "apify-blind", tier: 2, cost: "pay-per-use", category: "company_health" },
   { id: "apify-levels", tier: 2, cost: "pay-per-use", category: "salary_benchmark" },

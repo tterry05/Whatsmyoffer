@@ -1,7 +1,7 @@
 # What's My Offer — Product Vision (Source of Truth)
 
-**Updated:** 2026-06-13  
-**Authority:** Founder-approved vision. All implementation docs, audits, and agent work must align with this file. When docs conflict, **this file wins**.
+**Updated:** 2026-06-14  
+**Interactive overview:** [`docs/CURRENT_STATE.html`](CURRENT_STATE.html) (vision vs reality, diagrams)
 
 ---
 
@@ -120,7 +120,7 @@ See [`docs/implementation/ENRICHMENT_DATA.md`](implementation/ENRICHMENT_DATA.md
 |------|----------|----------|
 | **Tier 1** | Free bulk → `enrichment_cache` via monthly cron | BLS, Census ACS, IRS tables, FBI crime, EPA AirNow, CMS, NCES, FEMA NRI, KFF |
 | **Tier 2** | Pay-per-use scrapers, weekly + cache miss | Apify: Glassdoor, Blind, Levels.fyi, Layoffs.fyi |
-| **Tier 3** | On-demand at paid report only | API Ninjas tax/COL, Finnhub news, geocoding |
+| **Tier 3** | On-demand at paid report only (cache-first, TTL in `enrichment_cache`) | API Ninjas premium (tax, housing, earnings, macro), Finnhub news, Google Maps commute |
 
 **Excluded permanently:** Walk Score, fixed-monthly enrichment SaaS we cannot meter to paying users.
 
@@ -150,6 +150,7 @@ See [`docs/implementation/ENRICHMENT_DATA.md`](implementation/ENRICHMENT_DATA.md
 | Doc | Role |
 |-----|------|
 | **This file** | Product vision — source of truth |
+| [`CURRENT_STATE.html`](CURRENT_STATE.html) | Human-readable app overview + vision gap analysis (diagrams) |
 | [`STATUS.md`](STATUS.md) | Honest shipped vs gap state |
 | [`audits/2026-06-13-vision-alignment-gap-register.md`](audits/2026-06-13-vision-alignment-gap-register.md) | Code vs vision gaps with evidence |
 | [`implementation/PRD.md`](implementation/PRD.md) | Detailed requirements (must align with vision) |

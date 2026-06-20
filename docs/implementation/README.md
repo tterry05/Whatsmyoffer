@@ -13,7 +13,7 @@ All technical design and execution artifacts for building the full What's My Off
 3. [`ENRICHMENT_DATA.md`](ENRICHMENT_DATA.md) — runtime providers + deferred sources
 4. [`SKILLS.md`](SKILLS.md) — invoke matching skills before coding
 
-**Latest product state (2026-06-13):** Vision rebuild — single workspace, teaser paywall, unified tax/COL math, 20-source enrichment registry, Google Maps commute. See [`../STATUS.md`](../STATUS.md).
+**Latest product state (2026-06-14):** 29-source enrichment registry, API Ninjas premium cache-first layer, teaser paywall, map-first workspace. See [`../STATUS.md`](../STATUS.md) and [`../CURRENT_STATE.html`](../CURRENT_STATE.html).
 
 **Execute (historical plan):** [`plans/2026-06-06-whats-my-offer-plan.md`](plans/2026-06-06-whats-my-offer-plan.md)
 

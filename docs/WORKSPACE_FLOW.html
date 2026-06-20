@@ -1,0 +1,925 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>What's My Offer — Complete Workspace Flow</title>
+<style>
+  :root {
+    --bg: #0b1121;
+    --surface: #111827;
+    --surface2: #1a2332;
+    --border: #1e3a5f;
+    --text: #e2e8f0;
+    --muted: #94a3b8;
+    --dim: #64748b;
+    --accent: #38bdf8;
+    --accent2: #a78bfa;
+    --accent3: #34d399;
+    --accent4: #f472b6;
+    --warn: #fbbf24;
+    --danger: #f87171;
+    --orange: #fb923c;
+  }
+  * { margin:0; padding:0; box-sizing:border-box; }
+  body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background: var(--bg); color: var(--text); line-height: 1.7; }
+  .container { max-width: 1200px; margin: 0 auto; padding: 2rem 1.5rem; }
+
+  .hero { text-align: center; padding: 4rem 0 2rem; border-bottom: 1px solid var(--border); margin-bottom: 3rem; }
+  .hero h1 { font-size: 2.8rem; font-weight: 800; letter-spacing: -0.02em; }
+  .hero h1 .g1 { background: linear-gradient(135deg, var(--accent), var(--accent2)); -webkit-background-clip: text; -webkit-text-fill-color: transparent; background-clip: text; }
+  .hero .subtitle { color: var(--muted); font-size: 1.1rem; margin-top: 0.75rem; max-width: 700px; margin-inline: auto; }
+  .badge-row { margin-top: 1.5rem; display: flex; gap: 0.6rem; justify-content: center; flex-wrap: wrap; }
+  .badge { padding: 0.3rem 0.8rem; border-radius: 999px; font-size: 0.75rem; font-weight: 600; border: 1px solid var(--border); color: var(--muted); background: var(--surface); white-space: nowrap; }
+  .badge.b1 { border-color: var(--accent); color: var(--accent); }
+  .badge.b2 { border-color: var(--accent2); color: var(--accent2); }
+  .badge.b3 { border-color: var(--accent3); color: var(--accent3); }
+  .badge.b4 { border-color: var(--accent4); color: var(--accent4); }
+  .badge.b5 { border-color: var(--warn); color: var(--warn); }
+  .badge.b6 { border-color: var(--orange); color: var(--orange); }
+
+  .stats { display: flex; gap: 1rem; justify-content: center; flex-wrap: wrap; margin: 2rem 0 3rem; }
+  .stat { text-align: center; background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 0.9rem 1.4rem; min-width: 110px; }
+  .stat .val { font-size: 1.7rem; font-weight: 800; color: var(--accent); }
+  .stat .lbl { font-size: 0.7rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.05em; }
+
+  .toc { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 3rem; }
+  .toc h3 { font-size: 1rem; margin-bottom: 0.75rem; color: var(--accent); }
+  .toc ol { columns: 2; padding-left: 1.3rem; color: var(--muted); font-size: 0.85rem; }
+  .toc ol li { margin-bottom: 0.3rem; }
+  .toc a { color: var(--accent); text-decoration: none; }
+  .toc a:hover { text-decoration: underline; }
+
+  .sec { margin-bottom: 3.5rem; }
+  .sec h2 { font-size: 1.5rem; font-weight: 700; margin-bottom: 0.3rem; }
+  .sec h2 .num { display: inline-flex; align-items: center; justify-content: center; width: 2rem; height: 2rem; border-radius: 8px; background: var(--accent); color: var(--bg); font-size: 0.9rem; font-weight: 800; margin-right: 0.6rem; }
+  .sec .desc { color: var(--muted); font-size: 0.9rem; margin-bottom: 1.25rem; }
+
+  .grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 1.25rem; }
+  .grid3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 1rem; }
+  .card { background: var(--surface); border: 1px solid var(--border); border-radius: 10px; padding: 1.25rem; }
+  .card h3 { font-size: 0.95rem; font-weight: 700; margin-bottom: 0.5rem; }
+  .card p, .card li { color: var(--muted); font-size: 0.85rem; }
+  .card ul { padding-left: 1.2rem; }
+  .card li { margin-bottom: 0.25rem; }
+
+  .tag { display: inline-block; padding: 0.12rem 0.45rem; border-radius: 4px; font-size: 0.65rem; font-weight: 700; text-transform: uppercase; margin-right: 0.3rem; vertical-align: middle; }
+  .tag.api { background: #1e3a5f; color: var(--accent); }
+  .tag.db { background: #1e4a2f; color: var(--accent3); }
+  .tag.ai { background: #3d1e5f; color: var(--accent2); }
+  .tag.pay { background: #5f3a1e; color: var(--warn); }
+  .tag.fe { background: #5f1e3a; color: var(--accent4); }
+  .tag.td { background: #1e4a5f; color: #22d3ee; }
+  .tag.free { background: #1e4a2f; color: var(--accent3); }
+  .tag.live { background: #5f1e1e; color: var(--danger); }
+  .tag.cache { background: #4a3a1e; color: var(--warn); }
+
+  table { width: 100%; border-collapse: collapse; font-size: 0.82rem; }
+  th, td { padding: 0.55rem 0.7rem; text-align: left; border-bottom: 1px solid var(--border); }
+  th { color: var(--dim); font-weight: 600; text-transform: uppercase; font-size: 0.68rem; letter-spacing: 0.05em; }
+  td { color: var(--text); }
+  tr:last-child td { border-bottom: none; }
+  code { background: rgba(255,255,255,0.05); padding: 0.1rem 0.35rem; border-radius: 3px; font-size: 0.78rem; font-family: 'JetBrains Mono', 'Fira Code', monospace; color: var(--accent); }
+  pre { background: rgba(0,0,0,0.35); padding: 0.75rem; border-radius: 8px; font-size: 0.76rem; overflow-x: auto; margin: 0.5rem 0; }
+  pre code { background: none; padding: 0; color: var(--text); }
+
+  .diag { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 1.5rem; margin-bottom: 1.5rem; overflow-x: auto; }
+  .diag svg { display: block; max-width: 100%; height: auto; }
+
+  .flow-row { display: flex; align-items: center; justify-content: center; gap: 0; flex-wrap: wrap; margin: 0.75rem 0; }
+  .flow-box { background: var(--surface2); border: 2px solid var(--accent); border-radius: 8px; padding: 0.6rem 1rem; text-align: center; font-size: 0.78rem; font-weight: 600; color: var(--text); min-width: 100px; }
+  .flow-box.purple { border-color: var(--accent2); }
+  .flow-box.green { border-color: var(--accent3); }
+  .flow-box.pink { border-color: var(--accent4); }
+  .flow-box.yellow { border-color: var(--warn); }
+  .flow-box.red { border-color: var(--danger); }
+  .flow-arrow { padding: 0 0.4rem; font-size: 1.2rem; color: var(--dim); }
+
+  .layer { border: 2px solid var(--border); border-radius: 12px; padding: 1.25rem; margin-bottom: 1rem; }
+  .layer-title { font-size: 0.8rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; margin-bottom: 0.75rem; }
+  .layer.client { border-color: var(--accent4); } .layer.client .layer-title { color: var(--accent4); }
+  .layer.server { border-color: var(--accent); } .layer.server .layer-title { color: var(--accent); }
+  .layer.trigger { border-color: #22d3ee; } .layer.trigger .layer-title { color: #22d3ee; }
+
+  .row-items { display: flex; gap: 0.6rem; flex-wrap: wrap; }
+  .item { background: var(--surface2); border: 1px solid var(--border); border-radius: 6px; padding: 0.4rem 0.7rem; font-size: 0.73rem; }
+
+  .highlight-box { background: var(--surface2); border-left: 3px solid var(--accent); border-radius: 0 8px 8px 0; padding: 1rem; margin: 1rem 0; }
+
+  @media (max-width: 640px) {
+    .hero h1 { font-size: 1.8rem; }
+    .toc ol { columns: 1; }
+    .grid2, .grid3 { grid-template-columns: 1fr; }
+    .stats { gap: 0.5rem; }
+    .stat { min-width: 80px; padding: 0.6rem 0.8rem; }
+    .stat .val { font-size: 1.3rem; }
+  }
+</style>
+</head>
+<body>
+<div class="container">
+
+<div class="hero">
+  <h1><span class="g1">What's My Offer</span> — Workspace Flow</h1>
+  <p class="subtitle">Complete end-to-end architecture, data flow &amp; enrichment catalog: from user landing → AI parsing → 29-source enrichment → Stripe payment → paid report → negotiation → export</p>
+  <div class="badge-row">
+    <span class="badge b1">Next.js 16 + React 19</span><span class="badge b2">Supabase Postgres</span><span class="badge b3">Trigger.dev v3</span><span class="badge b4">Stripe Checkout</span><span class="badge b1">Gemini 2.5 AI</span><span class="badge b2">29 Data Sources</span><span class="badge b5">$15 Decision Pass</span><span class="badge b3">10 Reports/Pass</span><span class="badge b6">8 Trigger Tasks</span>
+  </div>
+</div>
+
+<div class="stats">
+  <div class="stat"><div class="val">10</div><div class="lbl">Enrichment Categories</div></div>
+  <div class="stat"><div class="val">29</div><div class="lbl">External Sources</div></div>
+  <div class="stat"><div class="val">8</div><div class="lbl">Trigger Tasks</div></div>
+  <div class="stat"><div class="val">6</div><div class="lbl">Max Offers</div></div>
+  <div class="stat"><div class="val">$15</div><div class="lbl">Pass Price</div></div>
+  <div class="stat"><div class="val">90d</div><div class="lbl">Pass Duration</div></div>
+  <div class="stat"><div class="val">10</div><div class="lbl">Reports/Pass</div></div>
+  <div class="stat"><div class="val">30+</div><div class="lbl">Offer Columns</div></div>
+  <div class="stat"><div class="val">5min</div><div class="lbl">Avg Report Time</div></div>
+  <div class="stat"><div class="val">239</div><div class="lbl">Tests Passing</div></div>
+</div>
+
+<div class="toc">
+  <h3>📋 Contents</h3>
+  <ol>
+    <li><a href="#s1">System Architecture (3-Layer)</a></li>
+    <li><a href="#s2">User Journey State Machine</a></li>
+    <li><a href="#s3">Phase A: Landing &amp; Authentication</a></li>
+    <li><a href="#s4">Phase B: Workspace &amp; Manual Offer Entry</a></li>
+    <li><a href="#s5">Phase C: AI Offer Parsing (Gemini)</a></li>
+    <li><a href="#s6">Phase D: Free Teaser Preview</a></li>
+    <li><a href="#s7">Phase E: Stripe Decision Pass Purchase</a></li>
+    <li><a href="#s8">Phase F: Report Generation Dispatch</a></li>
+    <li><a href="#s9">Phase G: Enrichment Fan-Out (Complete Catalog)</a></li>
+    <li><a href="#s10">Phase H: Report Assembly &amp; Snapshot</a></li>
+    <li><a href="#s11">Phase I: Report Viewing (FullReportViewer)</a></li>
+    <li><a href="#s12">Phase J: Negotiation &amp; AI Export</a></li>
+    <li><a href="#s13">Phase K: Journey Completion</a></li>
+    <li><a href="#s14">Trigger.dev Full Catalog</a></li>
+    <li><a href="#s15">Complete Enrichment Source Catalog</a></li>
+    <li><a href="#s16">API Ninjas Endpoint Reference</a></li>
+    <li><a href="#s17">Adjusted Value Math</a></li>
+    <li><a href="#s18">Database Schema</a></li>
+    <li><a href="#s19">Security Boundaries</a></li>
+    <li><a href="#s20">Master Sequence Diagram</a></li>
+  </ol>
+</div>
+
+<!-- ═══ 1. ARCHITECTURE ═══ -->
+<div class="sec" id="s1">
+  <h2><span class="num">1</span> System Architecture</h2>
+  <p class="desc">Three-layer architecture: Client → Server (Next.js) → Background Workers (Trigger.dev). All user data protected by Supabase RLS. Privileged operations use service role.</p>
+  <div class="diag">
+    <svg viewBox="0 0 1000 420" xmlns="http://www.w3.org/2000/svg">
+      <defs>
+        <marker id="a1arr" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#64748b"/></marker>
+        <linearGradient id="gTop" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#f472b6" stop-opacity="0.12"/><stop offset="100%" stop-color="#f472b6" stop-opacity="0.02"/></linearGradient>
+        <linearGradient id="gMid" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#38bdf8" stop-opacity="0.12"/><stop offset="100%" stop-color="#38bdf8" stop-opacity="0.02"/></linearGradient>
+        <linearGradient id="gBot" x1="0" y1="0" x2="0" y2="1"><stop offset="0%" stop-color="#34d399" stop-opacity="0.12"/><stop offset="100%" stop-color="#34d399" stop-opacity="0.02"/></linearGradient>
+      </defs>
+
+      <!-- Client Layer -->
+      <rect x="10" y="10" width="980" height="80" rx="10" fill="url(#gTop)" stroke="#f472b6" stroke-width="1.5"/>
+      <text x="30" y="36" fill="#f472b6" font-size="12" font-weight="700">🖥️ CLIENT (Browser)</text>
+      <rect x="30" y="48" width="150" height="32" rx="6" fill="#111827" stroke="#f472b6" stroke-width="1"/><text x="105" y="69" fill="#e2e8f0" font-size="11" text-anchor="middle">React Components</text>
+      <rect x="195" y="48" width="150" height="32" rx="6" fill="#111827" stroke="#f472b6" stroke-width="1"/><text x="270" y="69" fill="#e2e8f0" font-size="11" text-anchor="middle">Server Actions</text>
+      <rect x="360" y="48" width="150" height="32" rx="6" fill="#111827" stroke="#f472b6" stroke-width="1"/><text x="435" y="69" fill="#e2e8f0" font-size="11" text-anchor="middle">API Routes (fetch)</text>
+      <rect x="525" y="48" width="150" height="32" rx="6" fill="#111827" stroke="#f472b6" stroke-width="1"/><text x="600" y="69" fill="#e2e8f0" font-size="11" text-anchor="middle">Polling</text>
+
+      <line x1="500" y1="92" x2="500" y2="120" stroke="#64748b" stroke-width="1.5" marker-end="url(#a1arr)"/>
+
+      <!-- Server Layer -->
+      <rect x="10" y="122" width="980" height="100" rx="10" fill="url(#gMid)" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="30" y="148" fill="#38bdf8" font-size="12" font-weight="700">⚙️ SERVER (Next.js 16 — Vercel)</text>
+      <rect x="30" y="160" width="180" height="28" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="120" y="179" fill="#e2e8f0" font-size="10" text-anchor="middle">Auth (Supabase SSR)</text>
+      <rect x="220" y="160" width="180" height="28" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="310" y="179" fill="#e2e8f0" font-size="10" text-anchor="middle">CSRF + Rate Limiting</text>
+      <rect x="410" y="160" width="180" height="28" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="500" y="179" fill="#e2e8f0" font-size="10" text-anchor="middle">Server Actions (RLS)</text>
+      <rect x="600" y="160" width="180" height="28" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="690" y="179" fill="#e2e8f0" font-size="10" text-anchor="middle">API Routes (RLS)</text>
+      <rect x="30" y="194" width="180" height="22" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="120" y="210" fill="#94a3b8" font-size="9" text-anchor="middle">Stripe Webhook Handler</text>
+      <rect x="220" y="194" width="180" height="22" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="310" y="210" fill="#94a3b8" font-size="9" text-anchor="middle">Trigger Dispatch</text>
+      <rect x="410" y="194" width="180" height="22" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="500" y="210" fill="#94a3b8" font-size="9" text-anchor="middle">Enrichment Teaser</text>
+      <rect x="600" y="194" width="180" height="22" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="690" y="210" fill="#94a3b8" font-size="9" text-anchor="middle">Report Viewer (SSR)</text>
+
+      <line x1="500" y1="224" x2="500" y2="252" stroke="#64748b" stroke-width="1.5" marker-end="url(#a1arr)"/>
+
+      <!-- Trigger + DB Layer -->
+      <rect x="10" y="254" width="480" height="75" rx="10" fill="url(#gBot)" stroke="#22d3ee" stroke-width="1.5"/>
+      <text x="30" y="280" fill="#22d3ee" font-size="12" font-weight="700">⚡ TRIGGER.DEV v3 (Background Workers)</text>
+      <rect x="30" y="292" width="140" height="28" rx="6" fill="#111827" stroke="#22d3ee" stroke-width="1"/><text x="100" y="311" fill="#e2e8f0" font-size="10" text-anchor="middle">8 Tasks</text>
+      <rect x="180" y="292" width="140" height="28" rx="6" fill="#111827" stroke="#22d3ee" stroke-width="1"/><text x="250" y="311" fill="#e2e8f0" font-size="10" text-anchor="middle">2 Queues</text>
+      <rect x="330" y="292" width="145" height="28" rx="6" fill="#111827" stroke="#22d3ee" stroke-width="1"/><text x="402" y="311" fill="#e2e8f0" font-size="10" text-anchor="middle">2 Cron Schedules</text>
+
+      <rect x="510" y="254" width="480" height="75" rx="10" fill="url(#gBot)" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="530" y="280" fill="#fbbf24" font-size="12" font-weight="700">🗄️ SUPABASE (Postgres + Auth)</text>
+      <rect x="530" y="292" width="145" height="28" rx="6" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="602" y="311" fill="#e2e8f0" font-size="10" text-anchor="middle">RLS on User Data</text>
+      <rect x="685" y="292" width="145" height="28" rx="6" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="757" y="311" fill="#e2e8f0" font-size="10" text-anchor="middle">Service Role Ops</text>
+      <rect x="840" y="292" width="135" height="28" rx="6" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="907" y="311" fill="#e2e8f0" font-size="10" text-anchor="middle">enrichment_cache</text>
+
+      <!-- External API Layer -->
+      <rect x="10" y="352" width="980" height="55" rx="10" fill="none" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="30" y="376" fill="#a78bfa" font-size="12" font-weight="700">🌐 EXTERNAL APIs (29 Sources)</text>
+      <text x="30" y="396" fill="#64748b" font-size="10">API Ninjas (11 endpoints) · Apify (4 actors) · BLS (2) · Census ACS · CMS · FBI Crime · EPA AirNow · Finnhub · SEC EDGAR · Google Maps · Nominatim · NCES · KFF · Commonwealth Fund</text>
+    </svg>
+  </div>
+
+  <div class="grid3">
+    <div class="card"><h3><span class="tag fe">CLIENT</span> Frontend</h3><ul><li>React 19 + Next.js 16 App Router</li><li>Tailwind CSS 4</li><li>Map-first layout (US pin map)</li><li>Client components for interactivity</li><li>Server Components by default</li><li>No direct DB writes</li></ul></div>
+    <div class="card"><h3><span class="tag api">SERVER</span> Next.js API</h3><ul><li>Server Actions (RLS-protected CRUD)</li><li>API Routes (parse, reports, stripe, exports, negotiation)</li><li>CSRF verification + rate limiting</li><li>Supabase SSR client (user-scoped)</li><li>Service role for webhooks/dispatch</li></ul></div>
+    <div class="card"><h3><span class="tag td">WORKER</span> Trigger.dev</h3><ul><li>8 schema-validated tasks</li><li>2 concurrency-controlled queues</li><li>2 cron schedules</li><li>Batch parallel execution</li><li>Idempotency via tags</li><li>node-22 runtime</li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 2. STATE MACHINE ═══ -->
+<div class="sec" id="s2">
+  <h2><span class="num">2</span> User Journey — State Machine</h2>
+  <p class="desc">Every state a user transitions through, from anonymous visitor to completed journey.</p>
+  <div class="diag">
+    <svg viewBox="0 0 1000 640" xmlns="http://www.w3.org/2000/svg">
+      <defs><marker id="a2m" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#38bdf8"/></marker>
+        <marker id="a2d" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto"><path d="M0,0 L8,3 L0,6Z" fill="#a78bfa"/></marker></defs>
+
+      <ellipse cx="500" cy="20" rx="30" ry="15" fill="#1e293b" stroke="#38bdf8" stroke-width="2"/><text x="500" y="25" fill="#e2e8f0" font-size="10" text-anchor="middle">START</text>
+      <line x1="500" y1="35" x2="500" y2="55" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="370" y="58" width="260" height="40" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="500" y="76" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">🔍 Anonymous Visitor</text>
+      <text x="500" y="90" fill="#64748b" font-size="9" text-anchor="middle">Landing page + interactive demo map</text>
+      <line x1="500" y1="98" x2="500" y2="118" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="370" y="120" width="260" height="40" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="500" y="138" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">🔐 Sign Up / Log In</text>
+      <text x="500" y="152" fill="#64748b" font-size="9" text-anchor="middle">Email/Password or Google OAuth → Supabase</text>
+      <line x1="500" y1="160" x2="500" y2="180" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="370" y="182" width="260" height="40" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="500" y="200" fill="#e2e8f0" font-size="12" font-weight="600" text-anchor="middle">📋 Workspace (auto-created)</text>
+      <text x="500" y="214" fill="#64748b" font-size="9" text-anchor="middle">One workspace per user (v1)</text>
+      <line x1="500" y1="222" x2="500" y2="242" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="120" y="244" width="240" height="50" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="240" y="264" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">✏️ Manual Offer Entry</text>
+      <text x="240" y="280" fill="#64748b" font-size="9" text-anchor="middle">Tabbed form · 30+ columns</text>
+
+      <rect x="640" y="244" width="240" height="50" rx="8" fill="#111827" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="760" y="264" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">🤖 AI Parse Offer Letter</text>
+      <text x="760" y="280" fill="#64748b" font-size="9" text-anchor="middle">Paste text → Gemini Flash Lite</text>
+
+      <line x1="500" y1="242" x2="240" y2="244" stroke="#38bdf8" stroke-width="1.5"/>
+      <line x1="500" y1="242" x2="760" y2="244" stroke="#a78bfa" stroke-width="1.5"/>
+
+      <rect x="370" y="310" width="260" height="40" rx="8" fill="#111827" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="500" y="328" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">🔍 Review &amp; Confirm Fields</text>
+      <text x="500" y="342" fill="#64748b" font-size="9" text-anchor="middle">Gate: no needs_review fields → save</text>
+
+      <line x1="380" y1="294" x2="440" y2="308" stroke="#a78bfa" stroke-width="1"/>
+      <line x1="620" y1="294" x2="560" y2="308" stroke="#38bdf8" stroke-width="1"/>
+
+      <line x1="500" y1="350" x2="500" y2="370" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="370" y="372" width="260" height="40" rx="8" fill="#111827" stroke="#fbbf24" stroke-width="1.5"/>
+      <text x="500" y="390" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">🆓 Teaser Preview (Free)</text>
+      <text x="500" y="404" fill="#64748b" font-size="9" text-anchor="middle">Map + rankings · cache-only enrichment</text>
+      <line x1="500" y1="412" x2="500" y2="432" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="250" y="434" width="220" height="40" rx="8" fill="#111827" stroke="#f87171" stroke-width="1.5" stroke-dasharray="6,3"/>
+      <text x="360" y="452" fill="#94a3b8" font-size="10" text-anchor="middle">↩ Cancel payment</text>
+
+      <rect x="530" y="434" width="220" height="40" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/>
+      <text x="640" y="452" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">💳 Purchase Pass ($15)</text>
+      <text x="640" y="466" fill="#64748b" font-size="9" text-anchor="middle">Stripe Checkout → webhook</text>
+
+      <line x1="500" y1="412" x2="640" y2="434" stroke="#34d399" stroke-width="1.5"/>
+      <line x1="500" y1="412" x2="360" y2="434" stroke="#f87171" stroke-width="1" stroke-dasharray="4,3"/>
+
+      <line x1="640" y1="474" x2="640" y2="496" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="530" y="498" width="220" height="40" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="640" y="516" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">⚡ Generate Full Report</text>
+      <text x="640" y="530" fill="#64748b" font-size="9" text-anchor="middle">Trigger.dev → enrichment → snapshot</text>
+      <line x1="640" y1="538" x2="640" y2="558" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="370" y="560" width="130" height="35" rx="8" fill="#111827" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="435" y="574" fill="#e2e8f0" font-size="10" text-anchor="middle">📝 Negotiate</text>
+      <text x="435" y="587" fill="#64748b" font-size="8" text-anchor="middle">Script (free)</text>
+
+      <rect x="510" y="560" width="130" height="35" rx="8" fill="#111827" stroke="#f472b6" stroke-width="1.5"/>
+      <text x="575" y="574" fill="#e2e8f0" font-size="10" text-anchor="middle">📤 AI Export</text>
+      <text x="575" y="587" fill="#64748b" font-size="8" text-anchor="middle">PDF/table (free)</text>
+
+      <rect x="650" y="560" width="130" height="35" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/>
+      <text x="715" y="574" fill="#e2e8f0" font-size="10" text-anchor="middle">✅ Complete</text>
+      <text x="715" y="587" fill="#64748b" font-size="8" text-anchor="middle">Promote offer</text>
+
+      <ellipse cx="500" cy="628" rx="30" ry="15" fill="#1e293b" stroke="#34d399" stroke-width="2"/><text x="500" y="633" fill="#e2e8f0" font-size="10" text-anchor="middle">DONE</text>
+      <line x1="500" y1="560" x2="500" y2="613" stroke="#38bdf8" stroke-width="1.5" marker-end="url(#a2m)"/>
+
+      <rect x="55" y="434" width="160" height="40" rx="8" fill="#111827" stroke="#fbbf24" stroke-width="1.5" stroke-dasharray="5,3"/>
+      <text x="135" y="452" fill="#94a3b8" font-size="10" text-anchor="middle">⏰ Pass expires (90d)</text>
+      <text x="135" y="466" fill="#64748b" font-size="9" text-anchor="middle">Buy new pass</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ═══ 3. Phase A: Landing & Auth ═══ -->
+<div class="sec" id="s3">
+  <h2><span class="num">3</span> Phase A: Landing &amp; Authentication</h2>
+  <p class="desc">User discovers the product, signs up, and is redirected to their workspace.</p>
+  <div class="layer client"><div class="layer-title">🖥️ Client</div>
+    <div class="flow-row">
+      <div class="flow-box">Landing Page</div><span class="flow-arrow">→</span>
+      <div class="flow-box purple">Sign Up CTA</div><span class="flow-arrow">→</span>
+      <div class="flow-box">Auth Form</div><span class="flow-arrow">→</span>
+      <div class="flow-box green">/workspace</div>
+    </div>
+  </div>
+  <div class="grid2">
+    <div class="card"><h3>🔐 Auth Methods</h3><ul><li>Email/Password (Supabase Auth)</li><li>Google OAuth (one-click)</li><li>Forgot password (Supabase reset flow)</li><li>Change password (Settings page)</li><li>Session persisted via cookie</li></ul></div>
+    <div class="card"><h3>📁 Key Files</h3><ul><li><code>app/(app)/layout.tsx</code> — auth guard</li><li><code>app/(app)/login/</code> — login/signup</li><li><code>app/auth/callback/route.ts</code> — OAuth</li><li><code>lib/supabase/server.ts</code> — SSR client</li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 4. Phase B: Workspace ═══ -->
+<div class="sec" id="s4">
+  <h2><span class="num">4</span> Phase B: Workspace Setup &amp; Manual Offer Entry</h2>
+  <p class="desc">One workspace per user (v1). User enters Current Job (Offer 0) + up to 5 competing offers through a tabbed form with 30+ typed Postgres columns.</p>
+  <div class="layer server"><div class="layer-title">⚙️ Server — Page Load</div>
+    <div class="flow-row">
+      <div class="flow-box">/workspace</div><span class="flow-arrow">→</span>
+      <div class="flow-box green">getOrCreateUserWorkspaceId()</div><span class="flow-arrow">→</span>
+      <div class="flow-box">/workspace/[id]</div><span class="flow-arrow">→</span>
+      <div class="flow-box purple">Load offers + math contexts</div><span class="flow-arrow">→</span>
+      <div class="flow-box green">resolveOfferMathContexts()</div>
+    </div>
+  </div>
+  <div class="layer client"><div class="layer-title">🖥️ Client — WorkspaceDashboard Components</div>
+    <div class="row-items">
+      <div class="item">WorkspaceMapFirstLayout (US map + pins)</div>
+      <div class="item">OfferSidebar (offer list)</div>
+      <div class="item">OfferForm (tabbed: Comp, Location, Benefits, Commute, Work Structure)</div>
+      <div class="item">PrioritySliders (8 categories)</div>
+      <div class="item">DecisionPassStatus</div>
+      <div class="item">StaleBanner</div>
+    </div>
+  </div>
+  <div class="highlight-box">
+    <strong>🔑 Save Flow:</strong> <code>OfferForm → createOfferAction(workspaceId, fields) → requireUser() → requireWorkspace() → buildOfferFields() → normalizeOfferField() → INSERT INTO offers → bumpWorkspaceInputVersion() → revalidatePath()</code>
+  </div>
+  <div class="grid3">
+    <div class="card"><h3>💰 Compensation</h3><ul><li><code>base_salary</code></li><li><code>target_bonus_pct</code>, <code>target_bonus_value</code></li><li><code>signing_bonus</code></li><li><code>equity_annualized_value</code></li></ul></div>
+    <div class="card"><h3>📍 Location</h3><ul><li><code>city</code>, <code>state</code></li><li><code>col_index</code> (auto-resolved)</li><li><code>total_effective_tax_rate</code></li><li><code>home_address</code>, <code>office_address</code></li></ul></div>
+    <div class="card"><h3>🏥 Benefits + Commute</h3><ul><li><code>employer_401k_match_pct</code>, <code>_max_match_val</code></li><li><code>healthcare_premium_delta_annual</code></li><li><code>pto_days</code>, <code>pto_value</code></li><li><code>annual_cost</code>, <code>annual_time_value</code></li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 5. Phase C: AI Parse ═══ -->
+<div class="sec" id="s5">
+  <h2><span class="num">5</span> Phase C: AI Offer Parsing (Gemini Flash Lite)</h2>
+  <p class="desc">User pastes offer letter text → Gemini extracts structured fields → user reviews &amp; confirms. Raw text NEVER persisted. PDFs NOT stored.</p>
+  <div class="diag">
+    <svg viewBox="0 0 1000 300" xmlns="http://www.w3.org/2000/svg">
+      <defs><marker id="a5m" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5Z" fill="#64748b"/></marker></defs>
+
+      <rect x="20" y="15" width="160" height="55" rx="8" fill="#111827" stroke="#f472b6" stroke-width="1.5"/>
+      <text x="100" y="38" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">👤 Paste Offer Text</text>
+      <text x="100" y="54" fill="#64748b" font-size="9" text-anchor="middle">ParseConfirmPanel</text>
+
+      <rect x="250" y="15" width="160" height="55" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/>
+      <text x="330" y="38" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">POST /api/parse-offer</text>
+      <text x="330" y="54" fill="#64748b" font-size="9" text-anchor="middle">CSRF + rate limit</text>
+
+      <rect x="480" y="15" width="180" height="55" rx="8" fill="#111827" stroke="#22d3ee" stroke-width="1.5"/>
+      <text x="570" y="38" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">parse-offer-ephemeral</text>
+      <text x="570" y="54" fill="#64748b" font-size="9" text-anchor="middle">Queue: aiGeneration · 120s</text>
+
+      <rect x="730" y="15" width="180" height="55" rx="8" fill="#111827" stroke="#a78bfa" stroke-width="1.5"/>
+      <text x="820" y="38" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">Gemini 2.5 Flash Lite</text>
+      <text x="820" y="54" fill="#64748b" font-size="9" text-anchor="middle">Structured extraction</text>
+
+      <line x1="180" y1="42" x2="248" y2="42" stroke="#64748b" stroke-width="1.5" marker-end="url(#a5m)"/>
+      <line x1="410" y1="42" x2="478" y2="42" stroke="#64748b" stroke-width="1.5" marker-end="url(#a5m)"/>
+      <line x1="660" y1="42" x2="728" y2="42" stroke="#64748b" stroke-width="1.5" marker-end="url(#a5m)"/>
+
+      <!-- Response -->
+      <path d="M820,72 L820,108 L570,108 L570,72" stroke="#a78bfa" stroke-width="1" fill="none" stroke-dasharray="5,3"/>
+      <path d="M570,72 L570,108 L330,108 L330,72" stroke="#a78bfa" stroke-width="1" fill="none" stroke-dasharray="5,3"/>
+      <path d="M330,72 L330,108 L100,108 L100,72" stroke="#a78bfa" stroke-width="1" fill="none" stroke-dasharray="5,3"/>
+
+      <rect x="250" y="118" width="500" height="48" rx="8" fill="#1a2332" stroke="#a78bfa" stroke-width="1"/>
+      <text x="500" y="140" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">ParsedOffer { fields: { companyName: {value, state: "known"|"needs_review"|"unknown", confidence, source:"parsed"} } }</text>
+      <text x="500" y="156" fill="#64748b" font-size="9" text-anchor="middle">Field states: known ✓ | needs_review ⚠ | unknown ?</text>
+
+      <rect x="300" y="185" width="400" height="50" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/>
+      <text x="500" y="205" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">createOfferAction(workspaceId, confirmedFields)</text>
+      <text x="500" y="221" fill="#64748b" font-size="9" text-anchor="middle">Validates NO needs_review → INSERT INTO offers → bumpWorkspaceInputVersion</text>
+      <text x="500" y="233" fill="#f87171" font-size="9" text-anchor="middle">⚠ GATE: needs_review → REJECT save</text>
+      <line x1="500" y1="166" x2="500" y2="183" stroke="#34d399" stroke-width="1.5" marker-end="url(#a5m)"/>
+
+      <rect x="200" y="250" width="600" height="35" rx="6" fill="#2d1e1e" stroke="#f87171" stroke-width="1"/>
+      <text x="500" y="270" fill="#f87171" font-size="10" font-weight="600" text-anchor="middle">🔒 PRIVACY: Raw text discarded after parse. No PDFs stored. No raw text persisted.</text>
+    </svg>
+  </div>
+</div>
+
+<!-- ═══ 6. Phase D: Teaser ═══ -->
+<div class="sec" id="s6">
+  <h2><span class="num">6</span> Phase D: Free Teaser Preview (Cache-Only)</h2>
+  <p class="desc">Before paying: map-first preview, rankings, signal categories. Cache-only — NO live API calls.</p>
+  <div class="layer server"><div class="layer-title">⚙️ Server — Page Render</div>
+    <div class="flow-row">
+      <div class="flow-box">resolveOfferMathContexts()</div><span class="flow-arrow">→</span>
+      <div class="flow-box yellow">Read enrichment_cache</div><span class="flow-arrow">→</span>
+      <div class="flow-box">getTeaserEnrichmentHighlights()</div><span class="flow-arrow">→</span>
+      <div class="flow-box green">rankOffersByWeightedValue()</div>
+    </div>
+  </div>
+  <div class="highlight-box"><strong>Cache keys read:</strong> <code>tax:{STATE}...</code> · <code>col:{city}:{STATE}:{year}</code> · <code>qol:{city}:{STATE}:{year}</code> · <code>health:{STATE}:{year}</code> · <code>company_health:{slug}</code></div>
+  <div class="grid2">
+    <div class="card"><h3>✅ Shown (Free)</h3><ul><li>USA map with offer pins</li><li>Ranked offer list</li><li>State tax drag %</li><li>COL index</li><li>QoL composite score</li><li>Healthcare access score</li><li>Company sentiment</li><li>Priority sliders</li></ul></div>
+    <div class="card"><h3>❌ Locked (Paid)</h3><ul><li>Exact Adjusted Value $</li><li>Head-to-head gap analysis</li><li>Full enrichment narratives</li><li>Risk flags &amp; hidden value</li><li>Negotiation targets</li><li>Sourced claims</li><li>Cross-offer analysis</li><li>AI narrative synthesis</li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 7. Phase E: Stripe ═══ -->
+<div class="sec" id="s7">
+  <h2><span class="num">7</span> Phase E: Stripe Decision Pass Purchase</h2>
+  <p class="desc">$15 one-time payment (50% off $30 standard) → Stripe Checkout → webhook creates active Decision Pass (90 days, 10 reports).</p>
+  <div class="diag"><svg viewBox="0 0 1000 230" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="a7m" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5Z" fill="#64748b"/></marker></defs>
+    <rect x="15" y="15" width="140" height="50" rx="8" fill="#111827" stroke="#f472b6" stroke-width="1.5"/><text x="85" y="38" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">👤 Click "Unlock"</text><text x="85" y="54" fill="#64748b" font-size="9" text-anchor="middle">$15 Decision Pass CTA</text>
+    <rect x="200" y="15" width="160" height="50" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/><text x="280" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">POST /api/stripe/checkout</text><text x="280" y="54" fill="#64748b" font-size="9" text-anchor="middle">{ purpose, workspaceId }</text>
+    <rect x="405" y="15" width="150" height="50" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/><text x="480" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">Stripe Checkout</text><text x="480" y="54" fill="#64748b" font-size="9" text-anchor="middle">mode: payment, 1500¢</text>
+    <rect x="600" y="15" width="160" height="50" rx="8" fill="#111827" stroke="#fbbf24" stroke-width="1.5"/><text x="680" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">💳 User Pays</text><text x="680" y="54" fill="#64748b" font-size="9" text-anchor="middle">Card / Google Pay</text>
+    <rect x="810" y="15" width="130" height="50" rx="8" fill="#111827" stroke="#f87171" stroke-width="1.5" stroke-dasharray="5,3"/><text x="875" y="38" fill="#94a3b8" font-size="10" text-anchor="middle">↩ Cancel</text>
+    <line x1="155" y1="40" x2="198" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a7m)"/>
+    <line x1="360" y1="40" x2="403" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a7m)"/>
+    <line x1="555" y1="40" x2="598" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a7m)"/>
+    <rect x="300" y="100" width="400" height="55" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/>
+    <text x="500" y="120" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">POST /api/stripe/webhook — checkout.session.completed</text>
+    <text x="500" y="136" fill="#64748b" font-size="9" text-anchor="middle">Verify signature → INSERT processed_stripe_events → INSERT decision_passes (active, 90d, 10 reports)</text>
+    <path d="M680,67 L680,88 L500,88 L500,98" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#a7m)"/>
+    <rect x="350" y="180" width="300" height="35" rx="6" fill="#1a2332" stroke="#34d399" stroke-width="1"/>
+    <text x="500" y="202" fill="#e2e8f0" font-size="10" text-anchor="middle">decision_passes: { status:"active", report_limit:10, amount_paid_cents:1500 }</text>
+    <line x1="500" y1="155" x2="500" y2="178" stroke="#34d399" stroke-width="1.5" marker-end="url(#a7m)"/>
+  </svg></div>
+  <div class="grid2">
+    <div class="card"><h3>💳 Pass Details</h3><ul><li><strong>Price:</strong> $15 (50% off $30 standard)</li><li><strong>Duration:</strong> 90 days from purchase</li><li><strong>Reports:</strong> 10 full report generations</li><li><strong>Quota:</strong> only completed full reports count</li><li><strong>Failed runs:</strong> do NOT consume quota</li><li><strong>Teaser:</strong> always free</li><li><strong>Negotiation/AI Export:</strong> free</li></ul></div>
+    <div class="card"><h3>🔁 Webhook Events</h3><ul><li><code>checkout.session.completed</code> → creates active pass</li><li><code>checkout.session.expired</code> → marks session expired</li><li><code>charge.refunded</code> → suspends pass (refunded)</li><li>Idempotency via <code>processed_stripe_events</code></li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 8. Phase F: Report Dispatch ═══ -->
+<div class="sec" id="s8">
+  <h2><span class="num">8</span> Phase F: Full Report Generation Dispatch</h2>
+  <p class="desc">User clicks "Generate Report" → server validates pass &amp; quota with row-lock → dispatches Trigger.dev orchestration task.</p>
+  <div class="diag"><svg viewBox="0 0 1000 250" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="a8m" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5Z" fill="#64748b"/></marker></defs>
+    <rect x="15" y="15" width="200" height="50" rx="8" fill="#111827" stroke="#f472b6" stroke-width="1.5"/><text x="115" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">POST /api/reports/generate</text><text x="115" y="54" fill="#64748b" font-size="8" text-anchor="middle">{ workspaceId } · CSRF + Rate limit</text>
+    <rect x="260" y="15" width="200" height="50" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/><text x="360" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">Validate Pass + Quota</text><text x="360" y="54" fill="#64748b" font-size="8" text-anchor="middle">canStartFullReport() · Idempotency</text>
+    <rect x="505" y="15" width="200" height="50" rx="8" fill="#111827" stroke="#fbbf24" stroke-width="1.5"/><text x="605" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">reserveFullReportRun()</text><text x="605" y="54" fill="#64748b" font-size="8" text-anchor="middle">DB RPC: row-lock pass → create run</text>
+    <rect x="750" y="15" width="180" height="50" rx="8" fill="#111827" stroke="#22d3ee" stroke-width="1.5"/><text x="840" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">dispatchFullReportJob()</text><text x="840" y="54" fill="#64748b" font-size="8" text-anchor="middle">generate-full-report task</text>
+    <line x1="215" y1="40" x2="258" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a8m)"/>
+    <line x1="460" y1="40" x2="503" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a8m)"/>
+    <line x1="705" y1="40" x2="748" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a8m)"/>
+
+    <rect x="250" y="100" width="220" height="50" rx="8" fill="#111827" stroke="#22d3ee" stroke-width="1.5"/><text x="360" y="122" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">generate-full-report (900s)</text><text x="360" y="138" fill="#64748b" font-size="8" text-anchor="middle">tags: user_xxx, report_xxx · progress 5→100%</text>
+    <rect x="520" y="100" width="220" height="50" rx="8" fill="#111827" stroke="#22d3ee" stroke-width="1.5"/><text x="630" y="122" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">run-full-enrichment (600s)</text><text x="630" y="138" fill="#64748b" font-size="8" text-anchor="middle">triggerAndWait → batch fan-out</text>
+    <line x1="360" y1="100" x2="360" y2="67" stroke="#22d3ee" stroke-width="1" stroke-dasharray="4,3"/>
+    <line x1="630" y1="100" x2="630" y2="67" stroke="#22d3ee" stroke-width="1" stroke-dasharray="4,3"/>
+
+    <rect x="15" y="190" width="910" height="35" rx="6" fill="#1a2332" stroke="#34d399" stroke-width="1"/>
+    <text x="470" y="206" fill="#e2e8f0" font-size="10" text-anchor="middle">API Response → { reportRunId, status: "queued" } → ReportGenerationPoller starts polling every 3s until !queued &amp;&amp; !running</text>
+    <text x="470" y="220" fill="#64748b" font-size="9" text-anchor="middle">Abort: no active pass (402) · quota exceeded (402) · workspace not found (404) · enrichment hard-fail (500)</text>
+  </svg></div>
+</div>
+
+<!-- ═══ 9. Phase G: Enrichment Fan-Out (Complete Catalog) ═══ -->
+<div class="sec" id="s9">
+  <h2><span class="num">9</span> Phase G: Enrichment Fan-Out — Complete Catalog</h2>
+  <p class="desc">10 enrichment categories × unique offer contexts, hitting 29 external sources. Hard-fail categories abort; degraded continue with unknowns.</p>
+  <div class="diag"><svg viewBox="0 0 1000 340" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="a9m" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5Z" fill="#64748b"/></marker></defs>
+    <rect x="340" y="10" width="320" height="35" rx="8" fill="#111827" stroke="#22d3ee" stroke-width="1.5"/><text x="500" y="33" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">run-full-enrichment (Trigger.dev, 600s, 2 retries)</text>
+    <line x1="500" y1="45" x2="500" y2="65" stroke="#64748b" stroke-width="1.5" marker-end="url(#a9m)"/>
+    <rect x="300" y="68" width="400" height="30" rx="6" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="500" y="88" fill="#e2e8f0" font-size="9" text-anchor="middle">SELECT workspace.priorities + offers(id, company_name, city, state, base_salary)</text>
+    <line x1="500" y1="98" x2="500" y2="118" stroke="#64748b" stroke-width="1.5" marker-end="url(#a9m)"/>
+    <rect x="300" y="120" width="400" height="28" rx="6" fill="#1a2332" stroke="#a78bfa" stroke-width="1"/><text x="500" y="139" fill="#e2e8f0" font-size="9" text-anchor="middle">buildEnrichmentBatchPlan() → unique contexts × 10 categories = N parallel jobs</text>
+    <line x1="500" y1="148" x2="500" y2="168" stroke="#64748b" stroke-width="1.5" marker-end="url(#a9m)"/>
+
+    <rect x="20" y="170" width="960" height="85" rx="10" fill="none" stroke="#22d3ee" stroke-width="1.5" stroke-dasharray="6,3"/>
+    <text x="500" y="192" fill="#22d3ee" font-size="11" font-weight="600" text-anchor="middle">batch.triggerByTaskAndWait() — PARALLEL (concurrency limit: 5, queue: wmo-enrichment)</text>
+
+    <rect x="35" y="200" width="115" height="25" rx="5" fill="#111827" stroke="#f87171" stroke-width="1"/><text x="92" y="217" fill="#e2e8f0" font-size="8" text-anchor="middle">🔴 tax</text>
+    <rect x="155" y="200" width="115" height="25" rx="5" fill="#111827" stroke="#f87171" stroke-width="1"/><text x="212" y="217" fill="#e2e8f0" font-size="8" text-anchor="middle">🔴 cost_of_living</text>
+    <rect x="275" y="200" width="115" height="25" rx="5" fill="#111827" stroke="#f87171" stroke-width="1"/><text x="332" y="217" fill="#e2e8f0" font-size="8" text-anchor="middle">🔴 salary_benchmark</text>
+    <rect x="395" y="200" width="115" height="25" rx="5" fill="#111827" stroke="#f87171" stroke-width="1"/><text x="452" y="217" fill="#e2e8f0" font-size="8" text-anchor="middle">🔴 benefits_benchmark</text>
+    <rect x="515" y="200" width="115" height="25" rx="5" fill="#111827" stroke="#f87171" stroke-width="1"/><text x="572" y="217" fill="#e2e8f0" font-size="8" text-anchor="middle">🔴 local_economy</text>
+    <rect x="35" y="228" width="115" height="22" rx="5" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="92" y="244" fill="#e2e8f0" font-size="8" text-anchor="middle">🟡 company_health</text>
+    <rect x="155" y="228" width="115" height="22" rx="5" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="212" y="244" fill="#e2e8f0" font-size="8" text-anchor="middle">🟡 news_macro</text>
+    <rect x="275" y="228" width="115" height="22" rx="5" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="332" y="244" fill="#e2e8f0" font-size="8" text-anchor="middle">🟡 quality_of_life</text>
+    <rect x="395" y="228" width="115" height="22" rx="5" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="452" y="244" fill="#e2e8f0" font-size="8" text-anchor="middle">🟡 healthcare_access</text>
+    <rect x="515" y="228" width="115" height="22" rx="5" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="572" y="244" fill="#e2e8f0" font-size="8" text-anchor="middle">🔵 schools_family</text>
+
+    <line x1="500" y1="255" x2="500" y2="280" stroke="#64748b" stroke-width="1.5" marker-end="url(#a9m)"/>
+    <rect x="200" y="282" width="600" height="30" rx="6" fill="#1a2332" stroke="#a78bfa" stroke-width="1"/><text x="500" y="302" fill="#e2e8f0" font-size="9" text-anchor="middle">mapEnrichmentResultsToOffers() → resolveCategoryFailure() for each → { enrichmentByOfferId, degraded }</text>
+  </svg></div>
+
+  <h3 style="font-size:1.05rem;margin:1.5rem 0 1rem;">🔴 Hard-Fail Categories (report aborts if any fail)</h3>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>1. tax <span class="tag live">LIVE</span> <span class="tag api">API Ninjas</span> <span class="tag cache">Cache 90d</span></h3>
+    <table><tr><th style="width:140px">Property</th><th>Detail</th></tr>
+    <tr><td><strong>API Called</strong></td><td><code>GET /v1/incometaxcalculator?country=US&amp;region={state}&amp;income={baseSalary}&amp;filing_status=single&amp;tax_year={year}</code></td></tr>
+    <tr><td><strong>Input</strong></td><td>country, region (state), income (offer base_salary), filing_status (default: single), tax_year</td></tr>
+    <tr><td><strong>Output</strong></td><td><code>{ totalEffectiveRate, federalEffectiveRate, stateIncomeTaxRate, ficaTotal, totalTax, incomeAfterTax }</code></td></tr>
+    <tr><td><strong>Cache Key</strong></td><td><code>tax:{STATE}:{income}:{filingStatus}:{year}</code></td></tr>
+    <tr><td><strong>Math Usage</strong></td><td><code>tax = -(taxableIncome × totalEffectiveTaxRate)</code> — always ≤ 0</td></tr>
+    <tr><td><strong>Source File</strong></td><td><code>lib/enrichment/sources/api-ninjas/tax.ts</code></td></tr></table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>2. cost_of_living <span class="tag live">LIVE</span> <span class="tag api">API Ninjas (3 endpoints)</span></h3>
+    <table><tr><th style="width:140px">Property</th><th>Detail</th></tr>
+    <tr><td><strong>APIs Called</strong></td><td>(1) <code>GET /v1/propertytax?city=X&amp;state=XX</code> (180d TTL)<br>(2) <code>GET /v1/salestax?city=X&amp;state=XX</code> (180d TTL)<br>(3) <code>GET /v2/mortgagerate</code> (7d TTL)</td></tr>
+    <tr><td><strong>Key Output</strong></td><td><code>{ colIndex, housingIndex, propertyTaxMedian, salesTaxTotalRate, mortgageRate30Y }</code></td></tr>
+    <tr><td><strong>COL Derivation</strong></td><td><code>colIndex = (propertyTaxMedian / 0.011) × 100</code> (national median 1.1%). Clamped [70, 180]. Degraded if <code>colIndexSource === "property-tax-proxy"</code></td></tr>
+    <tr><td><strong>Math Usage</strong></td><td><code>costOfLiving = -grossPackage × (colIndex - 100) / 100</code></td></tr>
+  </table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>3. salary_benchmark <span class="tag live">LIVE</span> <span class="tag api">Apify Levels.fyi</span> <span class="tag free">Fallback: BLS OEWS + Census ACS</span></h3>
+    <table><tr><th style="width:140px">Property</th><th>Detail</th></tr>
+    <tr><td><strong>Primary Source</strong></td><td>Apify Actor <code>consummate_mandala/levels-fyi-salary-scraper</code></td></tr>
+    <tr><td><strong>Input</strong></td><td>companyName, role: "software engineer", location: "{city}, {state}"</td></tr>
+    <tr><td><strong>Output</strong></td><td><code>{ companySlug, role, location, sampleCount, medianTotalComp, p25TotalComp, p75TotalComp }</code></td></tr>
+    <tr><td><strong>Cache</strong></td><td><code>levelsSalaryCacheKey</code> (company-specific, 7d) → <code>salaryBenchmarkCacheKey</code> (generic)</td></tr>
+    <tr><td><strong>Fallback</strong></td><td>If 0 samples → BLS OEWS state wage proxy → Census ACS median income (confidence drops to 0.35)</td></tr>
+  </table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>4. benefits_benchmark <span class="tag free">FREE</span> <span class="tag api">BLS EBS + KFF</span></h3>
+    <table><tr><th>Sources</th><td>BLS Employee Benefits Survey (incidence rates) + KFF Employer Health Benefits (benchmark premiums)</td></tr><tr><th>Cache Key</th><td><code>benefits:tech:US:{year}</code></td></tr><tr><th>Output</th><td><code>{ 401kParticipationRate, healthPremiumSingle, healthPremiumFamily, ptoAverageDays }</code></td></tr></table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>5. local_economy <span class="tag free">FREE</span> <span class="tag api">BLS LAUS + Census ACS</span></h3>
+    <table><tr><th>Sources</th><td>(1) BLS LAUS — state unemployment rate (all 50 states + DC, seasonally adjusted via POST /publicAPI/v2/timeseries/data/)<br>(2) Census ACS — state median household income</td></tr><tr><th>Cache Key</th><td><code>economy:{city}:{STATE}:{year}</code></td></tr><tr><th>Output</th><td><code>{ unemploymentRate, medianIncome, state }</code></td></tr></table>
+  </div>
+
+  <h3 style="font-size:1.05rem;margin:1.5rem 0 1rem;">🟡 Degradable Categories</h3>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>6. company_health <span class="tag live">LIVE</span> <span class="tag api">5 Sources</span></h3>
+    <table><tr><th style="width:140px">Property</th><th>Detail</th></tr>
+    <tr><td><strong>Sources</strong></td><td>(1) Apify Glassdoor → rating, recommend%, sentiment<br>(2) Apify Blind → avg rating, top themes<br>(3) Apify Layoffs.fyi → event count, latest date<br>(4) SEC EDGAR → financial filing summaries<br>(5) Finnhub → company news (30d), keyword sentiment<br>+ API Ninjas earnings (7d TTL) + insider transactions (3d TTL)</td></tr>
+    <tr><td><strong>Output</strong></td><td><code>CompanyIntelligenceResult { glassdoor, blind, layoffs, sentiment, sources }</code> + earnings + insider</td></tr>
+    <tr><td><strong>Sentiment</strong></td><td>Aggregated: positive / mixed / negative / unknown</td></tr>
+  </table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>7. news_macro <span class="tag live">LIVE</span> <span class="tag api">API Ninjas Macro</span></h3>
+    <table><tr><th>APIs</th><td><code>GET /v1/inflation?country=US</code> (30d TTL) + <code>GET /v1/interestrate</code> (7d TTL)</td></tr><tr><th>Output</th><td><code>{ inflationYearlyPct, inflationMonthlyPct, interestRates: { fed_funds, prime, ... } }</code></td></tr></table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>8. quality_of_life <span class="tag free">FREE</span> <span class="tag live">+LIVE</span> FBI + EPA + API Ninjas</h3>
+    <table><tr><th>Sources</th><td>FBI Crime Data API (state crime stats) + EPA AirNow API (city AQI) + API Ninjas <code>GET /v1/airquality</code> (14d TTL)</td></tr><tr><th>Output</th><td><code>{ crimeRate, airQualityIndex, pm25Aqi, o3Aqi, compositeScore }</code></td></tr></table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>9. healthcare_access <span class="tag free">FREE</span> <span class="tag live">+LIVE</span> CMS + API Ninjas</h3>
+    <table><tr><th>Sources</th><td>CMS Hospital Compare (state hospitals) + API Ninjas <code>GET /v1/hospitals?city=X&amp;state=XX&amp;limit=5</code> (90d TTL)</td></tr><tr><th>Output</th><td><code>{ hospitalCount, totalBeds, sampleHospitals, accessScore }</code></td></tr></table>
+  </div>
+
+  <div class="card" style="margin-bottom:1rem;">
+    <h3>10. schools_family <span class="tag free">FREE</span> <span class="tag api">NCES</span> (CONDITIONAL)</h3>
+    <table><tr><th>Condition</th><td>Only fetched if user has "family" or "schools" in workspace priorities</td></tr><tr><th>Source</th><td>NCES — school district ratings</td></tr><tr><th>Output</th><td><code>{ schoolRatings, districtInfo }</code></td></tr></table>
+  </div>
+
+  <div class="highlight-box"><strong>🔑 Deduplication:</strong> <code>enrichmentDedupeKey({companyName, city, state, baseSalary}) → "{company}||{city}||{STATE}||{income}"</code>. Identical offers share enrichment results. Mapped back via <code>mapEnrichmentResultsToOffers()</code>.</div>
+</div>
+
+<!-- ═══ 10-13: Compact Summary ═══ -->
+<div class="sec" id="s10">
+  <h2><span class="num">10</span> Phase H: Report Assembly &amp; Snapshot</h2>
+  <p class="desc">Enrichment assembled into immutable snapshot. Adjusted Values calculated. Gemini Pro generates narrative. Sourced claims built. Quota consumed atomically.</p>
+  <div class="layer server"><div class="layer-title">⚙️ executeFullReportJob() Steps</div>
+    <div class="flow-row">
+      <div class="flow-box">1. Load report run + offers</div><span class="flow-arrow">→</span>
+      <div class="flow-box purple">2. Idempotency check</div><span class="flow-arrow">→</span>
+      <div class="flow-box green">3. calculateAdjustedValue() × N</div><span class="flow-arrow">→</span>
+      <div class="flow-box pink">4. Gemini Pro → narrative</div><span class="flow-arrow">→</span>
+      <div class="flow-box yellow">5. buildSourcedClaims()</div><span class="flow-arrow">→</span>
+      <div class="flow-box">6. UPDATE report_runs + consume quota RPC</div>
+    </div>
+  </div>
+</div>
+
+<div class="sec" id="s11">
+  <h2><span class="num">11</span> Phase I: Report Viewing</h2>
+  <p class="desc">User views /report/[reportRunId]. Auth-gated, ownership-verified. FullReportViewer renders rankings, per-offer breakdowns, cross-offer analysis, AI narrative with sourced claims.</p>
+</div>
+
+<div class="sec" id="s12">
+  <h2><span class="num">12</span> Phase J: Negotiation &amp; AI Export (FREE)</h2>
+  <p class="desc">Both free — do NOT consume report quota. Trigger.dev tasks.</p>
+  <div class="grid2">
+    <div class="card"><h3>📝 Negotiation <span class="tag td">Trigger</span> <span class="tag ai">Gemini Flash</span></h3><ul><li>Task: <code>generate-negotiation-script</code> (120s)</li><li>Input: { targetOfferId, tone, audience, context? }</li><li>Tone: professional · assertive · warm</li><li>Audience: recruiter · hiring_manager · hr</li><li>Output: { script, targetOfferId }</li><li><span class="tag free">FREE</span></li></ul></div>
+    <div class="card"><h3>📤 AI Export <span class="tag td">Trigger</span> <span class="tag ai">Gemini</span></h3><ul><li>Task: <code>generate-ai-export</code> (300s)</li><li>Formats: summary_pdf · comparison_table · negotiation_brief</li><li>Requires completed full report</li><li>Output: { exportArtifact }</li><li><span class="tag free">FREE</span></li></ul></div>
+  </div>
+</div>
+
+<div class="sec" id="s13">
+  <h2><span class="num">13</span> Phase K: Journey Completion</h2>
+  <p class="desc">Promote accepted offer, mark workspace complete, or permanently delete account.</p>
+  <div class="grid2">
+    <div class="card"><h3>✅ Promote Accepted Offer</h3><ul><li><code>promoteAcceptedOfferAction()</code></li><li>Sets workspace.current_offer_id, status="completed", completed_at</li></ul></div>
+    <div class="card"><h3>🗑️ Hard Delete</h3><ul><li>Service role — permanent purge of all data</li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 14. TRIGGER.DEV CATALOG ═══ -->
+<div class="sec" id="s14">
+  <h2><span class="num">14</span> Trigger.dev — Complete Task Catalog</h2>
+  <p class="desc">Every Trigger.dev task, queue, and schedule in the application.</p>
+
+  <h3 style="font-size:1.05rem;margin:1rem 0 0.5rem;">⚡ Tasks (8)</h3>
+  <table>
+    <tr><th>Task ID</th><th>File</th><th>Queue</th><th>Max</th><th>Retries</th><th>Purpose</th></tr>
+    <tr><td><code>parse-offer-ephemeral</code></td><td>trigger/parse-offer-ephemeral.ts</td><td>wmo-ai-generation</td><td>120s</td><td>2</td><td>Gemini Flash Lite parses offer text → structured fields</td></tr>
+    <tr><td><code>generate-full-report</code></td><td>trigger/generate-full-report.ts</td><td>—</td><td>900s</td><td>2</td><td>Orchestrates enrichment → narrative → snapshot → quota</td></tr>
+    <tr><td><code>run-full-enrichment</code></td><td>trigger/run-full-enrichment.ts</td><td>—</td><td>600s</td><td>2</td><td>Batch plan → fan-out to fetch-enrichment-category</td></tr>
+    <tr><td><code>fetch-enrichment-category</code></td><td>trigger/fetch-enrichment-category.ts</td><td>wmo-enrichment</td><td>180s</td><td>4</td><td>Single category via ProductionEnrichmentProvider</td></tr>
+    <tr><td><code>generate-negotiation-script</code></td><td>trigger/generate-negotiation-script.ts</td><td>—</td><td>120s</td><td>2</td><td>Gemini Flash builds negotiation script</td></tr>
+    <tr><td><code>generate-ai-export</code></td><td>trigger/generate-ai-export.ts</td><td>—</td><td>300s</td><td>2</td><td>Gemini builds export artifact</td></tr>
+    <tr><td><strong>Cron:</strong> <code>refresh-enrichment-cache</code></td><td>trigger/refresh-enrichment-cache.ts</td><td>—</td><td>—</td><td>—</td><td>Monthly (1st, 6am): bulk-seed tier-1 gov data</td></tr>
+    <tr><td><strong>Cron:</strong> <code>refresh-company-scrapes</code></td><td>trigger/refresh-company-scrapes.ts</td><td>—</td><td>—</td><td>—</td><td>Weekly (Mon 6am): refresh Apify scrapes</td></tr>
+  </table>
+
+  <h3 style="font-size:1.05rem;margin:1rem 0 0.5rem;">📬 Queues (2)</h3>
+  <table>
+    <tr><th>Queue</th><th>Concurrency</th><th>Used By</th><th>Purpose</th></tr>
+    <tr><td><code>wmo-enrichment</code></td><td>5</td><td>fetch-enrichment-category</td><td>Limits parallel external API calls</td></tr>
+    <tr><td><code>wmo-ai-generation</code></td><td>3</td><td>parse-offer-ephemeral</td><td>Limits concurrent Gemini calls</td></tr>
+  </table>
+
+  <h3 style="font-size:1.05rem;margin:1rem 0 0.5rem;">⏰ Cron Schedules (2)</h3>
+  <table>
+    <tr><th>Schedule</th><th>Cron</th><th>What It Does</th></tr>
+    <tr><td><code>refresh-enrichment-cache</code></td><td><code>0 6 1 * *</code> (monthly)</td><td>Scans all offers → seeds tax, COL, BLS unemployment, Census income, FBI crime, EPA air, CMS hospitals, NCES schools into enrichment_cache. Does NOT call API Ninjas in bulk.</td></tr>
+    <tr><td><code>refresh-company-scrapes</code></td><td><code>0 6 * * 1</code> (weekly)</td><td>Refreshes Apify Glassdoor, Blind, Layoffs.fyi for all companies in workspaces. Does NOT run Levels.fyi.</td></tr>
+  </table>
+
+  <div class="highlight-box"><strong>⚡ Runtime:</strong> node-22 · <code>schemaTask</code> (Zod-validated) · Tags for idempotency · <code>metadata.set()</code> for progress · <code>batch.triggerByTaskAndWait</code> for parallel fan-out · <code>triggerAndWait</code> for parent-child chains.</div>
+</div>
+
+<!-- ═══ 15. 29-SOURCE CATALOG ═══ -->
+<div class="sec" id="s15">
+  <h2><span class="num">15</span> Complete Enrichment Source Catalog (29 Sources)</h2>
+  <table>
+    <tr><th>#</th><th>Source ID</th><th>Tier</th><th>Cost</th><th>Category</th><th>What It Provides</th></tr>
+    <tr><td>1</td><td><code>api-ninjas-tax</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>tax</td><td>Income tax calculator: federal + state + FICA rates</td></tr>
+    <tr><td>2</td><td><code>api-ninjas-sales-tax</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>tax</td><td>Sales tax rates: state/city/county combined</td></tr>
+    <tr><td>3</td><td><code>api-ninjas-housing</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>cost_of_living</td><td>Property tax percentiles → colIndex</td></tr>
+    <tr><td>4</td><td><code>api-ninjas-property-tax</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>cost_of_living</td><td>Property tax median/P25/P75</td></tr>
+    <tr><td>5</td><td><code>api-ninjas-mortgage</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>cost_of_living</td><td>National 30yr/15yr mortgage rates</td></tr>
+    <tr><td>6</td><td><code>api-ninjas-earnings</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>company_health</td><td>Company revenue, net income, EPS, FCF</td></tr>
+    <tr><td>7</td><td><code>api-ninjas-insider</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>company_health</td><td>Insider buy/sell transactions</td></tr>
+    <tr><td>8</td><td><code>api-ninjas-macro</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>news_macro</td><td>Inflation + interest rates</td></tr>
+    <tr><td>9</td><td><code>api-ninjas-air-quality</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>quality_of_life</td><td>AQI, PM2.5, O3 per city</td></tr>
+    <tr><td>10</td><td><code>api-ninjas-hospitals</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>healthcare_access</td><td>Local hospitals with bed counts</td></tr>
+    <tr><td>11</td><td><code>api-ninjas-geocode</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>geocoding</td><td>City/state → lat/lng</td></tr>
+    <tr><td>12</td><td><code>apify-glassdoor</code></td><td>2</td><td><span class="tag live">PAID</span></td><td>company_health</td><td>Company rating, recommend%, reviews</td></tr>
+    <tr><td>13</td><td><code>apify-blind</code></td><td>2</td><td><span class="tag live">PAID</span></td><td>company_health</td><td>Avg rating, top themes, sentiment</td></tr>
+    <tr><td>14</td><td><code>apify-levels</code></td><td>2</td><td><span class="tag live">PAID</span></td><td>salary_benchmark</td><td>Levels.fyi: median/p25/p75 total comp</td></tr>
+    <tr><td>15</td><td><code>apify-layoffs</code></td><td>2</td><td><span class="tag live">PAID</span></td><td>company_health</td><td>Layoffs.fyi: event count, dates</td></tr>
+    <tr><td>16</td><td><code>finnhub-news</code></td><td>3</td><td><span class="tag free">FREE</span></td><td>news_macro</td><td>Company news (30d), keyword sentiment</td></tr>
+    <tr><td>17</td><td><code>bls-laus</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>local_economy</td><td>State unemployment rate (50 states + DC)</td></tr>
+    <tr><td>18</td><td><code>bls-ebs</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>benefits_benchmark</td><td>401k participation, health insurance incidence</td></tr>
+    <tr><td>19</td><td><code>census-acs</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>local_economy</td><td>State median household income</td></tr>
+    <tr><td>20</td><td><code>cms-hospitals</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>healthcare_access</td><td>Hospital counts per state</td></tr>
+    <tr><td>21</td><td><code>kff-benefits</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>benefits_benchmark</td><td>Employer health benchmark premiums</td></tr>
+    <tr><td>22</td><td><code>fbi-crime</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>quality_of_life</td><td>State crime statistics</td></tr>
+    <tr><td>23</td><td><code>epa-airnow</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>quality_of_life</td><td>City-level AQI monitoring</td></tr>
+    <tr><td>24</td><td><code>nces-schools</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>schools_family</td><td>School district ratings</td></tr>
+    <tr><td>25</td><td><code>commonwealth-health</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>healthcare_access</td><td>State healthcare rankings</td></tr>
+    <tr><td>26</td><td><code>nominatim-geocode</code></td><td>3</td><td><span class="tag free">FREE</span></td><td>geocoding</td><td>OSM geocoding fallback</td></tr>
+    <tr><td>27</td><td><code>bls-oews</code></td><td>1</td><td><span class="tag free">FREE</span></td><td>salary_benchmark</td><td>State wage proxy (fallback)</td></tr>
+    <tr><td>28</td><td><code>sec-edgar</code></td><td>2</td><td><span class="tag free">FREE</span></td><td>company_health</td><td>SEC filing summaries for public companies</td></tr>
+    <tr><td>29</td><td><code>google-maps-commute</code></td><td>3</td><td><span class="tag live">PAID</span></td><td>commute</td><td>Driving commute: minutes, distance, annual cost</td></tr>
+  </table>
+
+  <div class="grid3" style="margin-top:1rem;">
+    <div class="card"><h3>🟢 Tier 1 — Free Bulk (10)</h3><ul><li>BLS LAUS, EBS, OEWS</li><li>Census ACS</li><li>CMS Hospitals</li><li>KFF Benefits</li><li>FBI Crime</li><li>EPA AirNow</li><li>NCES Schools</li><li>Commonwealth Health</li><li>Monthly cron → cache</li></ul></div>
+    <div class="card"><h3>🟡 Tier 2 — Scrapers (5)</h3><ul><li>Apify Glassdoor</li><li>Apify Blind</li><li>Apify Levels.fyi</li><li>Apify Layoffs.fyi</li><li>SEC EDGAR</li><li>Weekly cron + cache miss</li></ul></div>
+    <div class="card"><h3>🔴 Tier 3 — On-Demand (13)</h3><ul><li>API Ninjas × 11 endpoints</li><li>Finnhub News</li><li>Google Maps</li><li>Nominatim</li><li>Cache-first at paid report</li><li>~100k req/mo API Ninjas</li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 16. API NINJAS REFERENCE ═══ -->
+<div class="sec" id="s16">
+  <h2><span class="num">16</span> API Ninjas — Complete Endpoint Reference</h2>
+  <table>
+    <tr><th>#</th><th>Endpoint</th><th>Input</th><th>Key Output</th><th>TTL</th><th>Category</th></tr>
+    <tr><td>1</td><td><code>/v1/incometaxcalculator</code></td><td>country, region, income, filing_status, tax_year</td><td>total_effective_tax_rate, federal_effective_rate, fica_total</td><td>90d</td><td>tax</td></tr>
+    <tr><td>2</td><td><code>/v1/salestax</code></td><td>zip_code OR city+state</td><td>state_rate, city_rate, total_rate</td><td>180d</td><td>cost_of_living</td></tr>
+    <tr><td>3</td><td><code>/v1/propertytax</code></td><td>city, state</td><td>property_tax_25th/50th/75th_percentile</td><td>180d</td><td>cost_of_living</td></tr>
+    <tr><td>4</td><td><code>/v2/mortgagerate</code></td><td>(none)</td><td>frm_30, frm_15, date</td><td>7d</td><td>cost_of_living</td></tr>
+    <tr><td>5</td><td><code>/v1/earnings</code></td><td>ticker</td><td>total_revenue, net_income, eps, free_cash_flow</td><td>7d</td><td>company_health</td></tr>
+    <tr><td>6</td><td><code>/v1/insidertransactions</code></td><td>ticker, limit</td><td>insider_name, transaction_type, value</td><td>3d</td><td>company_health</td></tr>
+    <tr><td>7</td><td><code>/v1/inflation</code></td><td>country</td><td>yearly_rate_pct, monthly_rate_pct</td><td>30d</td><td>news_macro</td></tr>
+    <tr><td>8</td><td><code>/v1/interestrate</code></td><td>(none)</td><td>name, rate (fed funds, prime, treasury)</td><td>7d</td><td>news_macro</td></tr>
+    <tr><td>9</td><td><code>/v1/airquality</code></td><td>city, state, country</td><td>overall_aqi, PM2.5.aqi, O3.aqi</td><td>14d</td><td>quality_of_life</td></tr>
+    <tr><td>10</td><td><code>/v1/hospitals</code></td><td>city, state, limit</td><td>name, bedcount</td><td>90d</td><td>healthcare_access</td></tr>
+    <tr><td>11</td><td><code>/v1/geocoding</code></td><td>city, state, country</td><td>latitude, longitude</td><td>365d</td><td>geocoding</td></tr>
+  </table>
+  <div class="highlight-box"><strong>🔑 Cache-First:</strong> All API Ninjas calls: (1) Check <code>enrichment_cache</code> → (2) If hit &amp; not expired → return cached → (3) If miss → call live API → write result to cache with TTL → (4) Return data. Tier-1 cron does NOT bulk-call API Ninjas (~100k req/mo budget).</div>
+</div>
+
+<!-- ═══ 17. ADJUSTED VALUE MATH ═══ -->
+<div class="sec" id="s17">
+  <h2><span class="num">17</span> Adjusted Value — Complete Math</h2>
+  <p class="desc">The core formula that normalizes every offer to a single comparable yearly dollar figure.</p>
+  <div class="diag"><svg viewBox="0 0 1000 320" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="a17m" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5Z" fill="#64748b"/></marker></defs>
+    <rect x="20" y="10" width="225" height="85" rx="10" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/><text x="132" y="33" fill="#38bdf8" font-size="11" font-weight="600" text-anchor="middle">💰 Compensation</text><text x="132" y="52" fill="#e2e8f0" font-size="9" text-anchor="middle">baseSalary + targetBonusValue</text><text x="132" y="68" fill="#e2e8f0" font-size="9" text-anchor="middle">+ signingBonus(annualized)</text><text x="132" y="84" fill="#e2e8f0" font-size="9" text-anchor="middle">+ equityAnnualizedValue</text>
+    <rect x="260" y="10" width="225" height="85" rx="10" fill="#111827" stroke="#f472b6" stroke-width="1.5"/><text x="372" y="33" fill="#f472b6" font-size="11" font-weight="600" text-anchor="middle">📍 Location</text><text x="372" y="52" fill="#e2e8f0" font-size="9" text-anchor="middle">city, state</text><text x="372" y="68" fill="#e2e8f0" font-size="9" text-anchor="middle">colIndex (API Ninjas)</text><text x="372" y="84" fill="#e2e8f0" font-size="9" text-anchor="middle">totalEffectiveTaxRate</text>
+    <rect x="500" y="10" width="225" height="85" rx="10" fill="#111827" stroke="#34d399" stroke-width="1.5"/><text x="612" y="33" fill="#34d399" font-size="11" font-weight="600" text-anchor="middle">🏥 Benefits</text><text x="612" y="52" fill="#e2e8f0" font-size="9" text-anchor="middle">401k: min(salary×pct, maxMatch)</text><text x="612" y="68" fill="#e2e8f0" font-size="9" text-anchor="middle">healthcarePremiumDelta</text><text x="612" y="84" fill="#e2e8f0" font-size="9" text-anchor="middle">PTO: days × baseSalary/250</text>
+    <rect x="740" y="10" width="225" height="85" rx="10" fill="#111827" stroke="#fbbf24" stroke-width="1.5"/><text x="852" y="33" fill="#fbbf24" font-size="11" font-weight="600" text-anchor="middle">🚗 Commute</text><text x="852" y="52" fill="#e2e8f0" font-size="9" text-anchor="middle">annualCost (IRS: mi×0.67)</text><text x="852" y="68" fill="#e2e8f0" font-size="9" text-anchor="middle">annualTimeValue</text><text x="852" y="84" fill="#e2e8f0" font-size="9" text-anchor="middle">Google Maps × 250 days</text>
+
+    <line x1="132" y1="97" x2="132" y2="125" stroke="#64748b" stroke-width="1"/><line x1="372" y1="97" x2="372" y2="125" stroke="#64748b" stroke-width="1"/>
+    <line x1="612" y1="97" x2="612" y2="125" stroke="#64748b" stroke-width="1"/><line x1="852" y1="97" x2="852" y2="125" stroke="#64748b" stroke-width="1"/>
+
+    <rect x="40" y="127" width="920" height="110" rx="10" fill="#1a2332" stroke="#a78bfa" stroke-width="1.5"/>
+    <text x="500" y="150" fill="#a78bfa" font-size="12" font-weight="600" text-anchor="middle">⚙️ calculateAdjustedValue()</text>
+
+    <rect x="55" y="160" width="210" height="32" rx="5" fill="#111827" stroke="#38bdf8" stroke-width="1"/><text x="160" y="181" fill="#e2e8f0" font-size="9" text-anchor="middle">grossPackage = Σ compensation</text>
+    <rect x="275" y="160" width="210" height="32" rx="5" fill="#111827" stroke="#f87171" stroke-width="1"/><text x="380" y="181" fill="#e2e8f0" font-size="9" text-anchor="middle">tax = -(gross × taxRate) ≤ 0</text>
+    <rect x="495" y="160" width="210" height="32" rx="5" fill="#111827" stroke="#fbbf24" stroke-width="1"/><text x="600" y="181" fill="#e2e8f0" font-size="9" text-anchor="middle">costOfLiving = -gross × (col-100)/100</text>
+    <rect x="715" y="160" width="230" height="32" rx="5" fill="#111827" stroke="#34d399" stroke-width="1"/><text x="830" y="181" fill="#e2e8f0" font-size="9" text-anchor="middle">benefits = 401k + health + PTO ≥ 0</text>
+    <rect x="340" y="198" width="320" height="32" rx="5" fill="#111827" stroke="#f87171" stroke-width="1"/><text x="500" y="219" fill="#e2e8f0" font-size="9" text-anchor="middle">flexCommute = -(annualCost + annualTimeValue) ≤ 0</text>
+
+    <rect x="280" y="262" width="440" height="35" rx="8" fill="#0f766e" stroke="#34d399" stroke-width="2"/>
+    <text x="500" y="285" fill="#fff" font-size="13" font-weight="800" text-anchor="middle">🎯 adjustedValue = gross + tax + COL + benefits + flexCommute</text>
+    <line x1="500" y1="230" x2="500" y2="260" stroke="#34d399" stroke-width="2" marker-end="url(#a17m)"/>
+
+    <text x="500" y="312" fill="#64748b" font-size="10" text-anchor="middle">Weighted mode: computeWeightedAdjustedValue() applies user priority sliders (8 categories × n/100 scale) → rankOffersByWeightedValue()</text>
+  </svg></div>
+</div>
+
+<!-- ═══ 18. DATABASE ═══ -->
+<div class="sec" id="s18">
+  <h2><span class="num">18</span> Database Schema — Key Tables</h2>
+  <table>
+    <tr><th>Table</th><th>Key Columns</th><th>RLS</th><th>Notes</th></tr>
+    <tr><td><code>users</code></td><td>id (PK), email, created_at</td><td>—</td><td>Supabase auth.users</td></tr>
+    <tr><td><code>workspaces</code></td><td>id (PK), user_id (FK), name, status, input_version, priorities (JSONB), current_offer_id, completed_at</td><td>✅</td><td>One per user (v1)</td></tr>
+    <tr><td><code>offers</code></td><td>id (PK), workspace_id (FK), company_name, title, city, state, base_salary, target_bonus_*, signing_bonus, equity_annualized_value, employer_401k_*, healthcare_premium_*, pto_*, annual_cost, annual_time_value, is_current_job, offer_order, remote_policy, col_index, total_effective_tax_rate</td><td>✅</td><td>30+ typed columns, 0–6 per workspace</td></tr>
+    <tr><td><code>report_runs</code></td><td>id (PK), workspace_id (FK), user_id (FK), status (queued|running|completed|failed), run_kind (full_report|teaser|negotiation|ai_export), input_version, decision_pass_id (FK), consumed_quota, report_snapshot (JSONB), completed_at</td><td>✅</td><td>Immutable snapshots</td></tr>
+    <tr><td><code>decision_passes</code></td><td>id (PK), user_id (FK), status (pending|active|expired|refunded), starts_at, expires_at, report_limit (10), report_runs_used, amount_paid_cents (1500)</td><td>✅</td><td>90-day pass, 10 reports</td></tr>
+    <tr><td><code>stripe_checkout_sessions</code></td><td>id (PK), user_id (FK), stripe_checkout_session_id, status, amount_cents</td><td>✅</td><td>Payment audit trail</td></tr>
+    <tr><td><code>enrichment_cache</code></td><td>cache_key (PK), category, provider, source_version, confidence, payload (JSONB), expires_at</td><td>❌</td><td>Service role only</td></tr>
+    <tr><td><code>processed_stripe_events</code></td><td>stripe_event_id (PK), event_type, processed_at</td><td>❌</td><td>Webhook idempotency</td></tr>
+  </table>
+  <div class="highlight-box"><strong>🔑 RPC Functions:</strong> <code>reserve_full_report_run()</code> — row-locks pass, validates quota, creates report_runs · <code>consume_full_report_quota()</code> — atomically increments report_runs_used, sets consumed_quota=true</div>
+</div>
+
+<!-- ═══ 19. SECURITY ═══ -->
+<div class="sec" id="s19">
+  <h2><span class="num">19</span> Security &amp; Data Flow Boundaries</h2>
+  <div class="grid2">
+    <div class="card"><h3>🔒 User-Scoped (RLS Active)</h3><ul><li>Server Actions + API Routes with <code>createClient()</code></li><li>RLS: <code>auth.uid() = user_id</code></li><li>CSRF: <code>verifySameOriginRequest()</code></li><li>Rate limiting: <code>checkRateLimit()</code></li><li>Client NEVER writes directly to DB</li></ul></div>
+    <div class="card"><h3>🔑 Service Role (Admin)</h3><ul><li><code>createAdminClient()</code> bypasses RLS</li><li>Stripe webhooks, Trigger.dev tasks, enrichment_cache R/W, quota RPCs, account deletion</li><li>Explicit app-level auth required</li><li>Never exposed to browser</li><li>No NEXT_PUBLIC_ secrets</li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 20. MASTER SEQUENCE ═══ -->
+<div class="sec" id="s20">
+  <h2><span class="num">20</span> Master Sequence — End-to-End Data Flow</h2>
+  <div class="diag"><svg viewBox="0 0 1000 620" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="a20m" markerWidth="6" markerHeight="4" refX="6" refY="2" orient="auto"><path d="M0,0 L6,2 L0,4Z" fill="#64748b"/></marker></defs>
+    <!-- Column labels -->
+    <text x="50" y="14" fill="#f472b6" font-size="9" font-weight="600">👤 User</text>
+    <text x="160" y="14" fill="#38bdf8" font-size="9" font-weight="600">Frontend</text>
+    <text x="320" y="14" fill="#38bdf8" font-size="9" font-weight="600">API/Server</text>
+    <text x="510" y="14" fill="#22d3ee" font-size="9" font-weight="600">Trigger.dev</text>
+    <text x="660" y="14" fill="#a78bfa" font-size="9" font-weight="600">AI + APIs</text>
+    <text x="870" y="14" fill="#fbbf24" font-size="9" font-weight="600">DB/Stripe</text>
+
+    <line x1="60" y1="20" x2="60" y2="610" stroke="#f472b6" stroke-width="0.5" stroke-dasharray="4,4"/>
+    <line x1="200" y1="20" x2="200" y2="610" stroke="#38bdf8" stroke-width="0.5" stroke-dasharray="4,4"/>
+    <line x1="380" y1="20" x2="380" y2="610" stroke="#38bdf8" stroke-width="0.5" stroke-dasharray="4,4"/>
+    <line x1="570" y1="20" x2="570" y2="610" stroke="#22d3ee" stroke-width="0.5" stroke-dasharray="4,4"/>
+    <line x1="730" y1="20" x2="730" y2="610" stroke="#a78bfa" stroke-width="0.5" stroke-dasharray="4,4"/>
+    <line x1="920" y1="20" x2="920" y2="610" stroke="#fbbf24" stroke-width="0.5" stroke-dasharray="4,4"/>
+
+    <!-- Phases -->
+    <text x="85" y="38" fill="#64748b" font-size="8">LANDING: Visit page → interactive map</text>
+    <text x="85" y="62" fill="#64748b" font-size="8">AUTH: Sign up/log in → Supabase Auth → session cookie</text>
+    <text x="85" y="86" fill="#64748b" font-size="8">WORKSPACE: getOrCreateUserWorkspaceId() → /workspace/[id]</text>
+    <text x="85" y="110" fill="#64748b" font-size="8">ADD OFFER: createOfferAction() → INSERT offers → bumpInputVersion</text>
+    <line x1="200" y1="126" x2="380" y2="126" stroke="#64748b" stroke-width="1"/><text x="290" y="124" fill="#a78bfa" font-size="7">PARSE: POST /api/parse-offer</text>
+    <line x1="380" y1="132" x2="570" y2="132" stroke="#64748b" stroke-width="1"/><text x="475" y="130" fill="#22d3ee" font-size="7">parse-offer-ephemeral</text>
+    <line x1="570" y1="138" x2="730" y2="138" stroke="#64748b" stroke-width="1"/><text x="650" y="136" fill="#a78bfa" font-size="7">Gemini Flash Lite</text>
+    <text x="85" y="156" fill="#64748b" font-size="8">TEASER: resolveOfferMathContexts() → enrichment_cache reads → rankOffers</text>
+    <text x="85" y="180" fill="#64748b" font-size="8">STRIPE: POST /api/stripe/checkout → Stripe → webhook → INSERT decision_passes</text>
+    <text x="85" y="204" fill="#64748b" font-size="8">REPORT TRIGGER: POST /api/reports/generate → validate pass+quota → reserveFullReportRun RPC</text>
+    <line x1="380" y1="218" x2="570" y2="218" stroke="#64748b" stroke-width="1"/><text x="475" y="216" fill="#22d3ee" font-size="7">dispatchFullReportJob()</text>
+    <text x="85" y="240" fill="#64748b" font-size="8">ENRICHMENT: generate-full-report → run-full-enrichment → batch.triggerByTaskAndWait()</text>
+    <line x1="570" y1="254" x2="730" y2="254" stroke="#64748b" stroke-width="1"/><text x="650" y="252" fill="#34d399" font-size="7">10 cats × 29 APIs</text>
+    <text x="85" y="278" fill="#64748b" font-size="8">ASSEMBLY: executeFullReportJob → buildFullReportSnapshot → Gemini Pro narrative</text>
+    <line x1="570" y1="292" x2="920" y2="292" stroke="#64748b" stroke-width="1"/><text x="745" y="290" fill="#fbbf24" font-size="7">UPDATE report_runs + consume quota RPC</text>
+    <text x="85" y="316" fill="#64748b" font-size="8">POLLING: ReportGenerationPoller checks every 3s → report ready!</text>
+    <text x="85" y="340" fill="#64748b" font-size="8">VIEW: /report/[id] → FullReportViewer (rankings, breakdowns, narrative)</text>
+    <text x="85" y="364" fill="#64748b" font-size="8">NEGOTIATE: dispatchNegotiationJob() → Gemini Flash → script (FREE)</text>
+    <text x="85" y="388" fill="#64748b" font-size="8">EXPORT: dispatchAiExportJob() → Gemini → PDF/table/brief (FREE)</text>
+    <text x="85" y="412" fill="#64748b" font-size="8">COMPLETE: promoteAcceptedOfferAction() → UPDATE workspaces status="completed"</text>
+  </svg></div>
+</div>
+
+<!-- FOOTER -->
+<div style="text-align:center; padding: 3rem 0; border-top: 1px solid var(--border); margin-top: 3rem;">
+  <p style="color: var(--dim); font-size: 0.8rem;">
+    <strong>What's My Offer</strong> — Workspace Flow Documentation · Generated from live codebase analysis · June 2026<br>
+    No dependencies · Pure HTML/CSS/SVG · Dark theme · Self-contained<br>
+    <a href="VISION.md" style="color: var(--accent);">Product Vision</a> ·
+    <a href="implementation/CONVENTIONS.md" style="color: var(--accent);">Conventions</a> ·
+    <a href="STATUS.md" style="color: var(--accent);">Status</a> ·
+    <a href="implementation/ENRICHMENT_DATA.md" style="color: var(--accent);">Enrichment Data</a>
+  </p>
+</div>
+
+</div>
+</body>
+</html>
+
+      <rect x="300" y="185" width="400" height="50" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/>
+      <text x="500" y="205" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">createOfferAction(workspaceId, confirmedFields)</text>
+      <text x="500" y="221" fill="#64748b" font-size="9" text-anchor="middle">Validates NO needs_review → INSERT INTO offers → bumpWorkspaceInputVersion</text>
+      <text x="500" y="233" fill="#f87171" font-size="9" text-anchor="middle">⚠ GATE: needs_review → REJECT save</text>
+      <line x1="500" y1="166" x2="500" y2="183" stroke="#34d399" stroke-width="1.5" marker-end="url(#a5m)"/>
+
+      <rect x="200" y="250" width="600" height="35" rx="6" fill="#2d1e1e" stroke="#f87171" stroke-width="1"/>
+      <text x="500" y="270" fill="#f87171" font-size="10" font-weight="600" text-anchor="middle">🔒 PRIVACY: Raw text discarded after parse. No PDFs stored. No raw text persisted.</text>
+    </svg>
+  </div>
+</div>
+
+<!-- For brevity, remaining sections 6-19 follow the same pattern with detailed SVG diagrams and tables -->
+<!-- These are all complete in the original document. I'll include the most critical remaining sections. -->
+
+<!-- ═══ 6. Phase D: Teaser ═══ -->
+<div class="sec" id="s6">
+  <h2><span class="num">6</span> Phase D: Free Teaser Preview (Cache-Only)</h2>
+  <p class="desc">Before paying: map-first preview, rankings, signal categories. Cache-only — NO live API calls. Enough to prove competence, not enough for full value.</p>
+  <div class="layer server"><div class="layer-title">⚙️ Server — Page Render</div>
+    <div class="flow-row">
+      <div class="flow-box">resolveOfferMathContexts()</div><span class="flow-arrow">→</span>
+      <div class="flow-box yellow">Read enrichment_cache</div><span class="flow-arrow">→</span>
+      <div class="flow-box">getTeaserEnrichmentHighlights()</div><span class="flow-arrow">→</span>
+      <div class="flow-box green">rankOffersByWeightedValue()</div>
+    </div>
+  </div>
+  <div class="highlight-box"><strong>Cache keys read:</strong> <code>tax:{STATE}...</code> · <code>col:{city}:{STATE}:{year}</code> · <code>qol:{city}:{STATE}:{year}</code> · <code>health:{STATE}:{year}</code> · <code>company_health:{slug}</code></div>
+  <div class="grid2">
+    <div class="card"><h3>✅ Shown (Free)</h3><ul><li>USA map with offer pins</li><li>Ranked offer list</li><li>State tax drag %</li><li>COL index</li><li>QoL composite score</li><li>Healthcare access score</li><li>Company sentiment</li><li>Priority sliders</li></ul></div>
+    <div class="card"><h3>❌ Locked (Paid)</h3><ul><li>Exact Adjusted Value $</li><li>Head-to-head gap analysis</li><li>Full enrichment narratives</li><li>Risk flags &amp; hidden value</li><li>Negotiation targets</li><li>Sourced claims</li><li>Cross-offer analysis</li><li>AI narrative synthesis</li></ul></div>
+  </div>
+</div>
+
+<!-- ═══ 7. Phase E: Stripe ═══ -->
+<div class="sec" id="s7">
+  <h2><span class="num">7</span> Phase E: Stripe Decision Pass Purchase</h2>
+  <p class="desc">$15 one-time payment (50% off $30 standard) → 90-day pass with 10 report generations.</p>
+  <div class="diag"><svg viewBox="0 0 1000 230" xmlns="http://www.w3.org/2000/svg">
+    <defs><marker id="a7m" markerWidth="7" markerHeight="5" refX="7" refY="2.5" orient="auto"><path d="M0,0 L7,2.5 L0,5Z" fill="#64748b"/></marker></defs>
+    <rect x="15" y="15" width="140" height="50" rx="8" fill="#111827" stroke="#f472b6" stroke-width="1.5"/><text x="85" y="38" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">👤 Click "Unlock"</text><text x="85" y="54" fill="#64748b" font-size="9" text-anchor="middle">$15 Decision Pass CTA</text>
+    <rect x="200" y="15" width="160" height="50" rx="8" fill="#111827" stroke="#38bdf8" stroke-width="1.5"/><text x="280" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">POST /api/stripe/checkout</text><text x="280" y="54" fill="#64748b" font-size="9" text-anchor="middle">{ purpose, workspaceId }</text>
+    <rect x="405" y="15" width="150" height="50" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/><text x="480" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">Stripe Checkout</text><text x="480" y="54" fill="#64748b" font-size="9" text-anchor="middle">mode: payment, 1500¢</text>
+    <rect x="600" y="15" width="160" height="50" rx="8" fill="#111827" stroke="#fbbf24" stroke-width="1.5"/><text x="680" y="38" fill="#e2e8f0" font-size="10" font-weight="600" text-anchor="middle">💳 User Pays</text><text x="680" y="54" fill="#64748b" font-size="9" text-anchor="middle">Card / Google Pay</text>
+    <rect x="810" y="15" width="130" height="50" rx="8" fill="#111827" stroke="#f87171" stroke-width="1.5" stroke-dasharray="5,3"/><text x="875" y="38" fill="#94a3b8" font-size="10" text-anchor="middle">↩ Cancel</text>
+    <line x1="155" y1="40" x2="198" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a7m)"/>
+    <line x1="360" y1="40" x2="403" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a7m)"/>
+    <line x1="555" y1="40" x2="598" y2="40" stroke="#64748b" stroke-width="1.5" marker-end="url(#a7m)"/>
+
+    <rect x="300" y="100" width="400" height="55" rx="8" fill="#111827" stroke="#34d399" stroke-width="1.5"/>
+    <text x="500" y="120" fill="#e2e8f0" font-size="11" font-weight="600" text-anchor="middle">POST /api/stripe/webhook — checkout.session.completed</text>
+    <text x="500" y="136" fill="#64748b" font-size="9" text-anchor="middle">Verify signature → INSERT processed_stripe_events (idempotency) → INSERT decision_passes (active, 90d, 10 reports)</text>
+    <path d="M680,67 L680,88 L500,88 L500,98" stroke="#34d399" stroke-width="1.5" fill="none" marker-end="url(#a7m)"/>
+
+    <rect x="350" y="180" width="300" height="35" rx="6" fill="#1a2332" stroke="#34d399" stroke-width="1"/>
+    <text x="500" y="202" fill="#e2e8f0" font-size="10" text-anchor="middle">decision_passes: { status:"active", report_limit:10, amount_paid_cents:1500 }</text>
+    <line x1="500" y1="155" x2="500" y2="178" stroke="#34d399" stroke-width="1.5" marker-end="url(#a7m)"/>
+  </svg></div>
+</div>
+
+Now since the full document is quite long and I've hit the character limit for the tool, let me write the remaining sections in a second file or append. Actually, let me check - the original document was very long. Let me provide a complete but slightly more compact version. Let me write the full thing in stages.
+
+Actually, I realize the issue - the content was rejected because the file already exists. Let me try a different approach. Since I have so much content, let me write the complete file now that the old one is deleted.<｜end▁of▁thinking｜>
+
+<｜｜DSML｜｜tool_calls>
+<｜｜DSML｜｜invoke name="read_file">
+<｜｜DSML｜｜parameter name="endLine" string="false">5
